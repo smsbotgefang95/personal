@@ -19,7 +19,7 @@ test('questions and answers render separately without interpreting markup', () =
 })
 test('all review questions have a decorative emoji without changing saved prompts', () => {
   const {reviewPrompt, reflectionHTML, dailyPrompts:{steps}} = require('../LifeEvents/Web/model.js')
-  for (const q of [...evening,...steps]) {
+  for (const q of [...evening,...steps,'What would I do differently tomorrow?']) {
     const label = reviewPrompt(q,String)
     assert.match(label,/^<span aria-hidden="true">\p{Extended_Pictographic}/u)
     assert.ok(label.endsWith('<em class="le-review-prompt">'+q+'</em>'))

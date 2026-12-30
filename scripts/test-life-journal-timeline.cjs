@@ -1261,7 +1261,8 @@ for(const phone of [true,false]) test('Daily planning and a single private refle
   assert.equal(server.data.events.length,size)
   assert.equal(server.data.focus['day:'+date].items[0].title,'Go outside')
   const answer=get('#fw-form [name=answer0]')
-  assert.equal(answer.form.elements.namedItem('answer5'),null)
+  const tomorrow=get('#fw-form [name=answer5]')
+  assert.equal(tomorrow.previousElementSibling.textContent,'🌱 What will I do differently tomorrow?')
   assert.doesNotMatch(answer.form.textContent,/Save to journal/)
   const enter=(el,value)=>{
     el.value=value
@@ -1271,11 +1272,13 @@ for(const phone of [true,false]) test('Daily planning and a single private refle
   await wait(()=>server.data.events.length===size+1,'reflection autosave')
   assert.equal(get('#fw-form [name=answer0]'),answer)
   enter(get('[name=answer1]'),'Rain')
+  enter(tomorrow,'Bring an umbrella')
   await click('back')
   assert.equal(server.data.events.length,size+1)
   const reflection=server.data.events.find(e=>e.id==='daily-'+date)
   assert.match(reflection.notes,/Visit the park/)
   assert.match(reflection.notes,/Rain/)
+  assert.ok(reflection.notes.includes('What will I do differently tomorrow?\nBring an umbrella'))
   assert.doesNotMatch(reflection.notes,/Go outside/)
   await click('fwOpen','fwEvening:'+date)
   await click('read',reflection.id)
