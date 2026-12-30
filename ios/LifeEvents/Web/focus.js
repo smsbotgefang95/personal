@@ -1,7 +1,7 @@
 'use strict'
 // Keep plans outside the journal until a reflection has content.
 window.LifeFocus = function lifeFocus({
-  cycles,activeCycle,cycleWeek,compassLinks,disclosureRow,
+  reviewGoals,cycles,activeCycle,cycleWeek,compassLinks,disclosureRow,
   fromToday,showIdeal,defaultAreas,timeSnapshot,timeStats,timeBusy,timeFailure,duration,connections,state,now,data,stories,areas,plans,goals,goalIds,meta,reviewPeriod,adjacentReview,
   quarterPlan,quarterRate,progress,planId,esc,btn,link,I,cover,longdate,compact,
   drafts,draftsReadable,persistDrafts,run,scheduleIntentions,failedIntentions,change,undo,render,savePlanEdit,notify,
@@ -472,6 +472,7 @@ window.LifeFocus = function lifeFocus({
     cover(heading,view==='fwWeek'?week.label:longdate(date))
     state.focusBase=draft?draft.base:store[key]||null
     const content=view==='fwHome'?home():navigation()+
+      (view==='fwEvening'?reviewGoals(cycle,number,number):'')+
       (view==='fwPage'?onePage():view==='fwPatterns'?patterns():view==='fwOrdinary'?ordinary():view==='fwAlign'?alignment():view==='fwTrack'?track():view==='fwEvening'?reflect():planner(state.focusBase))
     return `<div class="le-length lc-page pg fw-page">${content}</div>`
   }

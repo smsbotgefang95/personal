@@ -3629,7 +3629,7 @@ window.PersonalGrowth = (()=>{
 'use strict'
 // Keep plans outside the journal until a reflection has content.
 window.LifeFocus = function lifeFocus({
-  cycles,activeCycle,cycleWeek,compassLinks,disclosureRow,
+  reviewGoals,cycles,activeCycle,cycleWeek,compassLinks,disclosureRow,
   fromToday,showIdeal,defaultAreas,timeSnapshot,timeStats,timeBusy,timeFailure,duration,connections,state,now,data,stories,areas,plans,goals,goalIds,meta,reviewPeriod,adjacentReview,
   quarterPlan,quarterRate,progress,planId,esc,btn,link,I,cover,longdate,compact,
   drafts,draftsReadable,persistDrafts,run,scheduleIntentions,failedIntentions,change,undo,render,savePlanEdit,notify,
@@ -4100,6 +4100,7 @@ window.LifeFocus = function lifeFocus({
     cover(heading,view==='fwWeek'?week.label:longdate(date))
     state.focusBase=draft?draft.base:store[key]||null
     const content=view==='fwHome'?home():navigation()+
+      (view==='fwEvening'?reviewGoals(cycle,number,number):'')+
       (view==='fwPage'?onePage():view==='fwPatterns'?patterns():view==='fwOrdinary'?ordinary():view==='fwAlign'?alignment():view==='fwTrack'?track():view==='fwEvening'?reflect():planner(state.focusBase))
     return `<div class="le-length lc-page pg fw-page">${content}</div>`
   }
@@ -12191,6 +12192,7 @@ window.CompassFlow = (() => {
       <div class="le-period-nav">${shift(-1,'left','Previous')}
         <input aria-label="Choose a date in the period" type="date" id="le-anchor" value="${state.anchor}">
         ${shift(1,'right','Next')}</div>
+      ${periodGoals(period)}
       ${period.kind==='Yearly' && !state.comparing ? annualReview(period.label) : ''}
       ${quarterly?quarterlyGuide(period,resume,saved):`
       <section class="le-look"><h3>${esc(period.label)}</h3><p class="le-mini">${list.length?memories(list.length)+' · '+list.filter(x=>x.fav).length+' bookmarked':'No memories recorded for this period.'}</p>
@@ -13720,7 +13722,7 @@ window.CompassFlow = (() => {
         '<select id="wr-week" aria-label="Choose week">'+options+'</select>'+arrow(1,'right')+
         btn('scorePlan','This Week','le-ghost',current?.id||'',current?'':'disabled')+'</div>'
       return '<div class="le-length lc-page pg fw-page ws-page">'+weekNav+
-        reviewBody(plan,selected,start,percent,pct,summary)+reviewDrafts()+picker+'</div>'
+        reviewGoals(plan,week,week)+reviewBody(plan,selected,start,percent,pct,summary)+reviewDrafts()+picker+'</div>'
     }
     const goals=selected.groups.map(g=>'<section class="ws-goal"><small>'+cycleGoalLabel(g,!daily&&selected.groups.length>1?g.number:null)+'</small>'+
       (daily?'':'<h3>'+esc(g.title)+'</h3>')+
@@ -13800,7 +13802,7 @@ window.CompassFlow = (() => {
     }).join('')
     const upcoming=next?link('scoreEdit','View Next 12-Week Plan',next.id):link('nextFromReview','Create Next 12-Week Plan')
     return '<div class="le-length lc-page pg fw-page ws-page cr-page">'+nav+
-      reflectionFields('Final Reflection',finalQuestions,fields)+summary+
+      reviewGoals(plan)+reflectionFields('Final Reflection',finalQuestions,fields)+summary+
       '<section class="ws-history"><h2>Weekly Execution History</h2><div>'+history+'</div></section>'+
       (goals?'<h2>Goal Review</h2>'+goals:'<p>No goals planned.</p>')+
       disclosureRow('weeklyNotes','Weekly Reflections','<div class="cr-notes">'+(notes||'<p>No saved weekly reviews yet.</p>')+'</div>')+
@@ -14387,6 +14389,23 @@ window.CompassFlow = (() => {
     dialog.showModal()
     task.focus()
   }
+  function reviewGoals(plan,first=1,last=12) {
+    if(!plan?.goals.length)return ''
+    const mid=cycleDate(plan.start,42)
+    const quarter=Math.ceil(Number(mid.slice(5,7))/3)
+    return '<section class="review-goals le-look"><h2>Q'+quarter+' Goals &amp; Tactics · '+mid.slice(0,4)+'</h2>'+
+      plan.goals.map(g=>{
+        const tasks=g.tactics.filter(t=>t.weeks.some(w=>w>=first&&w<=last))
+        return '<h3>'+esc(g.title)+'</h3>'+(tasks.length?'<ul>'+tasks.map(t=>{
+          const done=first===last&&t.completedWeeks?.includes(first)
+          return '<li>'+(done?'✓ ':'')+esc(t.title)+'</li>'
+        }).join('')+'</ul>':'<p class="le-mini">No tactics scheduled for this period.</p>')
+      }).join('')+'</section>'
+  }
+  function periodGoals(period){
+    return cycles().filter(p=>p.start<=period.end&&cycleDate(p.start,83)>=period.start)
+      .map(p=>reviewGoals(p,Math.max(1,cycleWeek(p,period.start)),Math.min(12,cycleWeek(p,period.end)))).join('')
+  }
   function todayView(now,execution,week,start,plan,tactics='') {
     // The midpoint keeps the quarter stable when week one starts in December.
     const quarter=plan&&Math.ceil(Number(cycleDate(plan.start,42).slice(5,7))/3)
@@ -14579,7 +14598,7 @@ window.CompassFlow = (() => {
       (monthly.length?'<h3>Monthly reflections</h3>'+monthly.map(m=>btn('reflect',esc(mo(m))+' · '+esc(reflections[m]),'le-compact',m)).join(''):'')+
       '<div class="le-rhead le-split">Life areas '+link('areas','See all')+'</div>'+
       orderAreas(topAreas.slice(0,4),([i])=>areas[i]).map(([i])=>areaRow(i,true)).join('')+reflect(state.year)
-    return '<div class="le-length le-review">'+reviewDrafts()+start+(state.view==='reviewReflection'?reviewGuide():'')+
+    return '<div class="le-length le-review">'+periodGoals(annual)+reviewDrafts()+start+(state.view==='reviewReflection'?reviewGuide():'')+
       disclosureRow('yearDetails','More from '+state.year,'<div class="lc-year-details">'+details+reviewMenu()+'</div>')+'</div>'
   }
   function compare() {
@@ -15223,7 +15242,7 @@ window.CompassFlow = (() => {
     },800)
   }
   function lifeFocus() {
-    return window.LifeFocus({cycles,activeCycle,cycleWeek,compassLinks,disclosureRow,fromToday:history.at(-1)?.view==='today',showIdeal:d=>{change('rhIdeal');state.rhDate=d;render()},defaultAreas,timeSnapshot,timeStats,timeBusy,timeFailure,duration,connections:valueLinks,state,now:today(),data:replica.view.data,stories,areas,plans:plans(),goals:goals(),goalIds:goalIds(),
+    return window.LifeFocus({reviewGoals,cycles,activeCycle,cycleWeek,compassLinks,disclosureRow,fromToday:history.at(-1)?.view==='today',showIdeal:d=>{change('rhIdeal');state.rhDate=d;render()},defaultAreas,timeSnapshot,timeStats,timeBusy,timeFailure,duration,connections:valueLinks,state,now:today(),data:replica.view.data,stories,areas,plans:plans(),goals:goals(),goalIds:goalIds(),
       meta,reviewPeriod,adjacentReview,quarterPlan,quarterRate,progress,planId,esc,btn,link,I,cover,longdate,compact,
       drafts,draftsReadable,persistDrafts,run,scheduleIntentions,failedIntentions,change,undo,render,savePlanEdit,notify})
   }
