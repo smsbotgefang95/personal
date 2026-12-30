@@ -503,6 +503,17 @@ const Journal = (() => {
         data.lifeStory={...data.lifeStory,[p.id]:v}
         continue
       }
+      if (p.type === 'personCard') {
+        check(typeof p.id === 'string' && p.id.startsWith('person:') &&
+          (p.field === 'favorite' ? typeof p.value === 'boolean' :
+            p.field === 'photo' && (p.value === null || (typeof p.value === 'string' &&
+              p.value.length <= 24000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(p.value)))))
+        const card = data.peopleCards?.[p.id] || {}
+        const other = card[p.field] ?? null
+        if (other !== p.before && other !== p.value) clash(index,p,null,other,p.value)
+        data.peopleCards = {...data.peopleCards,[p.id]:{...card,[p.field]:p.value}}
+        continue
+      }
       if (p.type === 'relationshipOption') {
         const other=data.relationshipOptions?.[p.id]??null
         check(typeof p.id==='string' && p.id.startsWith('label:') &&
@@ -11625,15 +11636,90 @@ window.CompassFlow = (() => {
     return latest ? memories(entries.length)+' · Latest memory · '+displayDate(latest)+
       (latest.title ? ' · '+latest.title : '') : 'No memories yet'
   }
+  // Names joined by a reviewed merge retain their own preferences for Undo.
+  function personCard(name) {
+    const cards = replica.view.data.peopleCards
+    if (!cards) return {}
+    const current = cards['person:'+name] || {}
+    const prior = formerNames(name).map(old=>cards['person:'+old]).filter(Boolean)
+    return {
+      favorite: current.favorite ?? prior.some(card=>card.favorite),
+      photo: Object.hasOwn(current,'photo') ? current.photo : prior.find(card=>card.photo)?.photo
+    }
+  }
+  async function savePersonCard(name,field,value) {
+    if (state.view !== 'people' || !personMap.has(name) || saving) return
+    const id = 'person:'+name
+    const before = replica.view.data.peopleCards?.[id]?.[field] ?? null
+    const offset = scroller.scrollTop
+    const popular = $('#le-directory details')
+    if (popular) state.peopleCollapsed = !popular.open
+    if (await savePlanEdit({type:'personCard',id,field,before,value})) render(offset)
+  }
+  async function choosePersonPhoto(input) {
+    const file = input.files[0]
+    if (!file) return
+    input.value = ''
+    const name = input.dataset.person
+    if (file.size > 25000000 || !/^image\/(jpeg|png|webp)$/i.test(file.type))
+      return notify('Choose a JPEG, PNG or WebP photo under 25 MB.')
+    try {
+      const image = new Image()
+      image.src = await new Promise((resolve,reject)=>{
+        const reader = new FileReader()
+        reader.onload = () => resolve(reader.result)
+        reader.onerror = reject
+        reader.readAsDataURL(file)
+      })
+      await image.decode()
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = 160
+      const ctx = canvas.getContext('2d')
+      const w = image.naturalWidth, h = image.naturalHeight, side = Math.min(w,h)
+      ctx.fillStyle = '#fff'
+      ctx.fillRect(0,0,160,160)
+      ctx.drawImage(image,(w-side)/2,(h-side)/2,side,side,0,0,160,160)
+      let photo = canvas.toDataURL('image/jpeg',0.78)
+      if (photo.length > 24000) photo = canvas.toDataURL('image/jpeg',0.48)
+      if (!input.isConnected || state.peoplePreview !== name) return notify('Reopen the person and choose the photo again.')
+      if (photo.length > 24000) return notify('Try a smaller photo.')
+      await savePersonCard(name,'photo',photo)
+    } catch { notify('Could not load this photo. Try a JPEG or PNG.') }
+  }
+  function relationshipDot(label) {
+    let hash = 0
+    for (const char of label) hash = (hash*31 + char.codePointAt(0)) % 360
+    return '<i aria-hidden="true" class="people-dot" style="--hue:'+hash+'"></i>'
+  }
+  function personPreview(name,entries,card) {
+    const recent = entries.slice(0,3).map(entry=>btn('read',
+      '<span>'+esc(displayDate(entry))+'</span>'+esc(entry.title || 'Untitled memory'),'people-memory',entry.id)).join('')
+    return `<div class="people-preview">
+      <div class="people-actions"><strong>${esc(name)}</strong>
+        ${btn('peopleFavorite',I('heart',15)+(card.favorite?'Favorited':'Favorite'),'le-ghost',name,'aria-pressed="'+!!card.favorite+'"')}
+        <label class="people-photo">${card.photo?'Change photo':'Add photo'}<input type="file" data-person="${esc(name)}" accept="image/jpeg,image/png,image/webp"></label>
+        ${card.photo ? btn('peopleRemovePhoto','Remove photo','le-link',name) : ''}
+      </div>
+      <div class="people-recent" aria-label="Latest memories">${recent || '<p class="le-mini">No memories yet</p>'}</div>
+    </div>`
+  }
   function directoryResults() {
     const query = (state.peopleFilter || '').trim()
     const pattern = query && new RegExp('(' + query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'iu')
     const highlight = text => pattern ? text.split(pattern).map((part,i) =>
       i % 2 ? '<mark>'+esc(part)+'</mark>' : esc(part)).join('') : esc(text)
     const names = people()
-    const list = names.filter(name => !state.peopleGroup || explorerLabels.get(name)?.includes(state.peopleGroup))
+    const list = names.filter(name => {
+      const labels = explorerLabels.get(name) || []
+      return (!state.favoritesOnly || personCard(name).favorite) &&
+        (state.peopleUnassigned ? !labels.length : !state.peopleGroup || labels.includes(state.peopleGroup))
+    })
     // The index is already ranked by visible memory count. Sort only the directory.
-    const frequent = query ? [] : list.filter(name => byPerson(name).length).slice(0,10)
+    const favorites = query || state.favoritesOnly ? [] : list.filter(name=>personCard(name).favorite).sort(personNameOrder.compare)
+    const pinned = favorites.length ? `<div class="people-pinned" role="group" aria-label="Favorites">
+      ${I('heart',16)}${favorites.map(name=>btn('person',esc(name),'',name,'title="'+esc(memoryPreview(byPerson(name)))+'"')).join('')}
+    </div>` : ''
+    const frequent = query || state.favoritesOnly ? [] : list.filter(name => byPerson(name).length).slice(0,10)
     const popular = frequent.length ? `<details class="tm-popular" ${state.peopleCollapsed ? '' : 'open'}>
       <summary>Most Mentioned</summary><div>${frequent.map(name => {
         const entries = byPerson(name)
@@ -11641,38 +11727,51 @@ window.CompassFlow = (() => {
           'title="'+esc(memoryPreview(entries))+'" aria-label="'+esc(name+', '+memories(entries.length))+'"')
       }).join('')}</div></details>` : ''
     const rows = []
-    for (const name of list.sort(personNameOrder.compare)) {
+    const recent = name => byPerson(name)[0]?.date || ''
+    list.sort((a,b) => {
+      const rank = state.peopleSort === 'recent' ? recent(b).localeCompare(recent(a)) :
+        state.peopleSort === 'count' ? byPerson(b).length - byPerson(a).length : 0
+      return rank || personNameOrder.compare(a,b)
+    })
+    for (const name of list) {
+      const card = personCard(name)
+      const expanded = name === state.peoplePreview
       const labels = explorerLabels.get(name) || []
       const alias = pattern && !pattern.test(name) && formerNames(name).find(old => pattern.test(old))
       if (pattern && !alias && !pattern.test(name) && !labels.some(label => pattern.test(label))) continue
       const entries = byPerson(name)
-      const detail = labels.length ? labels.map(highlight).join(' · ') : 'No relationship selected'
+      const detail = labels.length ? labels.map(label=>relationshipDot(label)+highlight(label)).join(' · ') : 'No relationship selected'
       const latest = entries[0]
       const date = latest && (meta.has(latest.id) ? latest.period.slice(0,4) :
         mo(latest.date).slice(0,3)+' '+Number(latest.date.slice(8))+', '+latest.date.slice(0,4))
       const preview = memoryPreview(entries)
+      const avatar = typeof card.photo === 'string' && card.photo.startsWith('data:image/jpeg;base64,') ?
+        '<img alt="" src="'+esc(card.photo)+'">' : esc(Array.from(name)[0])
       const open = btn('person',
-        `<span class="le-bubble" aria-hidden="true">${esc(Array.from(name)[0])}</span>
-        <span class="le-copy"><span class="le-name">${highlight(name)}</span>
-        <span class="le-mini">${alias ? 'Formerly '+highlight(alias)+' · ' : ''}${detail}</span></span>
-        <span class="people-history" aria-hidden="true"><span class="people-count">${I('book',15)}${entries.length}</span>
-        ${date ? '<span>'+esc(date)+'</span>' : ''}</span>`,
+        `<span class="le-bubble" aria-hidden="true">${avatar}</span>
+        <span class="le-copy"><span class="le-name">${highlight(name)}${card.favorite ? I('heart',14) : ''}</span>
+        <span class="le-mini">${alias ? 'Formerly '+highlight(alias)+' · ' : ''}${detail}</span></span>`,
         'le-entry',name,'title="'+esc(preview)+'" aria-description="'+esc(preview)+'"')
+      const history = btn('peoplePreview',`<span class="people-count">${I('book',15)}${entries.length}${I('down',13)}</span>
+        ${date ? '<span>'+esc(date)+'</span>' : ''}`,'people-history',name,
+        'aria-expanded="'+expanded+'" aria-label="'+esc('Preview '+name+', '+preview)+'" title="Preview memories, favorite or change photo"')
       const edit = iconBtn('rename','pen','Edit '+name,name,16,'le-link le-person-edit','title="Edit '+esc(name)+'"')
-      rows.push(`<div class="le-person-row">${open}${edit}</div>`)
+      rows.push(`<div class="le-person-row">${open}${history}${edit}</div>${expanded ? personPreview(name,entries,card) : ''}`)
     }
-    const count = query || state.peopleGroup ? rows.length + ' of ' + names.length + ' people' : num(names.length, 'person', 'people')
-    return `${popular}<div class="le-mini" role="status">${!rows.length ? 'No matching names' : count}</div>
+    const count = query || state.peopleGroup || state.peopleUnassigned || state.favoritesOnly ? rows.length + ' of ' + names.length + ' people' : num(names.length, 'person', 'people')
+    return `${pinned}${popular}<div class="le-mini" role="status">${!rows.length ? (state.favoritesOnly && !query ? 'No favorites here. Open a memory count to favorite someone.' : 'No matching names') : count}</div>
       <div class="le-entries">${rows.join('')}</div>`
   }
   function choosePeopleGroup(value) {
-    state.peopleGroup = value
+    state.peopleUnassigned = value === state.unassignedKey
+    state.peopleGroup = state.peopleUnassigned ? '' : value
     $('#le-people-group').value = value
     for (const button of main.querySelectorAll('.people-groups button'))
       button.setAttribute('aria-pressed', String(button.dataset.value === value))
     updateDirectory()
   }
   function updateDirectory() {
+    state.peoplePreview = ''
     const directory = $('#le-directory')
     const popular = directory.querySelector('details')
     if (popular) state.peopleCollapsed = !popular.open
@@ -11688,6 +11787,13 @@ window.CompassFlow = (() => {
       sizes.set(label,(sizes.get(label) || 0)+1)
     const groups = [...sizes.keys()].sort(personNameOrder.compare)
     if (!groups.includes(state.peopleGroup)) state.peopleGroup = ''
+    state.unassignedKey = '__unassigned__'
+    while (sizes.has(state.unassignedKey)) state.unassignedKey += '_'
+    sizes.set(state.unassignedKey,people().filter(name=>!explorerLabels.get(name)?.length).length)
+    groups.push(state.unassignedKey)
+    const selected = state.peopleUnassigned ? state.unassignedKey : state.peopleGroup
+    const groupName = g => g === state.unassignedKey ? 'No relationship' : g || 'All relationships'
+    const sortLabels = {name:'Name A–Z',count:'Most memories',recent:'Latest memory'}
     const count = matches().active.length
     const suggestion = count
       ? btn(
@@ -11700,12 +11806,14 @@ window.CompassFlow = (() => {
       ${relationships().draftLinks()}
       <div class="le-field people-filters"><input type="search" id="le-people-filter" autocomplete="off" aria-label="Search names or relationships"
         placeholder="Search names or relationships" aria-controls="le-directory" value="${esc(state.peopleFilter || '')}">
-        ${pick('people-group', ['', ...groups], state.peopleGroup, 'Filter by relationship', g => g || 'All relationships')}</div>
+        ${pick('people-group', ['', ...groups], selected, 'Filter by relationship', groupName)}
+        ${pick('people-sort', Object.keys(sortLabels), state.peopleSort || 'name', 'Sort people', key=>sortLabels[key])}
+        ${btn('peopleFavorites',I('heart',16)+'Favorites','people-favorites','','aria-pressed="'+!!state.favoritesOnly+'"')}</div>
       <div class="people-layout">
         <div role="navigation" class="people-groups" aria-label="Relationships">
           ${['',...groups].map(group => btn('peopleGroup',
-            '<span>'+esc(group || 'All relationships')+'</span><span>'+(group ? sizes.get(group) : people().length)+'</span>',
-            '',group,'aria-controls="le-directory" aria-pressed="'+(group===state.peopleGroup)+'"')).join('')}
+            '<span>'+(group && group!==state.unassignedKey ? relationshipDot(group) : '')+esc(groupName(group))+'</span><span>'+(group ? sizes.get(group) : people().length)+'</span>',
+            '',group,'aria-controls="le-directory" aria-pressed="'+(group===selected)+'"')).join('')}
         </div>
         <div id="le-directory">${directoryResults()}</div>
       </div>`
@@ -17691,6 +17799,24 @@ window.CompassFlow = (() => {
     if(action.startsWith('rc')) return relationships().act(action,value)
     if(action.startsWith('pv')) return lifeValues().act(action,value)
     if(action.startsWith('fw')) return lifeFocus().act(action,value)
+    if (action==='peopleFavorite') return savePersonCard(value,'favorite',!personCard(value).favorite)
+    if (action==='peopleRemovePhoto') return savePersonCard(value,'photo',null)
+    if (action==='peoplePreview') {
+      state.peoplePreview = state.peoplePreview === value ? '' : value
+      const directory = $('#le-directory')
+      const popular = directory.querySelector('details')
+      if (popular) state.peopleCollapsed = !popular.open
+      directory.innerHTML = directoryResults()
+      const trigger = [...directory.querySelectorAll('.people-history')].find(el=>el.dataset.value===value)
+      trigger?.focus({preventScroll:true})
+      directory.querySelector('.people-preview')?.scrollIntoView?.({block:'nearest'})
+      return
+    }
+    if (action==='peopleFavorites') {
+      state.favoritesOnly = !state.favoritesOnly
+      $('.people-favorites').setAttribute('aria-pressed',String(state.favoritesOnly))
+      return updateDirectory()
+    }
     if (action==='peopleGroup') return choosePeopleGroup(value)
     if (action==='people' && state.view==='dashboard') change('people')
     else if (Object.hasOwn(navs, action)) home(action)
@@ -18582,6 +18708,11 @@ window.CompassFlow = (() => {
   })
   app.addEventListener('change', (event) => {
     const { id, value, checked } = event.target
+    if (event.target.matches('.people-photo input')) return choosePersonPhoto(event.target)
+    if (id === 'le-people-sort') {
+      state.peopleSort = value
+      return updateDirectory()
+    }
     if (id === 'le-people-group') {
       choosePeopleGroup(value)
       return

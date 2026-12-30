@@ -502,6 +502,17 @@ const Journal = (() => {
         data.lifeStory={...data.lifeStory,[p.id]:v}
         continue
       }
+      if (p.type === 'personCard') {
+        check(typeof p.id === 'string' && p.id.startsWith('person:') &&
+          (p.field === 'favorite' ? typeof p.value === 'boolean' :
+            p.field === 'photo' && (p.value === null || (typeof p.value === 'string' &&
+              p.value.length <= 24000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(p.value)))))
+        const card = data.peopleCards?.[p.id] || {}
+        const other = card[p.field] ?? null
+        if (other !== p.before && other !== p.value) clash(index,p,null,other,p.value)
+        data.peopleCards = {...data.peopleCards,[p.id]:{...card,[p.field]:p.value}}
+        continue
+      }
       if (p.type === 'relationshipOption') {
         const other=data.relationshipOptions?.[p.id]??null
         check(typeof p.id==='string' && p.id.startsWith('label:') &&

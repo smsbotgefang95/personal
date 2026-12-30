@@ -694,6 +694,24 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
 
     #if os(macOS)
     private weak var attachmentPanel: NSOpenPanel?
+
+    func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters,
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void) {
+        guard frame.isMainFrame, trusted(frame.request.url), active || timelineVisible,
+              let window = webView.window, window.attachedSheet == nil else {
+            completionHandler(nil)
+            return
+        }
+        let panel = NSOpenPanel()
+        panel.title = "Choose a profile photo"
+        panel.allowedContentTypes = [.jpeg, .png, .webP]
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        panel.beginSheetModal(for: window) { response in
+            completionHandler(response == .OK ? panel.urls : nil)
+        }
+    }
+
     // Keep the selection in AppKit. Return only the stored name and selection time.
     private func pickAttachment(audio: Bool, reply: @escaping (Any?, String?) -> Void) {
         guard active || timelineVisible, attachmentPanel?.isVisible != true, let window = webView?.window, window.attachedSheet == nil else {
