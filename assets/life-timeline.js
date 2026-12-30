@@ -9910,7 +9910,10 @@ window.LifeAssessment = (() => {
     return month === 12 ? 'Deep' : month%3 === 0 ? 'Full' : 'Quick'
   }
   const scored = n => Number.isInteger(n) && n>=0 && n<=10
-  const answered = n => n === null || scored(n)
+  // Saved reviews can contain zero. New answers start at one.
+  const rating = n => scored(n) && n >= 1
+  const answered = n => n === null || rating(n)
+  const historicalAnswer = n => n === null || scored(n)
   const average = xs => {
     const ns = xs.filter(scored)
     return ns.length ? ns.reduce((a,b)=>a+b,0)/ns.length : null
@@ -9921,11 +9924,11 @@ window.LifeAssessment = (() => {
   })
   const full = r => r.level !== 'Quick'
   const applicable = r => areas.filter(a=>scored(r.scores[a.id]))
-  const areaReady = (r, a) => {
+  const areaReady = (r, a, accepts = answered) => {
     const id = a.id
     return Array.isArray(r.dimensions[id]) && r.dimensions[id].length===a.dims.length &&
-      a.dims.every((d,i)=>!d||answered(r.dimensions[id][i])) &&
-      answered(r.alignment[id]) && progress.includes(r.progress[id]) && priorities.includes(r.priority[id])
+      a.dims.every((d,i)=>!d||accepts(r.dimensions[id][i])) &&
+      accepts(r.alignment[id]) && progress.includes(r.progress[id]) && priorities.includes(r.priority[id])
   }
   const hasShape = r => r && /^assess-[a-zA-Z0-9-]+$/.test(r.id) &&
     /^\d{4}-\d\d-\d\d$/.test(r.date) && Number.isFinite(Date.parse(r.date)) &&
@@ -9935,11 +9938,11 @@ window.LifeAssessment = (() => {
       r[k]===undefined || (typeof r[k]==='string' && r[k].length<=1000))
   const valid = r => {
     if (!hasShape(r) || !scored(r.overall) || Object.keys(r.scores).length!==areas.length ||
-      !areas.every(a=>answered(r.scores[a.id])) || !applicable(r).length ||
+      !areas.every(a=>historicalAnswer(r.scores[a.id])) || !applicable(r).length ||
       r.priorities.length>3 ||
       new Set(r.priorities).size!==r.priorities.length ||
       !r.priorities.every(id=>areas.some(a=>a.id===id && scored(r.scores[id])))) return false
-    return full(r) ? applicable(r).every(a=>areaReady(r,a)) : !r.priorities.length
+    return full(r) ? applicable(r).every(a=>areaReady(r,a,historicalAnswer)) : !r.priorities.length
   }
 
   const copy = v => JSON.parse(JSON.stringify(v))
@@ -9962,8 +9965,8 @@ window.LifeAssessment = (() => {
   const human = date => new Date(date+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})
   const score = v => scored(v) ? String(v) : 'N/A'
   const avg = values => average(values)?.toFixed(1) ?? 'N/A'
-  const marks = Array.from({length:11},(_,i)=>i)
-  const anchor = ['Completely dissatisfied','Extremely dissatisfied','Very dissatisfied','Dissatisfied','Somewhat dissatisfied','Mixed','Somewhat satisfied','Satisfied','Very satisfied','Extremely satisfied','Completely satisfied']
+  const marks = Array.from({length:10},(_,i)=>i+1)
+  const anchor = [null,'Completely dissatisfied','Very dissatisfied','Dissatisfied','Somewhat dissatisfied','Mixed','Somewhat satisfied','Satisfied','Very satisfied','Extremely satisfied','Completely satisfied']
   const title = (main, sub='') => '<h2>'+esc(main)+'</h2>' + (sub ? note(sub) : '')
   const nav = (...items) => '<div class="la-nav">'+items.join('')+'</div>'
   const btn = (action,label,primary=false) =>
@@ -9976,7 +9979,7 @@ window.LifeAssessment = (() => {
   const select = (key, value, values, text, detail='') => {
     const option = (key,v) => `<option value="${key===null?'na':esc(key)}"${value===key?' selected':''}>${esc(v)}</option>`
     return `<label class="le-field la-select"><span>${text}${detail?'<span class="la-detail">'+esc(detail)+'</span>':''}</span>
-      <select name="${esc(key)}"${values===marks?` style="color:${scoreColor(value)}"`:''}>${option('','Choose')}${values.map(v=>option(v,v)).join('')}${values===marks?option(null,'N/A'):''}</select></label>`
+      <select name="${esc(key)}"${values===marks?` style="color:${scoreColor(value)}"`:''}>${option('',value===0?'Choose (previously 0)':'Choose')}${values.map(v=>option(v,v)).join('')}${values===marks?option(null,'N/A'):''}</select></label>`
   }
   const scaleGuide = () =>
       `<div class="la-scale la-area-guide" role="group" aria-label="Rating guide">${marks.map(n=>
@@ -9986,7 +9989,7 @@ window.LifeAssessment = (() => {
       `<div class="la-scale" role="group" aria-label="Overall life satisfaction">${marks.map(n=>
         `<div class="la-score"><button type="button" style="--rating:${scoreColor(n)}" data-la="rate:${n}" aria-label="${n} · ${anchor[n]}" aria-pressed="${r.overall===n}">${n}</button>
           <span aria-hidden="true">${anchor[n]}</span></div>`).join('')}</div>
-        <div class="la-answer" aria-live="polite">${anchor[r.overall]||'Choose a rating from 0 to 10'}</div>`+
+        <div class="la-answer" aria-live="polite">${r.overall===0?'Previous rating was 0. Choose a rating from 1 to 10.':anchor[r.overall]||'Choose a rating from 1 to 10'}</div>`+
       comment(r,'direction')
   }
   function rateAreas(r) {
@@ -10112,7 +10115,7 @@ window.LifeAssessment = (() => {
   // Screens are derived from the saved answers. N/A removes that area's follow-up page.
   function pages(r,previous,showRatings=false) {
     const result=[
-      {name:'Life satisfaction', draw:()=>overall(r), ready:()=>scored(r.overall)},
+      {name:'Life satisfaction', draw:()=>overall(r), ready:()=>rating(r.overall)},
       {name:'Life areas', draw:()=>rateAreas(r), ready:()=>areas.every(a=>answered(r.scores[a.id])) && applicable(r).length>0}
     ]
     if(full(r)) {
@@ -10228,6 +10231,7 @@ window.LifeAssessment = (() => {
         r.priorities=Array.from(root.querySelectorAll('input[name=priorities]:checked'),x=>x.value)
       } else if(['scores','dimensions','alignment'].includes(field)) {
         const n=value==='na'?null:value===''?'':Number(value)
+        if(n!=='' && !answered(n)) return
         if(el.style) el.style.color=scoreColor(n)
         // Dense arrays keep blank and N/A distinct through JSON serialization.
         if(field==='dimensions') (r.dimensions[k]??=Array(6).fill(''))[i]=n
@@ -10254,7 +10258,7 @@ window.LifeAssessment = (() => {
         return move(r.step)
       }
       if(action==='pause'||action==='remove'||action==='save') {
-        if(action==='save'&&!valid(r)) return error('Check any missing ratings before saving.')
+        if(action==='save' && (!valid(r) || pages(r).some(s=>s.ready && !s.ready()))) return error('Check any missing ratings before saving.')
         saving=true
         const controls=Array.from(root.querySelectorAll('button,select,textarea,input'))
         controls.forEach(el=>el.disabled=true)
@@ -10284,6 +10288,7 @@ window.LifeAssessment = (() => {
       }
       if(!editing) return
       if(action==='rate') {
+        if(!rating(Number(arg))) return
         r.overall=Number(arg)
         root.querySelectorAll('.la-scale button').forEach(b=>b.setAttribute('aria-pressed',String(b===item)))
         find('.la-answer').textContent=anchor[r.overall]
@@ -10305,7 +10310,7 @@ window.LifeAssessment = (() => {
       const step=pages(r)[r.step]
       if(step.ready&&!step.ready()) {
         const first=Array.from(root.querySelectorAll('select')).find(el=>el.value==='')
-        if(r.step===0) return error('Choose an overall rating from 0 to 10.')
+        if(r.step===0) return error('Choose an overall rating from 1 to 10.')
         if(!first) return error('Choose a rating for at least one area.')
         error('Choose a response for each item. Use N/A if a rating does not apply.')
         first.focus()
