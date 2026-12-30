@@ -2676,18 +2676,18 @@
         'data-tone="'+tone(score)+'"'+(w.n===(final?actual:week)?' aria-current="true"':''))
     }).join('')
     if(final)return finalReviewBody(plan,list,actual,average,history,percent,tone,current)
-    const status={empty:'No tactics planned',good:'On track',attention:'Needs attention',low:'Review execution'}
     const pct=week>actual&&!selected.count?null:selected.percent
     const nav='<div class="ws-nav">'+btn('scoreWeek',I('left',16)+'Previous','le-link',week-1,week===1?'disabled':'')+
       btn('scorePlan','This Week','le-ghost',current?.id||'',current?'':'disabled')+
       btn('scoreWeek','Next'+I('right',16),'le-link',week+1,week===12?'disabled':'')+'</div>'
     const singleGoal=state.view==='weeklyReview'&&selected.groups.length===1?selected.groups[0]:null
+    const status=week>actual?'':({good:'On track',attention:'Needs attention'})[tone(pct)]
     const summary='<section class="ws-score" data-tone="'+tone(pct)+'" aria-live="polite">'+
       '<div class="le-split"><h2>'+(daily?'This Week’s Execution':'Weekly Execution')+'</h2><strong>'+percent(pct)+'</strong></div>'+
       (singleGoal?'<div style="font-weight:600;overflow-wrap:anywhere">'+esc(singleGoal.title)+'</div>':'')+
       '<div class="ws-track"><span style="width:'+(pct||0)+'%"></span></div>'+
       '<div class="le-split"><span>'+(selected.total?selected.count+' of '+selected.total+' completed'+(state.view==='weeklyReview'?' · Target 85%':''):'No tactics planned')+
-      '</span><b>'+(pct===null||week>actual?'':status[tone(pct)])+'</b></div></section>'
+      '</span>'+(status?'<b>'+status+'</b>':'')+'</div></section>'
     const picker=list.length<2?'':'<details class="tw-picker"><summary>Switch plan</summary>'+
       list.slice().reverse().map(p=>link('scorePlan',cycleLabel(p.start),p.id)).join('')+'</details>'
     if(state.view==='weeklyReview'){
@@ -2992,7 +2992,7 @@
         'le-link',id,'aria-label="'+(p?'Edit ':'Write ')+title+'"')
       const target=near && !editing && (p?.targetMonth||visionTargetMonth())
       const month=target?'<time datetime="'+esc(target)+'">'+esc(monthLabel(target))+'</time>':''
-      const statement=p?'<p class="lc-vision-text">'+esc(p.title)+'</p>'+
+      const statement=p?'<p class="lc-vision-text">'+esc(p.title).replace(/[\p{Script=Han}\u3000-\u303f，。！？：；（）]+/gu,'<span style="font-size:max(16px,0.826em)">$&</span>')+'</p>'+
         (!near && p.why?'<details><summary>Why it matters</summary><p>'+esc(p.why)+'</p></details>':''):
         '<p class="lc-vision-question">'+(near?'What does my life look like three years from now?':'What kind of life do I ultimately want to live?')+'</p>'+action
       return '<section aria-labelledby="lc-'+id+'"><div class="le-split"><h2 id="lc-'+id+'">'+title+'</h2>'+
@@ -3268,7 +3268,7 @@
     return rows.filter(r=>all||(r.due&&r.due<=now)).sort((a,b)=>
       (a.due||'9999').localeCompare(b.due||'9999')||a.title.localeCompare(b.title))
   }
-  let showAllReminders=false, reminderRequest=0
+  let reminderRequest=0
   async function refreshReminders(connect=false) {
     const panel=main.querySelector('#lc-reminders')
     if(!panel)return
@@ -3281,10 +3281,8 @@
           '<p>Allow Life Compass in Settings → Privacy & Security → Reminders.</p>'+link('remRefresh','Check access')
         return
       }
-      const now=today(), rows=reminderOrder(result.rows,now,showAllReminders)
-      panel.innerHTML='<div class="le-row">'+btn('remNew','+ Add reminder','le-go')+
-        btn('remToggle',showAllReminders?'Today & overdue':'All open','le-ghost')+link('remRefresh','Refresh')+'</div>'+
-        (rows.length?'':'<p>'+(showAllReminders?'No open reminders.':'Nothing due today or overdue.')+'</p>')
+      const now=today(), rows=reminderOrder(result.rows,now,false)
+      panel.innerHTML=rows.length?'':'<p>Nothing due today or overdue.</p>'
       const names=new Map()
       for(const r of rows){
         const row=document.createElement('div')
@@ -6511,8 +6509,6 @@
       switch (action) {
         case 'remConnect': return refreshReminders(true)
         case 'remRefresh': return refreshReminders()
-        case 'remToggle': showAllReminders=!showAllReminders;return refreshReminders()
-        case 'remNew': return reminderEditor()
         case 'remStep': {
           const x=get(value)
           if(!x)return

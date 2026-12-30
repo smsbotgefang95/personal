@@ -65,3 +65,8 @@
   width: auto;
   margin-inline: 0;
 }
+
+/* Keep the legacy landscape out of the loading screen until a view selects its artwork. */
+#le-journal:not([data-view]) #le-cover {
+  display: none;
+}
