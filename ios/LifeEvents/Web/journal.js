@@ -2801,8 +2801,8 @@
     }).join('')
     const goals=rows||incomplete.length?'<section class="wr-goals">'+
       (rows?'<table aria-label="Execution by goal"><thead><tr><th>Goal</th><th>Completed</th><th>Score</th></tr></thead><tbody>'+rows+'</tbody></table>':'')+
-      (incomplete.length?'<details open><summary>'+incomplete.length+' incomplete tactic'+(incomplete.length===1?'':'s')+'</summary><ul>'+
-        incomplete.map(t=>'<li>'+esc(t.title)+'</li>').join('')+'</ul></details>':'')+'</section>':''
+      (incomplete.length?'<p class="wr-incomplete">'+incomplete.length+' incomplete tactic'+(incomplete.length===1?'':'s')+'</p><ul>'+
+        incomplete.map(t=>'<li>'+esc(t.title)+'</li>').join('')+'</ul>':'')+'</section>':''
     const reflection=reflectionFields('Weekly Reflection',reviewQuestions,fields)
     return reflection+'<div class="wr-status" role="status">'+
       (draft?(weeklyTimers.has(key)||weeklySaving.has(key)?'Saving…':weeklyRetry()):saved?'Review saved':'')+'</div>'+summary+goals
