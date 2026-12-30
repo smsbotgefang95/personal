@@ -9498,7 +9498,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     }
     const section=type=>{
       const entries=wishes.filter(x=>(x.wishType===wishTypes[1]?wishTypes[1]:wishTypes[0])===type)
-      return '<section><h2>Things I '+type.toLowerCase()+'</h2>'+
+      return '<section><h2 class="lc-plan-heading">Things I '+type.toLowerCase()+'</h2>'+
         (entries.length?'<ul class="dr-wishes">'+entries.map(item).join('')+'</ul>':note('No items yet.'))+'</section>'
     }
     const pending=Object.keys(drafts).filter(k=>k.startsWith('dream:')&&(!db[k.slice(6)]||db[k.slice(6)].stage==='No longer interested'))

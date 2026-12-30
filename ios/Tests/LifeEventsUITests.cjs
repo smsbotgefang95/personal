@@ -4102,6 +4102,7 @@ for(const phone of [true,false]){
     assert.equal(Object.keys(data().dreams).length,3)
     const added=Object.keys(data().dreams).find(id=>id!==key&&id!==prior)
     assert.match(page().textContent,/Things I want to do.*Paint outside.*Things I want to have.*Learn/s)
+    assert.deepEqual(Array.from(page().querySelectorAll(".dr-page h2.lc-plan-heading"), h=>h.textContent), ["Things I want to do","Things I want to have"])
     await click('drEdit',added)
     assert.equal(select('[name=wishType]').value,'Want to have')
     field('wishType','Want to do')
