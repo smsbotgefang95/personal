@@ -2121,9 +2121,10 @@ body {
   color: var(--pine);
   border-top: 1px solid var(--edge);
   align-self: stretch;
-  font-weight: 600;
+  font-weight: 400;
 }
 #le-journal .le-stats .le-area-name {
+  font-weight: 600;
   display: flex;
   align-items: center;
   justify-content: flex-start;
