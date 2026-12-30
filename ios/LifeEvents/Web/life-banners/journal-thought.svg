@@ -3,7 +3,7 @@
     <path d="M518 275C400 274 397 114 514 107C533 24 646 4 712 43C789 1 914 22 939 81C1096 61 1133 251 1011 284C990 371 873 387 807 352C711 408 545 379 518 275Z"/>
     <circle cx="461" cy="262" r="23"/><circle cx="409" cy="225" r="12"/>
   </g>
-  <g text-anchor="middle" font-family="Trebuchet MS, sans-serif" font-weight="bold" fill="#283e42">
+  <g text-anchor="middle" font-family="Chalkboard SE, Chalkboard, Comic Sans MS, cursive" font-weight="700" fill="#283e42">
     <text x="753" y="134" font-size="46">Wait… I shared</text>
     <text x="753" y="193" font-size="46">my banana?</text>
     <text x="760" y="261" font-size="51" fill="#ae3952">ON PURPOSE?!</text>
