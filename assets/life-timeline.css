@@ -4049,7 +4049,7 @@ body {
 #le-journal .wr-goals :is(th,td) { padding:10px 0 10px 12px; border-bottom:1px solid var(--edge) }
 #le-journal .wr-goals th:first-child { text-align:left; padding-left:0; overflow-wrap:anywhere }
 #le-journal .wr-goals thead { color:var(--sub) }
-#le-journal .wr-goals summary { padding:12px 0; cursor:pointer; color:var(--pine); font-weight:600 }
+#le-journal .wr-goals .wr-incomplete { margin:0; padding:12px 0; color:var(--pine); font-weight:600 }
 #le-journal .wr-goals ul { margin:0; line-height:1.6; overflow-wrap:anywhere }
 #le-journal .wr-next { background:var(--soft); border-radius:var(--radius); padding:16px }
 #le-journal .wr-next p { margin:6px 0; color:var(--body) }
