@@ -137,7 +137,7 @@
 }
 #le-merge {
   color: var(--body);
-  font-size: 15px;
+  font: var(--reading-font);
   max-width: 950px;
   margin: auto;
 }
@@ -283,8 +283,8 @@
   margin: 2px 0 8px;
 }
 #le-merge .lm-before {
-  color: var(--sub);
-  font-size: 14px;
+  color: var(--body);
+  font: var(--reading-font);
 }
 #le-merge .lm-after {
   display: flex;

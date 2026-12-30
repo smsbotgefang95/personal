@@ -14014,7 +14014,7 @@ window.CompassFlow = (() => {
         'le-link',id,'aria-label="'+(p?'Edit ':'Write ')+title+'"')
       const target=near && !editing && (p?.targetMonth||visionTargetMonth())
       const month=target?'<time datetime="'+esc(target)+'">'+esc(monthLabel(target))+'</time>':''
-      const statement=p?'<p class="lc-vision-text">'+esc(p.title).replace(/[\p{Script=Han}\u3000-\u303f，。！？：；（）]+/gu,'<span style="font-size:max(16px,0.826em)">$&</span>')+'</p>'+
+      const statement=p?'<p class="lc-vision-text">'+esc(p.title)+'</p>'+
         (!near && p.why?'<details><summary>Why it matters</summary><p>'+esc(p.why)+'</p></details>':''):
         '<p class="lc-vision-question">'+(near?'What does my life look like three years from now?':'What kind of life do I ultimately want to live?')+'</p>'+action
       return '<section aria-labelledby="lc-'+id+'"><div class="le-split"><h2 id="lc-'+id+'">'+title+'</h2>'+
@@ -14059,7 +14059,7 @@ window.CompassFlow = (() => {
           '<article class="le-look"><small>'+esc(old.changed)+(old.targetMonth?' · '+esc(monthLabel(old.targetMonth)):'')+
           '</small><p>'+esc(old.title)+'</p>'+(old.why?'<p>'+esc(old.why)+'</p>':'')+'</article>').join('')+'</section>':''
       }
-      return '<div class="le-length le-plans">'+history('vision','Long-Term Aspirational Vision')+
+      return '<div class="le-length le-plans lc-vision-history">'+history('vision','Long-Term Aspirational Vision')+
         history('vision36','36-Month Vision')+'</div>'
     }
     if (state.focusId==='vision' || (!state.focusId && (!state.ref || state.ref==='statement'))) return lifeVision()
@@ -14127,10 +14127,10 @@ window.CompassFlow = (() => {
     const prior = data.goals?.vision
     const records36=data.vision36?.history||[]
     const archive = strategic?'':'<div class="le-row">'+link('vision','Life Vision')+link('values','Personal Values & Life Principles')+'</div>'+
-      (prior?'<details><summary>Vision history &amp; supporting goals</summary>'+
+      (prior?'<details class="lc-vision-history"><summary>Vision history &amp; supporting goals</summary>'+
         goalSummary(prior)+valueLinks('goal:vision')+progress.detail('vision')+
         (prior.history||[]).map(old=>'<article><small>'+esc(old.changed)+'</small>'+goalSummary(old)+'</article>').join('')+'</details>':'')+
-      (records36.length?'<details><summary>36-Month Vision history</summary>'+records36.map(old=>
+      (records36.length?'<details class="lc-vision-history"><summary>36-Month Vision history</summary>'+records36.map(old=>
         '<article><small>'+esc(old.changed)+' · '+esc(monthLabel(old.targetMonth))+'</small><p>'+esc(old.title)+'</p></article>').join('')+'</details>':'')
     return page(archive+
       '<div class="le-row"><h2>Planning periods</h2>'+btn('goalEdit','New goal','le-go')+'</div>'+
