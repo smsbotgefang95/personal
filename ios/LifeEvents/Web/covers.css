@@ -10,7 +10,7 @@
   --cover-title: #183731;
 }
 @container (width > 700px) {
-  #le-journal[data-view]:not([data-view="today"], [data-view="timeline"], [data-view="dashboard"], [data-view="year"]) #le-cover #le-heading {
+  #le-journal[data-view]:not([data-view="today"], [data-view="timeline"], [data-view="dashboard"], [data-view="reviews"], [data-view="year"]) #le-cover #le-heading {
     max-width: 60%;
     overflow-wrap: anywhere;
   }
@@ -21,6 +21,7 @@
   --cover-edge: #ffddbf;
   --cover-title: #273952;
 }
+#le-journal[data-view="reviews"] #le-cover,
 #le-journal[data-view="year"] #le-cover {
   --cover-art: url("life-banners/review.webp");
   --cover-edge: #ffe598;
