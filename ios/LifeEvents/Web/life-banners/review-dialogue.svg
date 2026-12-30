@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1379 600" width="1379" height="600">
+  <defs>
+    <path id="question" d="M196 166C103 189 13 164 12 98 10 43 67 14 146 12 231 9 284 35 284 89 284 116 268 138 239 152Q243 178 266 199Q221 192 196 166Z"/>
+    <path id="answer" d="M1135 143Q1098 122 1098 85C1098 32 1159 8 1239 11 1320 14 1369 43 1367 95 1365 153 1275 184 1177 157Q1143 183 1083 185Q1120 169 1135 143Z"/>
+  </defs>
+  <g fill="#a34e23" opacity=".19" transform="translate(1 7)">
+    <use href="#question"/><use href="#answer"/>
+  </g>
+  <g fill="#fffefa" stroke="#25384c" stroke-width="4.5" stroke-linejoin="round">
+    <use href="#question"/><use href="#answer"/>
+  </g>
+  <g text-anchor="middle" font-family="Chalkboard SE, Chalkboard, Comic Sans MS, cursive" font-weight="700" font-size="48" fill="#213852">
+    <text x="147" y="81">Goals</text><text x="147" y="135">met?</text>
+    <text x="1232" y="78">Bananas</text><text x="1232" y="132" fill="#b13b18">eaten!</text>
+  </g>
+</svg>
