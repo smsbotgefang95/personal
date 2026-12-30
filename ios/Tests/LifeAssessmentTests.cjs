@@ -5,11 +5,13 @@ const { readFileSync } = require('node:fs')
 const { join } = require('node:path')
 const { runInNewContext } = require('node:vm')
 const target = {window:{}}
+runInNewContext(readFileSync(join(__dirname,'../LifeEvents/Web/people.js'),'utf8'),target)
 runInNewContext(readFileSync(join(__dirname,'../LifeEvents/Web/assessment.js'),'utf8'),target)
 const {areas, create, recommended, average, valid} = target.window.LifeAssessment
 
 test('Life Compass uses the same twelve areas and 71 active dimensions in every detailed review', () => {
   assert.equal(areas.length,12)
+  assert.equal(areas.find(a=>a.id==='caregiving').name,'Parent')
   assert.equal(new Set(areas.map(a=>a.id)).size,12)
   assert.equal(new Set(areas.flatMap(a=>a.dims.filter(Boolean).map(d=>d.question))).size,71)
   for (const a of areas) {
@@ -137,7 +139,7 @@ test('Full results follow applicable areas, drop hidden scores and never bypass 
 })
 
 test('Life wheel matches wedge and number colors at score boundaries',()=>{
-  for (const [value,color] of [[0,'la-low'],[3,'la-low'],[4,'la-mid'],[5,'la-mid'],[6,'la-mid'],[7,'pine'],[10,'pine']]) {
+  for (const [value,color] of [[0,'la-low'],[3,'la-low'],[4,'la-mid'],[5,'la-mid'],[6,'la-mid'],[7,'status-green'],[10,'status-green']]) {
     const draft={...completedRatings(),step:14}
     for (const id of Object.keys(draft.scores)) draft.scores[id]=value
     const html=openDraft(draft)
