@@ -1,4 +1,13 @@
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Life Compass Sync banner</title>
-<style>body{margin:0}img{display:block;width:100%;max-width:1300px}</style>
-<img src="../assets/life-banners/sync-ballet.png" alt="Two smiling dancers in matching pink tutus saying We’re in sync!">
+<link rel="stylesheet" href="../assets/life-browser.css">
+<style>
+body { margin: 0; }
+#le-journal { container-type: inline-size; }
+#le-cover { display: flex; }
+#le-cover::after { content: ""; }
+</style>
+<div id="le-journal" data-view="sync">
+  <div id="le-cover" role="img" aria-label="Two dancers in matching pink tutus under one caption that reads We’re in SYNC!"></div>
+</div>

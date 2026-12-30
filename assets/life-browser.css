@@ -377,9 +377,36 @@ body:has(#le-journal[hidden]) #web-save-text { display:none }
 #le-journal[data-view="sync"] #le-cover {
   --cover-art: url("life-banners/sync-ballet.png?v=happy1");
   background: radial-gradient(ellipse at 48% 60%, #fff8da, #fff1ea 55%, #fbe2dd);
-  &::after { height: clamp(190px, 26cqw, 300px); }
+  display: grid;
+  overflow: hidden;
+  grid-template-columns: auto minmax(0, 1fr);
+  &::before, &::after {
+    content: "";
+    grid-area: 1 / 2;
+    justify-self: center;
+    width: min(100%, clamp(360px, 49.29cqw, 569px));
+    height: auto;
+    aspect-ratio: 1727 / 911;
+    background: var(--cover-art) center / contain no-repeat;
+    filter: brightness(1.1) contrast(1.16);
+    mix-blend-mode: multiply;
+  }
+  /* Center the original left caption above the pair. */
+  &::before {
+    clip-path: inset(9% 72% 73% 11%);
+    transform: translate(30%, -7%);
+  }
+  &::after {
+    transform-origin: center bottom;
+    transform: translateY(6%) scale(1.24);
+    --sync-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1104 582' width='1727' height='911'%3E%3Cpath d='M0 231H390V181H630V231H1104V574H0z M90 204H260V240H90z M655 204H825V240H655z'/%3E%3C/svg%3E");
+    -webkit-mask: var(--sync-mask) center / contain no-repeat;
+    mask: var(--sync-mask) center / contain no-repeat;
+  }
   @container (max-width: 700px) {
-    &::after { height: 46cqw; }
+    grid-template-columns: 100%;
+    &::before, &::after { grid-area: 2 / 1; width: min(100%, 94cqw); }
+    &::after { transform: translate(1.5%, 4%) scale(1.13); }
   }
 }
 #le-journal:is([data-view="people"], [data-view="areas"], [data-view="tagManager"], [data-view="sync"]) #le-cover {
