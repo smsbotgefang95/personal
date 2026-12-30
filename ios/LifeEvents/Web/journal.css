@@ -1617,7 +1617,7 @@
     order: 0;
     flex: none;
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     align-items: center;
     gap: 0;
     padding: 7px 5px 0;
