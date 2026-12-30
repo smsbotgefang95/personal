@@ -9580,7 +9580,7 @@ test('Weekly scorecard thresholds and first day of a new week',async t=>{
 
 for(const phone of [true,false])test('Weekly Review saves optional notes by week and leaves tactics alone '+phone,async t=>{
   const {click,select,action,remote,data,field}=await screen(t,phone)
-  await click('dashboard')
+  await click('reviews')
   await click('weeklyReview')
   assert.ok(action('twelveWeekPlan'))
   await click('back')
