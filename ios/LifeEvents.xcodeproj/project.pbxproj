@@ -94,8 +94,6 @@
 			buildActionMask = 2147483647;
 			files = ();
 			inputPaths = (
-				"$(SRCROOT)/LifeEvents/SoftGoldIcon.sha256",
-				"$(SRCROOT)/LifeEvents/Assets.xcassets/AppIcon.appiconset",
 				"$(SRCROOT)/LifeEvents/PinkBow.sha256",
 				"$(SRCROOT)/LifeEvents/Assets.xcassets/PinkBow.appiconset",
 				"$(SRCROOT)/LifeEvents/PinkBow.svg",
@@ -104,7 +102,7 @@
 			outputPaths = ();
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "set -e\ncd \"$SCRIPT_INPUT_FILE_1\"\n/usr/bin/shasum -a 256 -c \"$SCRIPT_INPUT_FILE_0\" || { echo 'error: Restore the approved Soft Gold Life Compass icon before building.'; exit 1; }\ncd \"$SRCROOT/LifeEvents\"\n/usr/bin/shasum -a 256 -c \"$SCRIPT_INPUT_FILE_2\"\n";
+			shellScript = "set -e\ncd \"$SRCROOT/LifeEvents\"\n/usr/bin/shasum -a 256 -c \"$SCRIPT_INPUT_FILE_0\" || { echo 'error: Restore the approved Pink Bow Life Compass icon before building.'; exit 1; }\n";
 		};
 		B11000000000000000000007 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
@@ -149,7 +147,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CODE_SIGN_ENTITLEMENTS = LifeEvents/LifeEvents.entitlements;
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = LifeEvents/LifeEventsMac.entitlements;
-				CURRENT_PROJECT_VERSION = 686;
+				CURRENT_PROJECT_VERSION = 687;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
                 INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Prioritize nearby places when you search for a journal location.";
@@ -165,7 +163,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.lifestyle";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				MARKETING_VERSION = 1.75.495;
+				MARKETING_VERSION = 1.75.496;
 				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.LifeEvents;
 				PRODUCT_NAME = "Life Compass";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
@@ -182,7 +180,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CODE_SIGN_ENTITLEMENTS = LifeEvents/LifeEvents.entitlements;
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = LifeEvents/LifeEventsMac.entitlements;
-				CURRENT_PROJECT_VERSION = 686;
+				CURRENT_PROJECT_VERSION = 687;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
                 INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Prioritize nearby places when you search for a journal location.";
@@ -198,7 +196,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.lifestyle";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				MARKETING_VERSION = 1.75.495;
+				MARKETING_VERSION = 1.75.496;
 				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.LifeEvents;
 				PRODUCT_NAME = "Life Compass";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
