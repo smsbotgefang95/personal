@@ -2,6 +2,8 @@ const assert = require('node:assert/strict')
 const {JSDOM} = require('jsdom')
 const w = new JSDOM('<main></main>',{runScripts:'outside-only'}).window
 const main = w.document.querySelector('main')
+w.Journal = require("../LifeEvents/Web/model.js")
+w.eval(require('node:fs').readFileSync(__dirname+'/../LifeEvents/Web/relationships.js','utf8'))
 const create = w.eval(require('node:fs').readFileSync(__dirname+'/../LifeEvents/Web/tag-manager.js','utf8')+'\ncreateTagManager')
 w.orderLifeAreas = items => items.sort()
 const data = {events:[],tagCatalog:[
@@ -15,6 +17,8 @@ const manager = create({areas:['Health','Character'],replica,btn,notify:message=
 async function test() {
   render()
   assert.equal(main.querySelectorAll('section').length,3)
+  assert.ok(main.querySelector('section > [data-path="humor"]:not(.lp-parent)'))
+  assert.equal(main.querySelectorAll('.lp-parent + .tm-children [data-path$="cardio"]').length,2)
   let saved
   replica.applyReviewed = async (_,next) => { saved = next }
   await manager.act('tmAdd')

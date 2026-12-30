@@ -299,10 +299,10 @@ function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEn
       return [...nodes.values()].sort((a,b)=>a.name.localeCompare(b.name)).map(({name,tag,children})=>{
         const route = [...path,name]
         const label = route.join(' › ')
-        const chip = tag ? btn('tmSelect',esc(tag.name),children.size || !path.length ? 'lp-parent' : '',tag.name,
+        const chip = tag ? btn('tmSelect',esc(tag.name),children.size ? 'lp-parent' : '',tag.name,
           'data-path="'+esc(key(label))+'" title="'+esc(label)+' · '+tag.count+' direct uses"') : '<small>'+esc(name)+'</small>'
-        if (!children.size && path.length) return chip
-        return '<div class="lp-branch">'+chip+branch(children,route)+'</div>'
+        if (!children.size) return chip
+        return '<div class="lp-branch">'+chip+'<div class="tm-children">'+branch(children,route)+'</div></div>'
       }).join('')
     }
     const choices = ['*',...order]

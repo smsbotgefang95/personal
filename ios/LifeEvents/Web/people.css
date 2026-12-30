@@ -373,7 +373,34 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
   .tm-popular > div { flex-wrap: nowrap; overflow-x: auto }
   .tm-popular button { flex: none; min-height: 44px }
 }
-.tm-browse .lp-body { height: max(320px,calc(100dvh - 225px)) }
+/* Scroll with the journal. Keep each parent beside its own tags. */
+.tm-browse .lp-groups { overflow: visible; min-width: 0 }
+.tm-browse .lp-groups section {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  columns: auto;
+}
+.tm-browse .lp-groups section + section { border-top: 1px solid var(--line) }
+.tm-browse .lp-groups h2 { width: 100%; margin: 0 }
+.tm-browse .lp-branch {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  align-items: start;
+  gap: 6px;
+  padding: 4px 0;
+}
+.tm-browse .tm-children { display: flex; flex-wrap: wrap; gap: 6px }
+.tm-browse .tm-children > .lp-branch {
+  border-left: 2px solid var(--line);
+  padding-left: 12px;
+  box-sizing: border-box;
+}
+@media (min-width: 960px) {
+  .tm-browse section > .lp-branch { grid-template-columns: 23% minmax(0,1fr) }
+  .tm-browse .lp-branch > [hidden] + .tm-children { grid-column: 1 / -1 }
+}
 .tm-browse .lp-browser [hidden], .tm-browse .lp-branch:not(:has([data-path]:not([hidden]))) { display: none }
 .tm-browse #tm-jump { display: none }
 @media (max-width: 760px), (pointer: coarse) {
@@ -383,8 +410,11 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
 
 /* The manager is inside the journal, where toolbar and heading rules override dialog styles. */
 #le-journal .tm-browse .tm-areas {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  max-height: calc(100dvh - 88px);
   overflow: auto;
-  overscroll-behavior: contain;
   padding: 12px 8px 0 0;
   border-right: 1px solid var(--line);
 }
@@ -412,9 +442,10 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
 }
 #le-journal .tm-areas button[aria-pressed=true]::before { content: none }
 #le-journal .tm-areas button[aria-pressed=true]::after { content: '✓'; margin-left: auto }
-#le-journal .tm-browse .lp-branch button {
-  display: inline-block;
-  margin: 0 5px 6px 0;
+#le-journal .tm-browse .lp-groups button {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  margin: 0;
   border: 1px solid var(--line);
   border-radius: 12px;
   padding: 7px 12px;
@@ -422,12 +453,14 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
 }
 #le-journal .tm-browse .lp-branch button.lp-parent {
   display: block;
-  padding-inline: 6px;
+  justify-self: start;
+  text-align: left;
+  padding-inline: 0;
   font-weight: 700;
   border-color: transparent;
 }
-#le-journal .tm-browse .lp-branch button:hover { background: var(--tint) }
-#le-journal .tm-browse .lp-branch button[hidden] { display: none }
+#le-journal .tm-browse .lp-groups button:hover { background: var(--tint) }
+#le-journal .tm-browse .lp-groups button[hidden] { display: none }
 @media (max-width: 760px), (pointer: coarse) {
   #le-journal .tm-browse .tm-areas { display: none }
 }
