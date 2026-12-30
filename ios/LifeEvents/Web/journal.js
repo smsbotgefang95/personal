@@ -7590,6 +7590,10 @@ ${esc(earlier)}</textarea></label>
     if(event.target.closest('#ha-fields'))return health().input()
     if(event.target.closest('#fi-fields'))return freedom().input()
     if(event.target.closest('#xp-fields'))return experiments().input(event.target)
+    if(event.target.id==='dr-year'){
+      state.wishYear=event.target.value
+      return render()
+    }
     if(event.target.closest('#dream-fields'))return dreams().input(event.target)
     if(event.target.closest('#rh-fields'))return rhythmDraft()
     if(event.target.closest('#wb-fields')) return void wellDraft().then(ok=>{if(!ok) notify('Draft could not be stored on this device.')})

@@ -9483,11 +9483,18 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
   const wishTypes=['Want to do','Want to have']
   function shelf(){
     cover('My Bucket List','')
-    const wishes=all.filter(active)
+    const pendingWishes=all.filter(active)
+    const target=x=>String(x.wishTarget??(ages(x)||x.scheduled||'')).trim()
+    const yearOf=x=>target(x).match(/^(\d{4})(?:-\d{2}-\d{2})?$/)?.[1]||'none'
+    const years=[...new Set(pendingWishes.map(yearOf))].sort()
+    const selected=years.includes(state.wishYear)?state.wishYear:''
+    const wishes=pendingWishes.filter(x=>!selected||yearOf(x)===selected)
+    const filter='<select id="dr-year" class="le-select" aria-label="Filter by target year"><option value="">All years</option>'+
+      years.map(y=>'<option value="'+y+'"'+(y===selected?' selected':'')+'>'+(y==='none'?'No year':y)+'</option>').join('')+'</select>'
     const done=all.filter(complete).sort((a,b)=>finishedOn(b).localeCompare(finishedOn(a)))
     const item=x=>{
       const checked=complete(x), draft=drafts['dream:'+x.id]
-      const subtitle=checked?'Fulfilled · '+finishedOn(x):x.wishTarget??(ages(x)||x.scheduled||'')
+      const subtitle=checked?'Fulfilled · '+finishedOn(x):target(x)
       const year=!checked && /^\d{4}$/.test(subtitle)
       const title='<strong>'+esc(x.title)+'</strong>'
       const heading=year?'<div class="dr-wish-heading">'+title+'<span class="le-mini">'+esc(subtitle)+'</span></div>':title+(subtitle?note(subtitle):'')
@@ -9499,10 +9506,10 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     const section=type=>{
       const entries=wishes.filter(x=>(x.wishType===wishTypes[1]?wishTypes[1]:wishTypes[0])===type)
       return '<section><h2 class="lc-plan-heading">Things I '+type.toLowerCase()+'</h2>'+
-        (entries.length?'<ul class="dr-wishes">'+entries.map(item).join('')+'</ul>':note('No items yet.'))+'</section>'
+        (entries.length?'<ul class="dr-wishes">'+entries.map(item).join('')+'</ul>':note(selected?'No matching items.':'No items yet.'))+'</section>'
     }
     const pending=Object.keys(drafts).filter(k=>k.startsWith('dream:')&&(!db[k.slice(6)]||db[k.slice(6)].stage==='No longer interested'))
-    return wrap(row(button('drNew','Add an item','',true))+
+    return wrap(row(button('drNew','Add an item','',true)+filter)+
       pending.map(k=>link('drEdit','Continue draft · '+(drafts[k].fields.title||'Untitled'),k.slice(6))).join('')+
       wishTypes.map(section).join('')+
       '<details class="dr-done" data-group="fulfilled" '+(state.groups?.fulfilled?'open':'')+
@@ -18631,6 +18638,10 @@ ${esc(earlier)}</textarea></label>
     if(event.target.closest('#ha-fields'))return health().input()
     if(event.target.closest('#fi-fields'))return freedom().input()
     if(event.target.closest('#xp-fields'))return experiments().input(event.target)
+    if(event.target.id==='dr-year'){
+      state.wishYear=event.target.value
+      return render()
+    }
     if(event.target.closest('#dream-fields'))return dreams().input(event.target)
     if(event.target.closest('#rh-fields'))return rhythmDraft()
     if(event.target.closest('#wb-fields')) return void wellDraft().then(ok=>{if(!ok) notify('Draft could not be stored on this device.')})
