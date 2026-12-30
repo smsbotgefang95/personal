@@ -2686,7 +2686,7 @@
       '<div class="le-split"><h2>'+(daily?'This Week’s Execution':'Weekly Execution')+'</h2><strong>'+percent(pct)+'</strong></div>'+
       (singleGoal?'<div style="font-weight:600;overflow-wrap:anywhere">'+esc(singleGoal.title)+'</div>':'')+
       '<div class="ws-track"><span style="width:'+(pct||0)+'%"></span></div>'+
-      '<div class="le-split"><span>'+(selected.total?selected.count+' of '+selected.total+' completed'+(state.view==='weeklyReview'?' · Target 85%':''):'No tactics planned')+
+      '<div class="le-split"><span>'+(selected.total?selected.count+' of '+selected.total+' completed':'No tactics planned')+
       '</span>'+(status?'<b>'+status+'</b>':'')+'</div></section>'
     const picker=list.length<2?'':'<details class="tw-picker"><summary>Switch plan</summary>'+
       list.slice().reverse().map(p=>link('scorePlan',cycleLabel(p.start),p.id)).join('')+'</details>'
@@ -2758,7 +2758,7 @@
     const summary='<section class="ws-score" data-tone="'+tone(average)+'">'+
       '<div class="le-split"><h2>Overall Execution</h2><strong>'+percent(average)+'</strong></div>'+
       '<div class="ws-track"><span style="width:'+(average||0)+'%"></span></div>'+
-      '<div class="le-split"><span>'+(actual<1?'Upcoming cycle':actual<12?'Through Week '+actual:'Weekly average')+'</span><b>Target 85%</b></div></section>'
+      '<div class="le-split"><span>'+(actual<1?'Upcoming cycle':actual<12?'Through Week '+actual:'Weekly average')+'</span></div></section>'
     const goals=plan.goals.map(g=>{
       let count=0,total=0
       for(const t of g.tactics)for(const w of t.weeks)if(w<=actual){
