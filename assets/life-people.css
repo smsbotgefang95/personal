@@ -695,3 +695,11 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
 #le-journal .rc-member { gap:12px; padding:5px 0 5px 16px; flex-wrap:wrap }
 #le-journal .rc-member .le-link { overflow-wrap:anywhere; white-space:normal }
 #le-journal .rc-page .pg-fold > summary { cursor:pointer; padding-block:12px }
+
+.lp-browser .lp-frequent { margin-bottom: 10px; font-size: 14px }
+.lp-browser .lp-frequent > div { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; max-height: 16dvh; overflow: auto }
+.lp-browser .lp-frequent button { padding-block: 5px; overflow-wrap: anywhere }
+@media (max-width: 640px) {
+  .lp-browser .lp-frequent > div { flex-wrap: nowrap }
+  .lp-browser .lp-frequent button { flex: none; white-space: nowrap }
+}

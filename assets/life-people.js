@@ -25,7 +25,22 @@ window.JournalPeople = (() => {
       .split(/[,，\r\n]/)
       .map((s) => s.trim())
       .filter(Boolean)
-  function mount(container, { value = '', names = [], aliases = [], label = 'People', tagMode = false, tagPaths, tagAreas, paintFilter, areaTitle = name => name, onAreasChange, decorateArea, displayPerson } = {}) {
+  function frequentTags(entries, directory, now = new Date()) {
+    // Compare local calendar dates so daylight saving changes don't shift the cutoff.
+    const end = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
+    const first = new Date(end - 89 * 86400000).toISOString().slice(0,10)
+    const last = new Date(end).toISOString().slice(0,10)
+    const counts = new Map()
+    for (const {date, entryTags} of entries) {
+      if (!date || date < first || date > last) continue
+      for (const id of new Set(entryTags.map(key))) {
+        if (directory.has(id)) counts.set(id, (counts.get(id) || 0) + 1)
+      }
+    }
+    return [...counts.keys()].sort((a,b) =>
+      counts.get(b) - counts.get(a) || a.localeCompare(b)).slice(0,10)
+  }
+  function mount(container, { value = '', names = [], aliases = [], label = 'People', tagMode = false, recentEntries, tagPaths, tagAreas, paintFilter, areaTitle = name => name, onAreasChange, decorateArea, displayPerson } = {}) {
     const areaMode = Boolean(onAreasChange)
     const kind = areaMode ? 'area' : tagMode ? 'tag' : 'person'
     const parse = tagMode ? text => Journal.entryTags(split(text).join(',')) : split
@@ -221,7 +236,12 @@ window.JournalPeople = (() => {
       dialog.innerHTML = `<div class="lp-top"><strong>Select tags</strong><button type="button" autofocus>Done</button></div>
         <div class="lp-tools"><input type="search" placeholder="Search all tags" aria-label="Search all tags">
         <button type="button" class="lp-filter" aria-expanded="false"></button></div>
-        <div class="lp-picked" aria-live="polite"></div>
+        <div style="min-width:0">
+          <div class="lp-frequent" role="group" aria-label="Frequently Used" hidden>
+            <b>Frequently Used</b><div></div>
+          </div>
+          <div class="lp-picked" aria-live="polite"></div>
+        </div>
         <div class="lp-body"><nav aria-label="Life Areas"></nav><div class="lp-groups"></div></div>`
       const search = dialog.querySelector('input')
       const jump = dialog.querySelector('.lp-filter')
@@ -238,9 +258,18 @@ window.JournalPeople = (() => {
       }
       const browserRows = () => [...directory].flatMap(([id,name]) =>
         (paths.get(id) || [[name]]).map(path => ({name,path}))).sort(compareBranches)
+      const frequent = dialog.querySelector('.lp-frequent')
+      const shortcuts = new Map()
+      for (const id of frequentTags(recentEntries?.() || [], directory)) {
+        const chip = element(frequent.querySelector('div'),'button',directory.get(id))
+        chip.onclick = () => toggle(id)
+        shortcuts.set(chip,id)
+      }
       let rows = browserRows()
       const buttons = new Map()
       function refresh() {
+        frequent.hidden = !shortcuts.size || !!search.value || activeArea !== null
+        for (const [chip,id] of shortcuts) chip.setAttribute('aria-pressed',String(selected.has(id)))
         picked.replaceChildren()
         element(picked,'span','Selected · ' + selected.size)
         for (const {name,id} of sortedSelection()) {

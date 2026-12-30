@@ -2064,7 +2064,7 @@ function renderJournalText(text, format, esc, editing, context) {
   let list = '', number = 0, html = ''
   // A third style field marks a continuation within the same paragraph.
   // Keep ordinary newlines in the searchable text and group only for display.
-  let paragraph = '', paragraphStart = 0
+  let paragraph = '', paragraphStart = 0, dailyAnswers = false
   for (const [i,line] of lines.entries()) {
     let body = esc(line), kind = ''
     if (format === 'markdown') {
@@ -2088,7 +2088,11 @@ function renderJournalText(text, format, esc, editing, context) {
       }
     }
     paragraph += body
-    if (styles?.[i+1]?.[2] === true) {
+    // Older daily edits stored Return as a soft break. Treat each answer
+    // line as a row while preserving line styles and explicit lists.
+    const dailyRow = context?.focusDate && reviewRow(line)
+    if (dailyRow?.icon) dailyAnswers = true
+    if (styles?.[i+1]?.[2] === true && (!dailyAnswers || kind)) {
       paragraph += '<br>'
       continue
     }
@@ -2102,7 +2106,7 @@ function renderJournalText(text, format, esc, editing, context) {
       number = 0
       if (editing && list) html += '<'+list+'>'
     }
-    const row = reviewRow?.(lines.slice(paragraphStart,i+1).join('\n'))
+    const row = context?.focusDate ? dailyRow : reviewRow?.(lines.slice(paragraphStart,i+1).join('\n'))
     if (editing) {
       const tag = list ? 'li' : kind === 'h' ? 'h2' : 'div'
       // Match spaceParagraphs before the first focus to avoid a layout shift.
@@ -2197,7 +2201,7 @@ function mountJournalTools(notes, esc, format, update, {eventBox,context,surface
     box.setAttribute('role','textbox')
     box.setAttribute('aria-multiline','true')
     box.setAttribute('aria-labelledby','le-body-label')
-    box.innerHTML = renderJournalText(notes.value, format, esc, true)
+    box.innerHTML = renderJournalText(notes.value, format, esc, true, context)
     notes.hidden = true
     notes.after(bar,box)
   }
@@ -2305,6 +2309,7 @@ function mountJournalTools(notes, esc, format, update, {eventBox,context,surface
     if (event.isComposing || !event.cancelable) return
     const node = window.getSelection()?.anchorNode
     const element = node?.nodeType === 1 ? node : node?.parentElement
+    if (context?.focusDate && !element?.closest('li,h2')) return
     if (!event.shiftKey && element?.closest('li')) return
     enableFormatting()
     if (document.execCommand?.('insertLineBreak')) event.preventDefault()
@@ -11168,7 +11173,7 @@ window.CompassFlow = (() => {
   }
   const ac = (a) =>
     `--dot:${areaPaint(a)[0]};--tint:light-dark(${areaPaint(a)[1]},${areaPaint(a)[2]})`
-  const primaryTabs = {today:'Today',dashboard:'Compass',timeline:'Journal'}
+  const primaryTabs = {today:'Today',dashboard:'Compass',reviews:'Review',timeline:'Journal'}
   const navs = {...primaryTabs,areas:'Life Areas',people:'People',sync:'Journal sync'}
   const uniq = (arr) => [...new Set(arr)]
   const num = (n, noun, pl = noun + 's') => n + ' ' + (n === 1 ? noun : pl)
@@ -11257,7 +11262,7 @@ window.CompassFlow = (() => {
   const tagAreaTitle = name => areaRank.has(name) ? String(areaRank.get(name)+1).padStart(2,'0') + ' · ' + name : name
   function mountTags(container, value, required, names = tagNames()) {
     return window.JournalPeople.mount(container, {
-      tagMode: true, tagPaths: hierarchy.paths, tagAreas,
+      recentEntries: () => stories, tagMode: true, tagPaths: hierarchy.paths, tagAreas,
       paintFilter: paintTagArea, areaTitle: tagAreaTitle,
       label: required ? 'Tags (required)' : 'Tags',
       value, names,
@@ -12506,24 +12511,6 @@ window.CompassFlow = (() => {
     if (n > 0 && n < 0.1) return '&lt;0.1%'
     return Number(n.toFixed(1)) + '%'
   }
-  function balanceChart(active, count) {
-    // Annular paths leave the center and every other segment independently tappable.
-    const point = (angle,r) => [100 + Math.sin(angle)*r,100 - Math.cos(angle)*r].join(' ')
-    let start = 0
-    const slices = active.map(row => {
-      const end = start + Math.PI * row.share / 50
-      const large = row.share > 50 ? 1 : 0
-      const shape = active.length === 1
-        ? 'M100 5a95 95 0 1 1 0 190a95 95 0 1 1 0 -190 M100 34a66 66 0 1 1 0 132a66 66 0 1 1 0 -132'
-        : `M${point(start,95)} A95 95 0 ${large} 1 ${point(end,95)} L${point(end,66)} A66 66 0 ${large} 0 ${point(start,66)}Z`
-      start = end
-      return `<path data-do="balanceArea" data-value="${esc(row.name)}" style="${ac(row.index)}"
-        fill-rule="evenodd" d="${shape}"><title>${esc(row.name)} · ${percentage(row.share)}</title></path>`
-    }).join('')
-    return `<div class="le-ring"><svg viewBox="0 0 200 200" aria-hidden="true">
-      ${slices || '<circle cx="100" cy="100" r="80" fill="none" stroke="var(--edge)" stroke-width="28"/>'}
-      </svg><div><strong>${count}</strong>${count===1?'memory':'memories'}</div></div>`
-  }
   // Keep daily observations and personal interpretations separate from source records.
   const wellLabels = [null,null,'Emotional well-being','Stress','Rest and recovery','Sense of purpose']
   const timeQuestions = ['Was it meaningful?','Did I enjoy it?','Was I fully present?','Did it bring me closer to someone?','Would I do it again?','Was it worth my time?']
@@ -12946,45 +12933,13 @@ window.CompassFlow = (() => {
     render()
   }
   function balanceView() {
-    const report = balanceData(state.days || 30,state.anchor)
-    const {rows,counts,days,range,previous,targets} = report
-    state.asOf = today()
-    const ranked = [...rows].sort((a,b) => b.share - a.share || b.before - a.before)
-    const active = ranked.filter(r => r.now.length)
-    const gaps = ranked.filter(r => r.now.length <= 1)
-    cover('My Life Balance',range)
-    const legend = orderAreas(active.slice(0,3),r=>r.name).map(r => btn('balanceArea',
-      `${areaIcon(r.index)}<span>${esc(r.name)}</span><strong>${percentage(r.share)}</strong>`,
-      'le-key',r.name,`style="${ac(r.index)}"`)).join('')
-    const card = r => {
-      const target = r.target === null ? '' : `<span>Target ${r.target}%</span>`
-      return btn('balanceArea',`<span class="le-balance-line">${areaIcon(r.index, 19)}<strong>${esc(r.name)}</strong>
-        <b>${percentage(r.share)}</b>${I('right',15)}</span>
-        <span class="le-track"><span style="width:${r.share || 0}%"></span>
-        ${r.target === null ? '' : `<i style="left:${r.target}%"></i>`}</span>
-        <span class="le-balance-line">${memories(r.now.length)} · Previous ${percentage(r.before)} ${target}</span>`,
-        'le-balance-card',r.name,`style="${ac(r.index)}"`)
-    }
+    const stored = replica.view.data.balanceTargets
+    const targets = Journal.validTargets(stored) ? stored : {}
+    cover('My Life Balance','')
     return `<div class="le-length le-balance">
       ${wellRow((browser?'':wellBtn('ttHome','Where My Time Goes'))+wellBtn('wbWellbeing','My Well-being')+wellBtn('wbMeaning','Meaningful Time'))}
-      ${wellRow(reviewKinds.map(k=>wellBtn('balanceUnit',k,k,k===days)).join(''))}
-      ${reviewKinds.includes(days)?wellRow(wellBtn('balanceShift','Earlier','-1')+(report.end<today()?wellBtn('balanceShift','Later','1'):'')+'<span>'+range+'</span>'):''}
-      <div class="le-filters" role="group" aria-label="Period ending today">
-        ${[30,90,365].map(n=>btn('balanceDays',n+' days','',n,`aria-pressed="${n===days}"`)).join('')}</div>
-      <section class="le-overview">${balanceChart(orderAreas(active,r=>r.name),counts.now)}
-        <div>${legend ? '<h3>Top areas</h3>'+legend : '<h3>No tagged memories</h3><p>Try a longer period.</p>'}</div>
-      </section>
-      <div class="le-baseline">Previous · ${previous} · ${memories(counts.prior)}</div>
-      <p>Shares describe recorded activity. They do not measure time or satisfaction. Each memory is split equally among its areas.</p>
-      <div class="le-balance-actions">${btn('priorities',Object.keys(targets).length?'Edit priorities':'Set priorities','le-ghost')}
-        ${btn('balanceGaps',`Few or none (${gaps.length})`,'le-ghost','',`aria-pressed="${!!state.gaps}"`)}</div>
+      <div class="le-balance-actions">${btn('priorities',Object.keys(targets).length?'Edit priorities':'Set priorities','le-ghost')}</div>
       <details class="le-revisit"><summary>Priority history</summary>${(replica.view.data.balanceHistory||[]).slice().reverse().map(h=>'<p>'+esc(h.date)+' · '+(orderAreas(Object.entries(h.targets), ([name])=>name).map(([name,n])=>esc(name)+' '+n+'%').join(' · ')||'Cleared')+'</p>').join('')||'<p>No changes recorded.</p>'}</details>
-      <h3>${state.gaps?'One or no memories':'All life areas'}</h3>
-      <p>Choose a slice or area to see the entries.</p>
-      <div class="le-balance-cards">${orderAreas(state.gaps ? gaps : ranked,r=>r.name).map(card).join('') || 'Every area has at least two memories.'}</div>
-      <details class="le-revisit"><summary>How Life Balance works</summary>
-      <p>${reviewKinds.includes(days)?'Current periods run through today and compare with the preceding full period.':'The last '+days+' days include today.'} Only visible memories with an exact start date and a life area count. A memory tagged twice contributes half to each share and appears in both lists.</p>
-      <p>A dash means no tagged memories in the period. Share totals may differ slightly from 100% after rounding.</p></details>
     </div>`
   }
   function balanceAreaView() {
@@ -14093,7 +14048,7 @@ window.CompassFlow = (() => {
     }
     return '<div class="le-length le-plans tw-plan">'+picker+(edit?.kind==='dates'?cycleForm():'')+
       plan.goals.map(goalCard).join('')+(edit?.kind==='goal' && edit.add?'<div class="le-look">'+cycleForm()+'</div>':
-      action('twGoal',plan.goals.length?'+ Add another goal':'+ Add goal'))+'</div>'
+      action('twGoal','+ Add goal'))+'</div>'
   }
   function startCycleEdit(action,value,source) {
     const list=cycles()
@@ -14673,7 +14628,8 @@ window.CompassFlow = (() => {
     cover(stepTitles[state.view],'')
     if(state.view==='actionPlan') {
       const periods=actionPeriods.map(h=>link('vision',goalLabels[h],h)).join('')
-      return '<div class="le-length lc-directory"><div class="lc-links">'+periods+'</div>'+
+      if(reviewing)return '<div class="le-length lc-directory">'+steps+'</div>'
+    return '<div class="le-length lc-directory"><div class="lc-links">'+periods+'</div>'+
         '<h2 class="lc-plan-heading">Follow through</h2><div class="lc-links">'+
         link('fwOpen','Day & week','fwHome:'+state.asOf)+link('commitments','Commitments')+'</div></div>'
     }
@@ -14721,15 +14677,17 @@ window.CompassFlow = (() => {
       stats.map(([label,value])=>'<div><dt>'+label+'</dt><dd data-tone="'+scoreTone(value)+'">'+percent(value)+'</dd></div>').join('')+'</dl>':'<p>Average execution · '+percent(average)+'</p>')+'</section>'
   }
   function dashboardTools(now) {
-    const sections=[
-      ['12-Week Plan',[
-        ['twelveWeekPlan','12-Week Plan','visionTarget'],
-        ['weeklyScore','Weekly Plan','trend']]],
+    const reviewing=state.view==='reviews'
+    const sections=reviewing?[
       ['Review',[
         ['fwOpen','Daily Review','sun','fwEvening:'+now],
         ['weeklyReview','Weekly Review','calendar'],
         ['finalReview','12-Week Review','finishFlag'],
         ['year','Yearly Review','clock']]],
+    ]:[
+      ['12-Week Plan',[
+        ['twelveWeekPlan','12-Week Plan','visionTarget'],
+        ['weeklyScore','Weekly Plan','trend']]],
       ['Life Foundation',[
         ['vision','Life Vision','compass','statement'],
         ['values','My Core Values','heart','core'],['values','My Life Principles','star','rules'],
@@ -14740,6 +14698,7 @@ window.CompassFlow = (() => {
       '<section class="lc-plan-group"><h2 class="lc-plan-heading">'+title+'</h2>'+
       items.map(([key,label,icon,value])=>
         btn(key,I(icon,20)+'<span>'+esc(label)+'</span>'+I('right',17),'lc-tool',value)).join('')+'</section>').join('')
+    if(reviewing)return '<div class="le-length lc-directory">'+steps+'</div>'
     return '<div class="le-length lc-directory"><section class="lc-cycle">'+dashboardSummary(now)+'</section>'+steps+'</div>'
   }
   // Use the same commitment history as Goal Health. A shared commitment
@@ -15506,8 +15465,8 @@ ${esc(ahead[i])}</textarea></label>`).join('')}</div>
   const focusPage=()=>lifeFocus().page()
   function lifeDashboard() {
     state.asOf = today()
-    if(state.view==='dashboard'){
-      cover('Compass',longdate(state.asOf))
+    if(state.view==='dashboard'||state.view==='reviews'){
+      cover(primaryTabs[state.view],longdate(state.asOf))
       return dashboardTools(state.asOf)
     }
     return window.LifeCompassDashboard({
@@ -15558,7 +15517,7 @@ ${esc(ahead[i])}</textarea></label>`).join('')}</div>
     xpHome:experimentPage,xpCompare:experimentPage,xpJournal:experimentPage,xpDetail:experimentPage,xpEditor:experimentPage,xpReview:experimentPage,
     drPrepare:dreamPage,drFulfilled:dreamPage,drBoard:dreamPage,drPreview:dreamPage,drMap:dreamPage,drShared:dreamPage,drFamily:dreamPage,drPlace:dreamPage,drHome:dreamPage,drAges:dreamPage,drTimeline:dreamPage,drDetail:dreamPage,drEditor:dreamPage,
     rhIdeal:rhythmIdeal,rhWeek:rhythmWeekPage,rhReview:rhythmReview,rhEditor:rhythmEditor,
-    today: weeklyScore, dashboard: lifeDashboard, dashSection: lifeDashboard,
+    today: weeklyScore, dashboard: lifeDashboard, reviews: lifeDashboard, dashSection: lifeDashboard,
     sync: syncView,
     edit: create,
     timeline,
@@ -15636,7 +15595,7 @@ ${esc(ahead[i])}</textarea></label>`).join('')}</div>
     const thumb = $('canvas[data-art]')
     if (thumb && thumb.clientWidth) paint(thumb, thumb.dataset.art, true)
   }
-  const tabIcons = { today:'sun', dashboard:'compass', timeline:'journal', people:'people', areas:'grid' }
+  const tabIcons = { today:'sun', dashboard:'compass', reviews:'calendar', timeline:'journal', people:'people', areas:'grid' }
   // Match the 1962 × 900 banner. Layer the left rim and two wedges
   // in front of the raised hand and draw the curled fingers over the rim.
   function wheelIcons() {
@@ -18128,24 +18087,6 @@ ${esc(ahead[i])}</textarea></label>`).join('')}</div>
         case "heat":
           state.heat=value
           state.heatYear=value.slice(0,4)
-          break
-        case 'balanceUnit':
-          state.days=value
-          state.anchor=today()
-          break
-        case 'balanceShift': {
-          const anchor=adjacentReview(reviewPeriod(state.days,state.anchor),Number(value))
-          if(anchor&&anchor<=today()) state.anchor=anchor
-          break
-        }
-        case 'balanceDays':
-          state.anchor=today()
-          if (![30,90,365].includes(Number(value))) return
-          state.days = Number(value)
-          break
-        case 'balanceGaps':
-          state.gaps = !state.gaps
-          offset = scroller.scrollTop
           break
         case 'balanceArea': {
           const days = state.days || 30
