@@ -290,7 +290,7 @@ body:has(#le-journal[hidden]) #web-save-text { display:none }
   --cover-title: #21375a;
 }
 #le-journal[data-view="timeline"] #le-cover {
-  --cover-art: url("life-banners/timeline.webp");
+  --cover-art: url("life-banners/timeline.webp?v=de762fb71e83");
   --cover-edge: #bdebd9;
   --cover-title: #183731;
 }
