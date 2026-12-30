@@ -234,9 +234,12 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     const item=x=>{
       const checked=complete(x), draft=drafts['dream:'+x.id]
       const subtitle=checked?'Fulfilled · '+finishedOn(x):x.wishTarget??(ages(x)||x.scheduled||'')
+      const year=!checked && /^\d{4}$/.test(subtitle)
+      const title='<strong>'+esc(x.title)+'</strong>'
+      const heading=year?'<div class="dr-wish-heading">'+title+'<span class="le-mini">'+esc(subtitle)+'</span></div>':title+(subtitle?note(subtitle):'')
       return '<li class="dr-wish">'+btn('drToggle',checked?'✓':'','dr-check',x.id,
         'role="checkbox" aria-checked="'+checked+'" aria-label="'+esc(x.title)+'"')+
-        '<div><strong>'+esc(x.title)+'</strong>'+(subtitle?note(subtitle):'')+(x.steps?note(x.steps):'')+'</div>'+
+        '<div>'+heading+(x.steps?note(x.steps):'')+'</div>'+
         button('drEdit',draft?'Resume':'Edit',x.id)+'</li>'
     }
     const section=type=>{
