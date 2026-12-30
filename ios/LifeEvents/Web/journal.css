@@ -1640,6 +1640,7 @@
     display: none;
   }
   #le-journal nav button[aria-current] { background:var(--shade) }
+  #le-journal > nav[aria-label="Journal"] button[data-do] .le-i { color:inherit }
   #le-journal nav button[aria-current] .le-i {
     stroke-width: 2.05;
   }
