@@ -2992,7 +2992,7 @@
         'le-link',id,'aria-label="'+(p?'Edit ':'Write ')+title+'"')
       const target=near && !editing && (p?.targetMonth||visionTargetMonth())
       const month=target?'<time datetime="'+esc(target)+'">'+esc(monthLabel(target))+'</time>':''
-      const statement=p?'<p class="lc-vision-text">'+esc(p.title)+'</p>'+
+      const statement=p?'<p class="lc-vision-text">'+esc(p.title).replace(/[\p{Script=Han}\u3000-\u303f，。！？：；（）]+/gu,'<span style="font-size:max(16px,0.826em)">$&</span>')+'</p>'+
         (!near && p.why?'<details><summary>Why it matters</summary><p>'+esc(p.why)+'</p></details>':''):
         '<p class="lc-vision-question">'+(near?'What does my life look like three years from now?':'What kind of life do I ultimately want to live?')+'</p>'+action
       return '<section aria-labelledby="lc-'+id+'"><div class="le-split"><h2 id="lc-'+id+'">'+title+'</h2>'+
