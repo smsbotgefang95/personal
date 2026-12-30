@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1962 900" width="1962" height="900">
+  <defs>
+    <path id="bubble" d="M175 614Q138 585 128 536Q193 591 271 591C440 591 525 643 525 731S432 870 267 870S10 825 10 731Q10 644 175 614Z"/>
+  </defs>
+  <g fill="#fffefa" stroke="#25384c" stroke-width="7" stroke-linejoin="round">
+    <use href="#bubble"/>
+    <use href="#bubble" transform="translate(1962 0) scale(-1 1)"/>
+  </g>
+  <g text-anchor="middle" font-family="Chalkboard SE, Chalkboard, Comic Sans MS, cursive" font-weight="700" font-size="85" fill="#213852">
+    <text x="267" y="710">12 life</text>
+    <text x="267" y="803">areas…</text>
+    <text x="1695" y="710">Zero</text>
+    <text x="1695" y="803" fill="#b13b18">bananas?!</text>
+  </g>
+</svg>

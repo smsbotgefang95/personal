@@ -351,7 +351,7 @@ body:has(#le-journal[hidden]) #web-save-text { display:none }
 
 /* Settings illustrations share the standard responsive cover layout. */
 #le-journal[data-view="people"] #le-cover { --cover-art: url("life-banners/people.webp?v=6799d2c6bd07"); }
-#le-journal[data-view="areas"] #le-cover { --cover-art: var(--wheel-icons, none) center / contain no-repeat, url("life-banners/areas.webp?v=303ad94d65ae"); }
+#le-journal[data-view="areas"] #le-cover { --cover-art: url("life-banners/areas-dialogue.svg") center / contain no-repeat, var(--wheel-icons, none) center / contain no-repeat, url("life-banners/areas.webp?v=303ad94d65ae"); }
 #le-journal[data-view="tagManager"] #le-cover { --cover-art: url("life-banners/tags.webp?v=0c8edd09c6a7"); }
 #le-journal[data-view="sync"] #le-cover { --cover-art: url("life-banners/sync.webp?v=8ffa7add44a2"); }
 #le-journal:is([data-view="people"], [data-view="areas"], [data-view="tagManager"], [data-view="sync"]) #le-cover {
