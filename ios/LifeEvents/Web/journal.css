@@ -2981,6 +2981,7 @@ body {
 #le-journal .rh-facts strong { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; overflow-wrap:anywhere; margin-top:4px }
 #le-journal #rh-fields details { margin:6px 0; overflow-wrap:anywhere }
 #le-journal #rh-choice { max-width:100%; min-width:0 }
+#le-journal[data-view="drHome"] * { font-weight:400 !important }
 #le-journal .dr-wishes { list-style:none; padding:0; margin:0 }
 #le-journal .dr-wish { display:grid; grid-template-columns:44px minmax(0,1fr) auto; align-items:center; gap:8px; padding:12px 0; border-bottom:1px solid var(--edge) }
 #le-journal .dr-wish p { margin:4px 0 0; white-space:pre-wrap }
