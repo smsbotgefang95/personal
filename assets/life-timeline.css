@@ -2069,7 +2069,7 @@ body {
   margin:0; padding:0; line-height:1.45; overflow-wrap:anywhere;
 }
 #le-journal .review-goals li + li { margin-top:8px }
-#le-journal .review-goals ol span { font-weight:600 }
+#le-journal .review-goals li > span:last-child { font:400 var(--reading-size)/1.45 var(--sans); color:var(--ink) }
 #le-journal .review-goals li b {
   text-align:center; border-radius:50%; font:600 12px/21px system-ui;
   background:color-mix(in srgb,var(--accent) 14%,transparent); align-self:start;
