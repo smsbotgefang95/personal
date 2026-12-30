@@ -4300,3 +4300,52 @@ body {
 #le-journal #year-writing h3 { margin:0 0 6px }
 #le-journal #year-writing textarea { width:100%; min-width:0; resize:vertical }
 #le-journal #year-writing button { justify-self:start }
+
+/* Bucket List */
+#le-journal[data-view="drHome"] .dr-page {
+  max-width: 800px;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1fr);
+  & > .le-row { justify-content: space-between; margin: 0; gap: 8px }
+  & .le-go, & #dr-year {
+    min-height: 42px;
+    padding-inline: 16px;
+    border-radius: 22px;
+    font-size: 15px;
+  }
+  & .le-go { background: light-dark(#ba4a09, #af460b); color: white }
+  & #dr-year { background-color: var(--paper); border: 1px solid var(--edge); width: auto }
+  & section {
+    border: 1px solid var(--edge);
+    border-radius: 16px;
+    overflow-wrap: anywhere;
+  }
+  & .lc-plan-heading {
+    margin: 0;
+    padding: 14px 20px;
+    background: var(--soft);
+    border-radius: 15px 15px 0 0;
+    color: var(--ink);
+    font-size: 21px;
+  }
+  & section > p { margin: 0; padding: 16px 20px; color: var(--sub); font-size: 15px }
+  & .dr-wish { margin: 0 14px; padding: 10px 0; overflow-wrap: anywhere }
+  & .dr-wish:last-child { border-bottom: none }
+  & .dr-wish-heading { align-items: center }
+  & .dr-wish-heading span {
+    color: var(--status-green);
+    background: color-mix(in srgb, var(--status-green) 9%, var(--paper));
+    padding: 4px 10px;
+    border-radius: 16px;
+    font-size: 14px;
+  }
+  & .le-ghost { color: var(--status-green); min-height: 40px; font-size: 15px }
+  & .dr-done summary { padding: 10px 4px }
+  @container (max-width: 520px) {
+    gap: 14px;
+    & .dr-wish { margin: 0 8px; gap: 4px }
+    & .dr-wish-heading { grid-template-columns: 1fr; justify-items: start; gap: 5px }
+    & .lc-plan-heading { font-size: 19px; padding: 12px 16px }
+    & .le-go, & #dr-year { padding-inline: 12px; min-height: 44px }
+  }
+}
