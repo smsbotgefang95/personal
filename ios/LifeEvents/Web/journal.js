@@ -4345,12 +4345,13 @@
   const tabIcons = { today:'sun', dashboard:'compass', reviews:'calendar', timeline:'journal', people:'people', areas:'grid' }
   function phoneChrome(v) {
     const editor = ['new', 'lesson', 'reflect', 'edit'].includes(v)
-    const child = !Object.hasOwn(navs, v) || (v==='people' && history.at(-1)?.view==='dashboard')
+    const tagList = v === 'tagManager' && manager().browsing()
+    const child = (!tagList && !Object.hasOwn(navs, v)) || (v==='people' && history.at(-1)?.view==='dashboard')
     app.dataset.view = v
     app.toggleAttribute('data-child', child)
     app.toggleAttribute('data-edit', editor)
     $('nav:not(.lp-body nav)').innerHTML = Object.entries(primaryTabs).map(([id,name]) =>
-      btn(id, I(tabIcons[id], narrow.matches ? 23 : 18) + esc(name), '', '', state.tab === id ? 'aria-current="page"' : '')
+      btn(id, I(tabIcons[id], narrow.matches ? 23 : 18) + esc(name), '', '', !tagList && state.tab === id ? 'aria-current="page"' : '')
     ).join('')
     const title = {
       lifeAssessment:'Life Assessment',lifePlan:'My priorities',
@@ -4387,8 +4388,9 @@
         : child
           ? iconBtn('search', 'search', 'Search journal', '', 21)
           : iconBtn('areas', tabIcons.areas, navs.areas, '', 20, 'le-icon',
-              'title="Life Areas"' + (state.tab === 'areas' ? ' aria-current="page"' : '')) +
-            (!browser ? btn('tagManager', pageIcon('tags', 20), 'le-icon', '', 'aria-label="Tags" title="Tags"') : '') +
+              'title="Life Areas"' + (!tagList && state.tab === 'areas' ? ' aria-current="page"' : '')) +
+            (!browser ? btn('tagManager', pageIcon('tags', 20), 'le-icon', '', 'aria-label="Tags" title="Tags"' +
+              (tagList ? ' aria-current="page"' : '')) : '') +
             iconBtn('people','people','People','',20) +
             iconBtn('sync', 'sync', 'Journal sync', '', 20) +
             iconBtn('compose','plus','New entry','',22,'le-add','title="New entry"') +
@@ -6483,6 +6485,7 @@
       return render(action==='teMore'?scroller.scrollTop:0)
     }
     if (action === 'tagManager') {
+      if (state.view === 'tagManager') return
       manager().reset()
       change(action)
       return render()

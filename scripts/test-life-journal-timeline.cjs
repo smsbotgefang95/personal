@@ -1413,6 +1413,9 @@ for (const phone of [false, true]) test('Web Tag Manager separates parents, area
   data.tagCatalog = [{name:'Reading', area:'Intellectual', parents:['Learning Resources']}, {name:'Learning Resources'}]
   const {click, get} = await screen(t, {phone, data})
   await click('tagManager')
+  assert.equal(get('#le-journal').hasAttribute('data-child'), false)
+  assert.ok(get('.le-tools [data-do=people]'))
+  assert.ok(get('.tm-browse [data-do=back]'))
   assert.equal(get('.tm-browse [data-section="Intellectual"] [data-value="Reading"]').textContent,'Reading')
   await click('tmStart')
   {

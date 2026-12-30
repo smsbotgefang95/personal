@@ -407,7 +407,7 @@ function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEn
     const undo = last ? '<div class="le-block">'+esc(last.label)+' '+btn('tmUndo','Preview undo','le-ghost')+'</div>' : ''
     const toolbar = `${undo}
       <div class="le-row">
-      ${btn('tmAdd','+ Add tag','le-go')}${btn('tmCleanup','Tag Cleanup','le-ghost')}
+      ${btn('back','‹ Back','le-ghost')}${btn('tmAdd','+ Add tag','le-go')}${btn('tmCleanup','Tag Cleanup','le-ghost')}
       ${btn('untagged','Untagged Review ('+visible(data,true).filter(e=>!tags(e).length).length+')','le-ghost')}</div>`
     if (!filtered) return browse(list,toolbar)
     const used = parentKeys(sorted)
@@ -927,7 +927,8 @@ function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEn
     if (source || preview) return 'tmCancel'
     return cleanup===true ? 'tmList' : 'tmCleanup'
   }
-  return {show, cleaning:()=>!!cleanup, cleanupBack, filterBrowser, act, input, reset, review, reviewAction, reviewing:()=>!!preview?.batch}
+  const browsing = () => !filtered && !preview && !links && !cleanup && !adding && !source
+  return {show, browsing, cleaning:()=>!!cleanup, cleanupBack, filterBrowser, act, input, reset, review, reviewAction, reviewing:()=>!!preview?.batch}
 }
 
 // Findings are hints for review, never edits. Preserve the original spellings
