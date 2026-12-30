@@ -23,6 +23,7 @@
   --sky: light-dark(#fff9ec, #202f38);
   --book: Georgia, 'Songti SC', serif;
   --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', system-ui, sans-serif;
+  --reading-size: 16px;
   --gutter: clamp(20px, 3.5cqw, 36px);
   --title: var(--book);
   --radius: 15px;
@@ -2181,6 +2182,7 @@ body {
 #le-journal .le-guide .le-look h3 { font: 24px var(--book) }
 #le-journal .le-guide .le-look button { white-space: normal; flex: 1 1 auto }
 #le-journal .le-question {
+  font-size: var(--reading-size);
   width: 100%;
   justify-content: space-between;
   text-align: left;
@@ -3540,6 +3542,12 @@ body {
 #le-journal .le-review-answer > span:first-child { color: var(--pine); font-weight: 700; }
 #le-journal em.le-review-prompt { font-style: italic; font-weight: 400; }
 
+/* Match the reading size of Today’s goals and tactics. */
+#le-journal :is(.fw-page, .wr-fields) .le-field:has(textarea),
+#le-journal :is(.fw-page, .wr-fields) .le-field textarea {
+  font-size: var(--reading-size);
+}
+
 /* Keep generated review decorations outside the selection and saved note.
    Use ordinary blocks so a mixed bold/italic answer still wraps as one line. */
 #le-journal :is(.le-rich,.le-note) > :is([data-review-icon],[data-review-answer]) {
@@ -3986,10 +3994,10 @@ body {
 #le-journal .ws-track { height:9px; margin:14px 0; border-radius:8px; background:var(--edge); position:relative }
 #le-journal .ws-track span { display:block; height:100%; border-radius:inherit; background:var(--score) }
 #le-journal .td-quarter-goal + .td-quarter-goal { margin-top:14px }
-#le-journal .td-quarter-goal p { margin:0; font-size:16px }
+#le-journal .td-quarter-goal p { margin:0; font-size:var(--reading-size) }
 #le-journal .td-quarter-goal small, #le-journal .ws-goal small { display:block; text-transform:uppercase; letter-spacing:.09em; font-weight:650; color:var(--pine); margin-bottom:4px }
 #le-journal .ws-goal h3 { margin-bottom:9px; white-space:pre-wrap }
-#le-journal .ws-task { width:100%; padding:12px 2px; min-height:48px; display:flex; justify-content:flex-start; gap:12px; text-align:left; white-space:pre-wrap; overflow-wrap:anywhere; border-top:1px solid var(--edge); border-radius:0; font-size:16px; line-height:1.5 }
+#le-journal .ws-task { width:100%; padding:12px 2px; min-height:48px; display:flex; justify-content:flex-start; gap:12px; text-align:left; white-space:pre-wrap; overflow-wrap:anywhere; border-top:1px solid var(--edge); border-radius:0; font-size:var(--reading-size); line-height:1.5 }
 #le-journal .ws-task span { display:grid; place-items:center; border:1.5px solid var(--pine); border-radius:6px; width:22px; height:22px; flex:none }
 #le-journal .ws-task[aria-checked=true] span { color:var(--ct); border-color:var(--status-green); background:var(--status-green) }
 #le-journal .ws-history p { color:var(--body); margin:4px 0 12px }
@@ -4032,7 +4040,7 @@ body {
 #le-journal .tw-picker summary { font-weight:600 }
 #le-journal .tw-picker button { display:flex; margin-left:auto }
 #le-journal .tw-row { display:grid; grid-template-columns:minmax(0,1fr) fit-content(32%) auto; align-items:center; gap:4px 12px; border-top:1px solid var(--edge); margin:0; padding:3px 0 }
-#le-journal .tw-row ol { margin:0; padding-inline-start:2em; list-style:decimal; overflow-wrap:anywhere; white-space:pre-wrap; font-size:16px }
+#le-journal .tw-row ol { margin:0; padding-inline-start:2em; list-style:decimal; overflow-wrap:anywhere; white-space:pre-wrap; font-size:var(--reading-size) }
 #le-journal .tw-row ol { line-height:1.45 }
 #le-journal .tw-row li::marker { color:var(--body); font-variant-numeric:tabular-nums }
 #le-journal .tw-row small {
@@ -4172,7 +4180,7 @@ body {
 #le-journal .td-intentions .le-form { gap:8px }
 #le-journal .td-slots .le-field :is(input[name^="title"],select[name^="tacticLink"]) {
   background:transparent; border:1px solid transparent; box-shadow:none;
-  font-size:16px; color:var(--body);
+  font-size:var(--reading-size); color:var(--body);
 }
 #le-journal .td-slots .le-field select[name^="tacticLink"] {
   font-size:14px; color:var(--sub); cursor:pointer;
