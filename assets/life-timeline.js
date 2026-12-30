@@ -13506,7 +13506,9 @@ window.CompassFlow = (() => {
       writingStatus(form,'Draft restored · Check before saving')
     }
     if(old?.fields?.controls){
-      if(Journal.equal(old.initial,initial))restore(old)
+      const previousYearForm=form.id==='year-writing' && old.initial?.length===4 &&
+        initial.slice(0,3).every(([,value])=>!value) && Journal.equal(old.initial,initial.slice(3))
+      if(previousYearForm || Journal.equal(old.initial,initial))restore(old)
       else{
         const button=document.createElement('button')
         button.type='button'
@@ -13940,7 +13942,7 @@ window.CompassFlow = (() => {
     const icons={wins:'🌟',obstacles:'⛰️',adjustment:'🌱',accomplished:'🏆',learned:'💡',next:'🌱'}
     return '<section class="wr-fields le-form" aria-label="'+esc(title)+'">'+
       questions.map(([name,label])=>'<label class="le-field"><span>'+Journal.reviewPrompt(label,esc,icons[name])+
-        '</span><textarea rows="2" name="'+name+'">'+esc(fields[name]||'')+'</textarea></label>').join('')+'</section>'
+        '</span><textarea rows="2" name="'+name+'">\n'+esc(fields[name]||'')+'</textarea></label>').join('')+'</section>'
   }
   function reviewFields(){
     const final=state.view==='finalReview'
@@ -14785,12 +14787,26 @@ window.CompassFlow = (() => {
     const parts=/^([\s\S]*?)\n\nLooking Ahead\n\nContinue\n([\s\S]*?)\n\nStop\n([\s\S]*?)\n\nStart\n([\s\S]*)$/.exec(text)
     return parts?parts.slice(1):[text,'','','']
   }
+  const yearQuestions=[
+    ['accomplished','What did I accomplish?'],
+    ['learned','What did I learn?'],
+    ['next','What will I do differently next year?']
+  ]
+  // Keep previous free-form writing separate from the three answers.
+  function yearAnswers(note){
+    const match=/^What did I accomplish\?\n([\s\S]*?)\n\nWhat did I learn\?\n([\s\S]*?)\n\nWhat will I do differently next year\?\n([\s\S]*?)(?:\n\nEarlier reflection\n([\s\S]*))?$/.exec(note)
+    return match?[match[1],match[2],match[3],match[4]||'']:['','','',note]
+  }
   function yearWriting(year){
     const [note,...ahead]=yearParts(reflections[year]||'')
+    const [accomplished,learned,next,earlier]=yearAnswers(note)
+    const priorDraft=drafts['form:year:'+year]?.fields?.controls?.some(([name,value])=>name==='thoughts' && value)
     return `<form id="year-writing" class="le-form">
-      <label class="le-field"><h3>My Reflection</h3>
-        <textarea name="thoughts" rows="5" placeholder="What went well? What didn’t? What did I learn about myself?">
-${esc(note)}</textarea></label>
+      <h3>My Reflection</h3>
+      ${reflectionFields('My Reflection',yearQuestions,{accomplished,learned,next})}
+      <label ${earlier||priorDraft?'class="le-field"':'hidden'}>Earlier reflection
+        <textarea name="thoughts" rows="3">
+${esc(earlier)}</textarea></label>
       <h3>Looking Ahead</h3>
       <div class="year-ahead">${yearLabels.map((name,i)=>`<label class="le-field">${name}
         <textarea name="ahead${i}" rows="3">
@@ -14802,10 +14818,15 @@ ${esc(ahead[i])}</textarea></label>`).join('')}</div>
     const form=$('#year-writing')
     if(!form || year!==state.year)return
     const fields=[...form.querySelectorAll('textarea')]
-    const [note,...ahead]=fields.map(el=>el.value)
+    const values=fields.map(el=>el.value)
+    const answers=values.slice(0,3)
+    const [earlier,...ahead]=values.slice(3)
+    const note=answers.some(Boolean)
+      ? yearQuestions.map(([,q],i)=>q+'\n'+answers[i]).join('\n\n')+(earlier?'\n\nEarlier reflection\n'+earlier:'')
+      : earlier
     const text=ahead.some(Boolean)?note+'\n\nLooking Ahead'+yearLabels.map((name,i)=>'\n\n'+name+'\n'+ahead[i]).join(''):note
-    if(!Journal.equal(yearParts(text),fields.map(el=>el.value)))
-      return writingStatus(form,'Please reword the repeated Looking Ahead, Stop or Start heading before saving.')
+    if(!Journal.equal(yearParts(text),[note,...ahead]) || !Journal.equal(yearAnswers(note),values.slice(0,4)))
+      return writingStatus(form,'Please reword the repeated question or section heading before saving.')
     const before=form.originalText
     if((replica.view.data.reflections[year]??null)!==before)
       return writingStatus(form,'Reflection changed elsewhere. Reopen this year to review your draft.')
