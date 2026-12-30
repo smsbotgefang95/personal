@@ -13703,10 +13703,10 @@ window.CompassFlow = (() => {
     const {weeks,average,percent,tone}=cycleScores(plan,actual)
     const selected=weeks[week-1]
     state.score={plan,week,tasks:selected.groups.flatMap(g=>g.tactics)}
-    const history=weeks.map(w=>{
+    const history=final?executionChart(actual,weeks,average,percent,true):weeks.map(w=>{
       const score=w.n>actual&&!w.count?null:w.percent
-      return btn(final?'reviewWeek':'scoreWeek','Week '+w.n+'<strong>'+percent(score)+'</strong>','ws-cell',w.n,
-        'data-tone="'+tone(score)+'"'+(w.n===(final?actual:week)?' aria-current="true"':''))
+      return btn('scoreWeek','Week '+w.n+'<strong>'+percent(score)+'</strong>','ws-cell',w.n,
+        'data-tone="'+tone(score)+'"'+(w.n===week?' aria-current="true"':''))
     }).join('')
     if(final)return finalReviewBody(plan,list,actual,average,history,percent,tone,current)
     const pct=week>actual&&!selected.count?null:selected.percent
@@ -13812,7 +13812,7 @@ window.CompassFlow = (() => {
     const upcoming=next?link('scoreEdit','View Next 12-Week Plan',next.id):link('nextFromReview','Create Next 12-Week Plan')
     return '<div class="le-length lc-page pg fw-page ws-page cr-page">'+nav+
       reviewGoals(plan)+reflectionFields('Final Reflection',finalQuestions,fields)+summary+
-      '<section class="ws-history"><h2>Weekly Execution History</h2><div>'+history+'</div></section>'+
+      '<section class="ws-history"><h2>Weekly Execution History</h2>'+history+'</section>'+
       (goals?'<h2>Goal Review</h2>'+goals:'<p>No goals planned.</p>')+
       disclosureRow('weeklyNotes','Weekly Reflections','<div class="cr-notes">'+(notes||'<p>No saved weekly reviews yet.</p>')+'</div>')+
       reviewSaveRow(draft,saved)+reviewDrafts()+
@@ -14517,16 +14517,19 @@ window.CompassFlow = (() => {
     return '<div class="lc-summary">'+heading+'<p>'+cycleLabel(plan.start)+'</p>'+
       '<strong>Week '+week+' of 12</strong></div>'
   }
-  function executionChart(week,weeks,average,percent){
+  function executionChart(week,weeks,average,percent,review=false){
     const scoreTone=value=>value==null?'':value>=85?'met':'below'
-    const marks=weeks.map(({n,percent:value})=>{
-      const score=n>week?'':percent(value)
-      const label=n>week?'Upcoming':value===null?'No tactics':score
-      return '<span role="img" aria-label="Week '+n+', '+label+'" data-number="'+score.replace('%','')+'" data-score="'+score+'"'+
-        (n<=week?' data-tone="'+scoreTone(value)+'"':'')+
+    const marks=weeks.map(({n,percent:value,count})=>{
+      const upcoming=n>week&&!(review&&count)
+      const score=upcoming?'':percent(value)
+      const label=upcoming?'Upcoming':value===null?'No tactics':score
+      const mark='<span role="img" aria-label="Week '+n+', '+label+'" data-number="'+score.replace('%','')+'" data-score="'+score+'"'+
+        (!upcoming?' data-tone="'+scoreTone(value)+'"':'')+
         (n===week?' aria-current="step"':n<week?' class="past"':'')+
-        '><i style="--score:'+(n<=week?value||0:0)+'%"></i>'+n+'</span>'
+        '><i style="--score:'+(!upcoming?value||0:0)+'%"></i>'+n+'</span>'
+      return review?btn('reviewWeek',mark,'cr-bar',n,'aria-label="Week '+n+', '+label+'"'+(n===week?' aria-current="step"':'')):mark
     }).join('')
+    if(review)return '<section class="lc-cycle"><div class="lc-weeks" role="group" aria-label="Weekly execution">'+marks+'</div></section>'
     const stats=week<1||week>12?[]:[['This week',weeks[week-1]?.percent],['Last week',weeks[week-2]?.percent??null],['Average',average]]
     return '<section class="lc-cycle" style="margin-bottom:12px">'+
       '<div class="lc-weeks" role="group" aria-label="Weekly execution">'+marks+'</div>'+
