@@ -350,7 +350,6 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
 .lp-people-only #le-person-query, .lp-people-only #le-person-tags { flex: none }
 .lp-people-only #le-person-options { min-height: 0 }
 
-#le-journal:has(.tm-browse) #le-cover { display: none }
 #le-journal:has(.tm-browse) #le-content { padding: 14px 24px }
 .tm-browse > .le-row, .tm-browse > .le-row > .le-row { display: flex; flex-wrap: wrap; gap: 8px }
 .tm-browse .lp-browser {
