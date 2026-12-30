@@ -270,7 +270,7 @@ function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEn
   function peopleText(value) {
     return esc(PeopleMerge.split(value).join(', ') || 'None')
   }
-  let browseArea = '*', query = ''
+  let browseArea = '*', query = '', popularOpen = true
   function browse(list,toolbar) {
     const tags = [...list.values()].sort((a,b)=>a.name.localeCompare(b.name))
     const graph = tagGraph(tags)
@@ -315,12 +315,12 @@ function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEn
     const choices = ['*',...order]
     const popular = tags.filter(t => t.count && (browseArea === '*' || tagAreas.get(t) === browseArea))
       .sort((a,b) => b.count - a.count).slice(0,10)
-    const mostUsed = popular.length ? `<div class="tm-popular" role="region" aria-labelledby="tm-popular-title">
-      <h2 id="tm-popular-title">Most Used</h2>
+    const mostUsed = popular.length ? `<details class="tm-popular" ${popularOpen ? 'open' : ''}>
+      <summary>Most Used</summary>
       <div>${popular.map(({name,count}) => btn('tmSelect',
         `<span>${esc(name)}</span><b>${count}</b>`, '', name,
         `aria-label="${esc(name)}, ${count} direct ${count === 1 ? 'use' : 'uses'}"`)).join('')}</div>
-    </div>` : ''
+    </details>` : ''
     return `<div class="tm-browse">
       <div class="le-row">${toolbar}${btn('tmStart','Filter tags','le-ghost')}</div>
       <div class="lp-browser">
@@ -346,6 +346,7 @@ function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEn
   }
   function show() {
     const {data} = replica.view
+    popularOpen = main.querySelector('.tm-popular')?.open ?? popularOpen
     const events = visible(data), list = index(events)
     cover(preview?.batch ? 'Untagged Review' : cleanup ? 'Tag Cleanup' : 'Tag Manager', preview?.batch ? 'All selected areas · All years' : list.size + ' tags · ' + events.length + ' visible journals · All years')
     const cancel = btn('tmCancel', preview?.batch && !preview.undo ? 'Edit choices' : 'Cancel', 'le-ghost')
