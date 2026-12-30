@@ -3190,7 +3190,7 @@ body {
   #le-journal .le-top nav button { padding-inline:6px }
 }
 @media (min-width:1000px) {
-  #le-journal .le-top nav { display:grid; grid-template-columns:repeat(3,1fr); gap:12px }
+  #le-journal .le-top nav { display:grid; grid-template-columns:repeat(4,1fr); gap:4px }
 }
 #le-journal :is(.lc-tools-row,.lc-area-links) { flex-wrap:wrap; gap:4px 20px }
 #le-journal .lc-tools-row { justify-content:space-between }
