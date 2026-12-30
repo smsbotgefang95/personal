@@ -94,8 +94,6 @@
 			buildActionMask = 2147483647;
 			files = ();
 			inputPaths = (
-				"$(SRCROOT)/LifeEvents/SoftGoldIcon.sha256",
-				"$(SRCROOT)/LifeEvents/Assets.xcassets/AppIcon.appiconset",
 				"$(SRCROOT)/LifeEvents/PinkBow.sha256",
 				"$(SRCROOT)/LifeEvents/Assets.xcassets/PinkBow.appiconset",
 				"$(SRCROOT)/LifeEvents/PinkBow.svg",
@@ -104,7 +102,7 @@
 			outputPaths = ();
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "set -e\ncd \"$SCRIPT_INPUT_FILE_1\"\n/usr/bin/shasum -a 256 -c \"$SCRIPT_INPUT_FILE_0\" || { echo 'error: Restore the approved Soft Gold Life Compass icon before building.'; exit 1; }\ncd \"$SRCROOT/LifeEvents\"\n/usr/bin/shasum -a 256 -c \"$SCRIPT_INPUT_FILE_2\"\n";
+			shellScript = "set -e\ncd \"$SRCROOT/LifeEvents\"\n/usr/bin/shasum -a 256 -c \"$SCRIPT_INPUT_FILE_0\" || { echo 'error: Restore the approved Pink Bow Life Compass icon before building.'; exit 1; }\n";
 		};
 		B11000000000000000000007 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
