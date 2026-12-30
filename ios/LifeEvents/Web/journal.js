@@ -3268,7 +3268,7 @@
     return rows.filter(r=>all||(r.due&&r.due<=now)).sort((a,b)=>
       (a.due||'9999').localeCompare(b.due||'9999')||a.title.localeCompare(b.title))
   }
-  let showAllReminders=false, reminderRequest=0
+  let reminderRequest=0
   async function refreshReminders(connect=false) {
     const panel=main.querySelector('#lc-reminders')
     if(!panel)return
@@ -3281,10 +3281,8 @@
           '<p>Allow Life Compass in Settings → Privacy & Security → Reminders.</p>'+link('remRefresh','Check access')
         return
       }
-      const now=today(), rows=reminderOrder(result.rows,now,showAllReminders)
-      panel.innerHTML='<div class="le-row">'+btn('remNew','+ Add reminder','le-go')+
-        btn('remToggle',showAllReminders?'Today & overdue':'All open','le-ghost')+link('remRefresh','Refresh')+'</div>'+
-        (rows.length?'':'<p>'+(showAllReminders?'No open reminders.':'Nothing due today or overdue.')+'</p>')
+      const now=today(), rows=reminderOrder(result.rows,now,false)
+      panel.innerHTML=rows.length?'':'<p>Nothing due today or overdue.</p>'
       const names=new Map()
       for(const r of rows){
         const row=document.createElement('div')
@@ -6511,8 +6509,6 @@
       switch (action) {
         case 'remConnect': return refreshReminders(true)
         case 'remRefresh': return refreshReminders()
-        case 'remToggle': showAllReminders=!showAllReminders;return refreshReminders()
-        case 'remNew': return reminderEditor()
         case 'remStep': {
           const x=get(value)
           if(!x)return
