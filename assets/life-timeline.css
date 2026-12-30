@@ -4314,7 +4314,6 @@ body {
     border-radius: 22px;
     font-size: 15px;
   }
-  & .le-go { background: light-dark(#ba4a09, #af460b); color: white }
   & #dr-year { background-color: var(--paper); border: 1px solid var(--edge); width: auto }
   & section {
     border: 1px solid var(--edge);
