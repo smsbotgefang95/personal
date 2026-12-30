@@ -295,7 +295,7 @@ body:has(#le-journal[hidden]) #web-save-text { display:none }
   --cover-title: #183731;
 }
 @container (width > 700px) {
-  #le-journal[data-view]:not([data-view="today"], [data-view="timeline"], [data-view="dashboard"], [data-view="year"]) #le-cover #le-heading {
+  #le-journal[data-view]:not([data-view="today"], [data-view="timeline"], [data-view="dashboard"], [data-view="reviews"], [data-view="year"]) #le-cover #le-heading {
     max-width: 60%;
     overflow-wrap: anywhere;
   }
@@ -306,9 +306,10 @@ body:has(#le-journal[hidden]) #web-save-text { display:none }
   --cover-edge: #ffddbf;
   --cover-title: #273952;
 }
+#le-journal[data-view="reviews"] #le-cover,
 #le-journal[data-view="year"] #le-cover {
   --cover-art: url("life-banners/review.webp?v=fd5424a5a744");
-  --cover-edge: #ffe598;
+  --cover-edge: #ffebad;
   --cover-title: #213852;
 }
 #le-journal[data-view] #le-cover {
@@ -342,5 +343,14 @@ body:has(#le-journal[hidden]) #web-save-text { display:none }
     padding: 14px var(--gutter) 6px;
     gap: 4px;
     &::after { flex: none; height: 34cqw; }
+  }
+}
+
+/* Give the wide cinema scene the same desktop footprint as Compass (2.3:1). */
+#le-journal:is([data-view="reviews"], [data-view="year"]) #le-cover::after {
+  filter: brightness(1.09) saturate(1.08);
+  @container (width > 700px) {
+    max-width: clamp(345px, 50.6cqw, 598px);
+    margin-inline: auto;
   }
 }
