@@ -155,7 +155,7 @@ async function screen(t, phone, drafts, tagCatalog, mac = false) {
   const settle = () => new Promise((resolve) => setImmediate(resolve))
   const click = async (a, v) => {
     if(a==='year' && !action('year'))await click('reviews')
-    if(a==='guide' && v!=='Yearly' && !action(a,v))return click('legacyTool',['guide',v])
+    if(a==='guide' && !action(a,v))return click('legacyTool',['guide',v])
     // Exercise retired tools through their existing action handlers, independent of Dashboard navigation.
     if (a === 'legacyTool') {
       const [name,ref='']=v
@@ -6217,7 +6217,7 @@ for(const phone of [true,false]){
     await click('year')
     assert.equal(select('nav [data-do=year]'),null)
     assert.equal(select('.le-navtitle').textContent,'Yearly Review')
-    assert.ok(action('guide','Yearly'))
+    assert.equal(action('guide','Yearly'),null)
     assert.equal(select('[data-group=yearDetails] .lc-periods'),null)
     assert.deepEqual(actions('.le-review .lc-directory button'),['balance','rhReview'])
     assert.equal(select('[data-group=yearDetails]').open,false)
@@ -6319,7 +6319,7 @@ for(const phone of [true,false]){
     assert.equal(bridge.pushes.length,0)
     assert.deepEqual(data(),initial)
   })
-  test('Compass is the primary tab for Yearly Review '+phone,async t=>{
+  test('Reviews is the primary tab for Yearly Review '+phone,async t=>{
     const {click,select,action,bridge,data}=await screen(t,phone)
     const initial=copy(data()),root=select('#le-journal')
     const current=()=>Array.from(root.querySelectorAll('nav [aria-current=page]'),el=>el.dataset.do)
@@ -6338,13 +6338,11 @@ for(const phone of [true,false]){
     assert.equal(root.dataset.view,'dashboard')
     assert.deepEqual(current(),['dashboard'])
     await click('year')
-    assert.deepEqual(current(),['dashboard'])
+    assert.deepEqual(current(),['reviews'])
     assert.equal(select('[data-group=periods]'),null)
-    await click('guide','Yearly')
-    assert.equal(select('.le-guide [data-do=guide]'),null)
+    assert.ok(select('#year-writing'))
     await click('back')
-    await click('back')
-    assert.equal(root.dataset.view,'dashboard')
+    assert.equal(root.dataset.view,'reviews')
     assert.equal(action('allTools'),null)
     await click('dashboard')
     assert.equal(select('[data-group=progress]'),null)
@@ -10316,4 +10314,46 @@ test('People directory sync keeps independent changes and flags competing photos
   assert.equal(journal.project(conflict).conflicts.length,1)
   assert.deepEqual(journal.project(journal.resolve(conflict,0,false)).data,remote.data)
   assert.throws(()=>journal.project({...cache,pending:[{...operation,field:'photo',value:'https://example.com/photo.jpg'}]}))
+})
+
+for(const phone of [true,false])test('Yearly Review preserves notes and saves optional reflections '+phone,async t=>{
+  const {click,select,action,data,remote}=await screen(t,phone)
+  await remote(d=>{
+    d.reflections['2024']='Existing reflection'
+    d.reflections['2024-04']='Monthly'
+    const plan=(id,start,title)=>({id,start,goals:[{id:'g',title,tactics:[
+      {id:'t',title:'Weekly walk',frequency:'weekly',weeks:[1,2],completedWeeks:[1]}]}]})
+    d.twelveWeekPlans={a:plan('a','2023-12-28','First quarter'),b:plan('b','2024-12-30','Next year')}
+    d.finalReviews={a:{outcomes:{g:'partial'}}}
+  })
+  const original=copy(data())
+  await click('year')
+  changeControl(select('#le-year'),'2024')
+  assert.equal(select('.year-areas, .le-review [data-do=read], #le-cover .le-deck'),null)
+  assert.equal(action('guide','Yearly'),null)
+  assert.match(select('.review-goals').textContent,/First quarter.*Partially achieved.*Weekly walk.*1 of 2 completed/)
+  assert.doesNotMatch(select('.le-review').textContent,/Next year|memories/i)
+  assert.equal(select('[name=thoughts]').value,'Existing reflection')
+  assert.deepEqual(copy(data()),original)
+  changeControl(select('[name=ahead0]'),'Walk')
+  changeControl(select('[name=ahead2]'),'Read')
+  await click('saveYear','2024')
+  assert.equal(data().reflections['2024-04'],'Monthly')
+  assert.match(data().reflections['2024'],/^Existing reflection[\s\S]*Read$/)
+  assert.deepEqual(copy(data().events),original.events)
+  await click('compare')
+  await click('back')
+  assert.equal(select('[name=ahead0]').value,'Walk')
+  assert.equal(select('[name=ahead1]').value,'')
+  assert.equal(select('[name=ahead2]').value,'Read')
+  changeControl(select('[name=thoughts]'),'Unsaved')
+  changeControl(select('#le-year'),'2020')
+  assert.equal(select('[name=thoughts]').value,'')
+  assert.equal(select('.review-goals'),null)
+  changeControl(select('#le-year'),'2025')
+  assert.match(select('.review-goals').textContent,/Next year/)
+  changeControl(select('#le-year'),'2024')
+  assert.equal(select('[name=thoughts]').value,'Unsaved')
+  assert.deepEqual(copy(data().events),original.events)
+  await new Promise(resolve=>setImmediate(resolve))
 })
