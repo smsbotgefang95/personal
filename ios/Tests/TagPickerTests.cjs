@@ -6,8 +6,6 @@ const w = dom.window
 w.Journal = {entryTags: text => text.split(',').filter(Boolean)}
 const source = file => fs.readFileSync(__dirname+'/../LifeEvents/Web/'+file,'utf8')
 const graph = w.eval(source('tag-manager.js')+'\ntagGraph')
-const journal = source('journal.js')
-w.eval(journal.slice(journal.indexOf('const defaultAreas ='), journal.indexOf('// Life Area artwork')))
 w.eval(source('people.js'))
 const catalog = [{name:'Sleep',parents:['Health','Routine']},{name:'Routine',parents:['Daily']},
   {name:'Health'},{name:'Daily'},{name:'Other'},{name:'Alpha'},{name:'Aardvark'},{name:'Zebra',parents:['Other']}]
@@ -31,7 +29,7 @@ const menu = dialog.querySelector('.lp-filter')
 dialog.querySelectorAll('nav button')[2].click()
 assert.deepEqual(chips().map(b=>b.firstChild.textContent),['Alpha'])
 assert.equal(menu.textContent,'Life Vision')
-assert.ok(chips()[0].classList.contains('lp-parent'))
+assert.ok(chips()[0].closest('.tm-standalone'))
 const moved = catalog.map(t=>({...t,area:t.name==='Zebra'?'Life Vision':pickerArea(t.name)}))
 function pickerArea(name) {
   if (name==='Alpha') return 'Life Vision'
@@ -41,7 +39,7 @@ function pickerArea(name) {
 delete moved.find(t=>t.name==='Zebra').parents
 picker.refreshTags(moved,graph(moved).paths)
 assert.deepEqual(chips().map(b=>b.title),['Alpha','Zebra'])
-assert.ok(chips().every(b=>b.classList.contains('lp-parent')))
+assert.ok(chips().every(b=>b.closest('.tm-standalone')))
 assert.equal(picker.value(),'Other, Sleep')
 assert.equal(menu.textContent,'Life Vision')
 picker.refreshTags(catalog.map(t=>({...t,area:pickerArea(t.name)})),graph(catalog).paths)
@@ -78,9 +76,9 @@ const circles = [{name:'Social Circles'}, ...['American Family','BFSU','BJ8MS','
 w.JournalPeople.mount(fixture,{tagMode:true,tagAreas:new Map(),tagPaths:graph(circles).paths,names:circles.map(t=>t.name)})
 fixture.querySelector('.lp-browse').click()
 const browser = w.document.querySelector('.lp-browser')
-assert.deepEqual([...browser.querySelectorAll('section > .lp-branch > .lp-chips button')].map(b=>b.textContent),
+assert.deepEqual([...browser.querySelectorAll('section > .lp-branch > .lp-parent, section > .lp-branch > .lp-chips > button')].map(b=>b.textContent),
   ['Social Circles','American Family','BFSU','BJ8MS','Vietnamese Family'])
-assert.deepEqual([...browser.querySelectorAll('.lp-branch > .lp-branch button')].map(b=>b.textContent),['HOA','Melody Makers'])
+assert.deepEqual([...browser.querySelectorAll('.tm-children > .lp-branch button')].map(b=>b.textContent),['HOA','Melody Makers'])
 assert.equal(browser.querySelector('.lp-branch small'),null)
 const query = browser.querySelector('input')
 query.value = 'melody'

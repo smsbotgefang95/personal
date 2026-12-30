@@ -276,11 +276,9 @@ dialog.lp-browser {
 .lp-browser nav { padding: 12px 8px 0 0; border-right: 1px solid var(--line) }
 .lp-browser nav button { display: block; width: 100%; text-align: left; border: none; padding: 9px; color: var(--accent) }
 .lp-browser .lp-groups { padding-inline: 18px 8px }
-.lp-browser section { column-width: 300px; column-gap: 20px; padding-bottom: 10px }
+.lp-browser section { padding-bottom: 10px }
 .lp-browser h2 { column-span: all; color: var(--accent); font-size: 17px; margin: 0 0 8px; padding: 12px 0 5px }
-.lp-browser .lp-branch { break-inside: avoid; padding: 0 0 6px }
-.lp-browser .lp-branch > .lp-branch { margin-inline-start: 14px; padding-inline-start: 10px; border-inline-start: 2px solid #8ca99b55 }
-.lp-browser .lp-branch button { margin: 0 5px 6px 0 }
+.lp-browser .lp-branch button { margin: 0; max-width: 100%; overflow-wrap: anywhere; text-align: left; justify-self: start }
 .lp-browser small { display: block; opacity: .8; overflow-wrap: anywhere }
 .lp-browser button.lp-parent { display: block; font-weight: 700; border-color: transparent; padding-inline: 6px }
 .lp-browser :is(.lp-top button,button[aria-pressed=true]) { color: var(--on-tangerine, #fff); background: var(--solid-accent, #e56712); border-color: var(--solid-accent, #e56712) }
@@ -396,16 +394,16 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
 }
 /* Scroll with the journal. Keep child rows aligned even when a search hides the parent. */
 .tm-browse .lp-groups { overflow: visible; min-width: 0 }
-.tm-browse .lp-groups section {
+:is(.tm-browse,.lp-browser) .lp-groups section {
   --tag-columns: min(31%, 9.5rem) minmax(0,1fr);
   display: block;
   columns: auto;
 }
-.tm-browse .lp-groups section + section { border-top: 1px solid var(--line) }
-.tm-browse section > .lp-branch + .lp-branch { border-top: 1px solid color-mix(in srgb,var(--line) 65%,transparent) }
-.tm-browse .tm-standalone > span { padding-top: 6px; font-weight: 600; opacity: .75; overflow-wrap: anywhere }
-.tm-browse .lp-groups h2 { width: 100%; margin: 0 }
-.tm-browse .lp-branch {
+:is(.tm-browse,.lp-browser) .lp-groups section + section { border-top: 1px solid var(--line) }
+:is(.tm-browse,.lp-browser) section > .lp-branch + .lp-branch { border-top: 1px solid color-mix(in srgb,var(--line) 65%,transparent) }
+:is(.tm-browse,.lp-browser) .tm-standalone > span { padding-top: 6px; font-weight: 600; opacity: .75; overflow-wrap: anywhere }
+:is(.tm-browse,.lp-browser) .lp-groups h2 { width: 100%; margin: 0 }
+:is(.tm-browse,.lp-browser) .lp-branch {
   width: 100%;
   display: grid;
   grid-template-columns: var(--tag-columns);
@@ -413,9 +411,9 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
   gap: 12px;
   padding: 9px 0;
 }
-.tm-browse .tm-children { grid-column: 2; display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 6px }
-.tm-browse .tm-children > .lp-branch { grid-template-columns: minmax(0,1fr); gap: 6px }
-.tm-browse .tm-children .tm-children { grid-column: 1 }
+:is(.tm-browse,.lp-browser) .tm-children { grid-column: 2; display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 6px }
+:is(.tm-browse,.lp-browser) .tm-children > .lp-branch { grid-template-columns: minmax(0,1fr); gap: 6px }
+:is(.tm-browse,.lp-browser) .tm-children .tm-children { grid-column: 1 }
 .tm-browse .lp-browser [hidden], .tm-browse .lp-branch:not(:has([data-path]:not([hidden]))) { display: none }
 .tm-browse #tm-jump { display: none }
 @media (max-width: 760px), (pointer: coarse) {

@@ -329,6 +329,7 @@ window.JournalPeople = (() => {
         buttons.clear()
         const sections = new Map()
         const branches = new Map()
+        const parentPaths = new Set(rows.map(({path}) => JSON.stringify(path.slice(0,-1).map(key))))
         for (const {name,path} of rows) {
           if (term && !path.some(part => key(part).includes(term))) continue
           const own = tagAreas.get(name.toLowerCase()) || ''
@@ -344,25 +345,36 @@ window.JournalPeople = (() => {
             const heading = element(section,'h2',title)
             if (area) paintFilter?.(heading,area)
           }
-          const parent = parents.has(key(name))
+          const parent = parentPaths.has(JSON.stringify(path.map(key)))
           const lineage = path.slice(0,-1)
-          // Keep direct tags together even when a subtree sorts between them.
           const branchKey = parts => JSON.stringify([area,...parts.map(key)])
           const ancestor = branches.get(branchKey(lineage))
-          let branch = ancestor?.chips
+          let branch = ancestor
           if (parent || !branch) {
-            const host = element((lineage.length && ancestor?.host) || section,'div','','lp-branch')
-            if (!ancestor && lineage.length)
+            const host = element((lineage.length && ancestor) || section,'div','','lp-branch')
+            if (!parent && !ancestor && lineage.length)
               element(host,'small',lineage.join(' › '))
-            branch = element(host,'div','','lp-chips')
-            branches.set(branchKey(parent ? path : lineage),{host,chips:branch})
+            else if (!parent) {
+              host.classList.add('tm-standalone')
+              element(host,'span','Standalone')
+            }
+            branch = element(host,'div','','tm-children lp-chips')
+            branches.set(branchKey(parent ? path : lineage),branch)
           }
           const id = key(name)
           const button = element(branch,'button',name,parent ? 'lp-parent' : '')
+          if (parent) {
+            branch.before(button)
+            if (!ancestor && lineage.length) element(button,'small',lineage.join(' › '))
+          }
           button.title = path.join(' › ')
           if (own && own !== area) element(button,'small',own)
           buttons.set(button,id)
           button.onclick = () => toggle(id)
+        }
+        for (const section of sections.values()) {
+          const standalone = section.querySelector('.tm-standalone')
+          if (standalone) section.append(standalone)
         }
         if (!buttons.size) element(groups,'p','No matching tags')
         const names = parse(search.value)
