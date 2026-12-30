@@ -4287,3 +4287,9 @@ body {
   #le-journal .td-page .ws-score .le-split:last-child { grid-area:1 / 2; gap:12px }
   #le-journal .td-page .ws-track { grid-column:1 / -1; margin:3px 0 }
 }
+
+#le-journal #year-writing { margin:28px 0; gap:14px }
+#le-journal #year-writing h3 { margin:0 0 6px }
+#le-journal .year-ahead { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr)); gap:14px }
+#le-journal #year-writing textarea { width:100%; min-width:0; resize:vertical }
+#le-journal #year-writing button { justify-self:start }

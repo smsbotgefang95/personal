@@ -2393,6 +2393,7 @@
     const e=state.cycleEdit
     if(form.id==='tw-form')return JSON.stringify(['cycle',e.before?.id||e.source?.id||'new',e.kind,
       e.kind==='tactic'||!e.add?e.goal?.id:'',e.add?'new':e.tactic?.id])
+    if(form.id==='year-writing')return 'year:'+state.year
     if(form.id==='lc-focus')return state.editFocus.key
     if(form.id==='pg-lesson')return 'lesson:'+state.ref
     return JSON.stringify([state.view,state.original?state.ref:'new',state.key,state.fromGoal,
@@ -2405,7 +2406,7 @@
     persistDrafts().then(ok=>{if(!ok)notify('Could not clear the local draft.')})
   }
   function mountFormDraft(){
-    const form=main.querySelector('#tw-form,#le-plan-form,#pg-lesson,#lc-focus')
+    const form=main.querySelector('#tw-form,#le-plan-form,#pg-lesson,#lc-focus,#year-writing')
     if(!form)return
     const key=state.editVision?writingKey():'form:'+localFormKey(form)
     form.dataset.localForm=key
@@ -3497,11 +3498,17 @@
     dialog.showModal()
     task.focus()
   }
-  function reviewGoals(plan,first=1,last=12) {
+  function reviewGoals(plan,first=1,last=12,annual=false) {
     if(!plan?.goals.length)return ''
     const mid=cycleDate(plan.start,42)
     const quarter=Math.ceil(Number(mid.slice(5,7))/3)
-    const goals=plan.goals.map((g,i)=>'<li><b>'+ (i+1) +'</b><span>'+esc(g.title)+'</span></li>').join('')
+    const outcomes=annual?replica.view.data.finalReviews?.[plan.id]?.outcomes:null
+    const actual=annual?cycleWeek(plan,today()):0
+    const goals=plan.goals.map((g,i)=>{
+      const result={yes:'Achieved',partial:'Partially achieved',no:'Not achieved'}[outcomes?.[g.id]]
+      const status=annual?'<small class="le-mini"> · '+(result||'No result recorded')+'</small>':''
+      return '<li><b>'+ (i+1) +'</b><span>'+esc(g.title)+status+'</span></li>'
+    }).join('')
     const weekly=first===last
     let meter='',score=''
     if(weekly){
@@ -3519,7 +3526,9 @@
       if(!tasks.length)return ''
       return tasks.map(t=>{
         const done=first===last&&t.completedWeeks?.includes(first)
-        const mark=weekly?'<span class="review-mark" role="img" aria-label="'+(done?'Completed':'Incomplete')+'">'+(done?I('check',14):'')+'</span>':''
+        const elapsed=annual?t.weeks.filter(w=>w<=actual):[]
+        const count=elapsed.filter(w=>t.completedWeeks?.includes(w)).length
+        const mark=annual?'<small class="le-mini"> · '+(elapsed.length?count+' of '+elapsed.length+' completed':'Upcoming')+'</small>':weekly?'<span class="review-mark" role="img" aria-label="'+(done?'Completed':'Incomplete')+'">'+(done?I('check',14):'')+'</span>':''
         return '<li'+(done?' class="review-done"':'')+'>'+'<b aria-label="Goal '+(i+1)+'">'+(i+1)+'</b><span>'+esc(t.title)+mark+'</span></li>'
       }).join('')
     }).join('')
@@ -3707,34 +3716,63 @@
     return '<div class="lc-directory">'+
       alignmentReview(state.asOf)+'<div class="lc-links">'+link('balance','Life balance')+link('rhReview','How I spent my time')+'</div></div>'
   }
+  // Keep a single readable yearly reflection compatible with earlier clients.
+  const yearLabels=['Continue','Stop','Start']
+  function yearParts(text){
+    const parts=/^([\s\S]*?)\n\nLooking Ahead\n\nContinue\n([\s\S]*?)\n\nStop\n([\s\S]*?)\n\nStart\n([\s\S]*)$/.exec(text)
+    return parts?parts.slice(1):[text,'','','']
+  }
+  function yearWriting(year){
+    const [note,...ahead]=yearParts(reflections[year]||'')
+    return `<form id="year-writing" class="le-form">
+      <label class="le-field"><h3>My Reflection</h3>
+        <textarea name="thoughts" rows="5" placeholder="What went well? What didn’t? What did I learn about myself?">
+${esc(note)}</textarea></label>
+      <h3>Looking Ahead</h3>
+      <div class="year-ahead">${yearLabels.map((name,i)=>`<label class="le-field">${name}
+        <textarea name="ahead${i}" rows="3">
+${esc(ahead[i])}</textarea></label>`).join('')}</div>
+      ${btn('saveYear','Save reflection','le-go',year)}
+    </form>`
+  }
+  async function saveYear(year){
+    const form=$('#year-writing')
+    if(!form || year!==state.year)return
+    const fields=[...form.querySelectorAll('textarea')]
+    const [note,...ahead]=fields.map(el=>el.value)
+    const text=ahead.some(Boolean)?note+'\n\nLooking Ahead'+yearLabels.map((name,i)=>'\n\n'+name+'\n'+ahead[i]).join(''):note
+    if(!Journal.equal(yearParts(text),fields.map(el=>el.value)))
+      return writingStatus(form,'Please reword the repeated Looking Ahead, Stop or Start heading before saving.')
+    const before=form.originalText
+    if((replica.view.data.reflections[year]??null)!==before)
+      return writingStatus(form,'Reflection changed elsewhere. Reopen this year to review your draft.')
+    if(text!==(before??'') && !await savePlanEdit(Journal.reflection(year,before,text)))return
+    clearFormDraft()
+    render(scroller.scrollTop)
+    notify(browser?'Reflection saved':'Saved on this device')
+  }
+  function reviewYears(){
+    if(!['year','reviewReflection'].includes(state.view))return years()
+    return uniq([...years(),today().slice(0,4),...cycles().map(p=>cycleDate(p.start,42).slice(0,4)),
+      ...Object.keys(reflections).filter(k=>/^\d{4}$/.test(k))]).sort().reverse()
+  }
   function review() {
     state.asOf=today()
-    const list = allByYear(),
-      favs = list.filter((x) => x.fav),
-      insights = list.filter((x) => x.lesson || x.next)
-    const topAreas = areas
-      .map((a, i) => [i, list.filter((x) => x.tags.includes(i)).length])
-      .filter((a) => a[1])
-      .sort((a, b) => b[1] - a[1])
-    const monthly = Object.keys(reflections)
-      .sort()
-      .reverse()
-      .filter((d) => d.length === 7 && d.startsWith(state.year) && reflections[d])
-    cover(
-      periodChooser('year', years(), state.year, (x) => x + ' in review', 'year'),
-      totals(list),
-      true,
-    )
-    const annual=reviewPeriod('Yearly',reviewAnchor())
-    const start=btn('guide',drafts[reviewKey(annual)]?'Continue yearly review':'Review '+esc(state.year),'le-go','Yearly')
-    const details=link('compare','Compare years')+
-      (favs.length?'<h3>Bookmarks</h3>'+favs.map(x=>compact(x)).join(''):'')+
-      (insights.length?'<h3>Decisions and lessons</h3>'+insights.map(x=>compact(x,true,true)).join(''):'')+
-      (monthly.length?'<h3>Monthly reflections</h3>'+monthly.map(m=>btn('reflect',esc(mo(m))+' · '+esc(reflections[m]),'le-compact',m)).join(''):'')+
-      '<div class="le-rhead le-split">Life areas '+link('areas','See all')+'</div>'+
-      orderAreas(topAreas.slice(0,4),([i])=>areas[i]).map(([i])=>areaRow(i,true)).join('')+reflect(state.year)
-    return '<div class="le-length le-review">'+periodGoals(annual)+reviewDrafts()+start+(state.view==='reviewReflection'?reviewGuide():'')+
-      disclosureRow('yearDetails','More from '+state.year,'<div class="lc-year-details">'+details+reviewMenu()+'</div>')+'</div>'
+    const year=state.year
+    cover(periodChooser('year',reviewYears(),year,x=>x+' in review','year'),'',true)
+    const plans=cycles().filter(p=>cycleDate(p.start,42).startsWith(year))
+      .map(p=>reviewGoals(p,1,12,true)).join('')
+    const saved=stories.filter(x=>x.raw.reviewPeriod?.kind==='Yearly' && x.raw.reviewPeriod.start.startsWith(year))
+    const monthly=Object.keys(reflections).filter(k=>k.startsWith(year+'-') && reflections[k]).sort()
+    const tools=link('compare','Compare years')+
+      monthly.map(m=>link('reflect',mo(m)+' reflection',m)).join('')+reviewMenu()
+    return `<div class="le-length le-review">
+      ${plans||'<p class="le-mini">No goals or tactics recorded for '+esc(year)+'.</p>'}
+      ${saved.map(x=>compact(x)).join('')}${reviewDrafts()}
+      ${yearWriting(year)}
+      ${state.view==='reviewReflection'?reviewGuide():''}
+      ${disclosureRow('yearDetails','Related tools',tools)}
+    </div>`
   }
   function compare() {
     const axis = state.axis ?? 'all'
@@ -4932,7 +4970,7 @@
     if (!monthIndex.length) monthIndex = [today().slice(0, 7)]
     if (!months().includes(state.period))
       state.period = months().find((p) => p <= today() && !p.endsWith('-00')) || months()[0]
-    if (!years().includes(state.year)) state.year = state.period.slice(0, 4)
+    if (!reviewYears().includes(state.year)) state.year = state.period.slice(0, 4)
     renderedCache = replica.cache
   }
   function flashcard(list) {
@@ -6341,7 +6379,7 @@
     if (renderedCache !== replica.cache) rebuild()
     if (!months().includes(state.period))
       state.period = months().find((p) => p.startsWith(state.year)) || months()[0]
-    if (!years().includes(state.year)) state.year = state.period.slice(0, 4)
+    if (!reviewYears().includes(state.year)) state.year = state.period.slice(0, 4)
     const hasData = !!replica.cache.revision
     const v = hasData ? state.view : 'sync'
     if (window.lifeFastCache)
@@ -6376,6 +6414,7 @@
     relatedWork=null
     main.innerHTML = renderers[v]()
     if (v==='twelveWeekPlan') mountCycle()
+    if($('#year-writing'))$('#year-writing').originalText=reflections[state.year]??null
     mountFormDraft()
     if (v === 'tagManager') {
       manager().filterBrowser()
@@ -6949,7 +6988,7 @@
           return save()
         case 'earlier':
         case 'later': {
-          const items = value === 'period' ? months() : years()
+          const items = value === 'period' ? months() : reviewYears()
           const next = items[items.indexOf(state[value]) + (action === 'earlier' ? 1 : -1)]
           if (next) jump(value, next)
           state.flash = 0
@@ -7282,6 +7321,8 @@
           if (!browser) replica.sync()
           return
         }
+        case 'saveYear':
+          return saveYear(value)
         case 'compare':
           change('compare')
           state.axis = value ? 't:' + value : 'all'
