@@ -1160,8 +1160,20 @@ for (const phone of [false, true]) test('Life Areas navigation placement phone='
   assert.equal(select('.le-headrow').querySelector('[data-do=tagManager]'), null)
   await click('tagManager')
   assert.ok(select('[data-do=untagged]'))
+  assert.equal(select('#le-journal').hasAttribute('data-child'), false)
+  assert.deepEqual(Array.from(select('.le-tools').children, el => el.dataset.do),
+    ['areas','tagManager','people','sync','compose','search'])
+  assert.ok(select('.le-tools [data-do=tagManager][aria-current=page]'))
+  assert.equal(select('.le-top').querySelectorAll('[aria-current=page]').length, 1)
+  await click('tagManager')
   await click('back')
   assert.ok(select('.le-stats'))
+  await click('tagManager')
+  await click('tmAdd')
+  assert.ok(select('.le-leading [data-do=back]'))
+  await click('tmCancel')
+  await click('timeline')
+  assert.ok(select('.le-stream'))
 })
 
 test('Life areas keeps Character links after moving the row and hiding Apple Journal', async t => {
