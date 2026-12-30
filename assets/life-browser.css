@@ -307,7 +307,7 @@ body:has(#le-journal[hidden]) #web-save-text { display:none }
   --cover-title: #273952;
 }
 #le-journal[data-view="year"] #le-cover {
-  --cover-art: url("life-banners/review.webp");
+  --cover-art: url("life-banners/review.webp?v=fd5424a5a744");
   --cover-edge: #ffe598;
   --cover-title: #213852;
 }
