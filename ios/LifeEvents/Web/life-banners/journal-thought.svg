@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 500">
+  <g fill="#fffdf8" stroke="#d67583" stroke-width="5">
+    <path d="M518 275C400 274 397 114 514 107C533 24 646 4 712 43C789 1 914 22 939 81C1096 61 1133 251 1011 284C990 371 873 387 807 352C711 408 545 379 518 275Z"/>
+    <circle cx="461" cy="262" r="23"/><circle cx="409" cy="225" r="12"/>
+  </g>
+  <g text-anchor="middle" font-family="Trebuchet MS, sans-serif" font-weight="bold" fill="#283e42">
+    <text x="753" y="134" font-size="46">Wait… I shared</text>
+    <text x="753" y="193" font-size="46">my banana?</text>
+    <text x="760" y="261" font-size="51" fill="#ae3952">ON PURPOSE?!</text>
+  </g>
+  <g transform="translate(34 244) scale(1 1.26) rotate(-4 190 90)" stroke-linejoin="round">
+    <path fill="#12615c" stroke="#123936" stroke-width="12" d="M2 29L171 41L362 10L397 147L199 181L31 160Z"/>
+    <path fill="#fff6d8" stroke="#d5ae70" stroke-width="6" d="M5 5Q105 -4 174 42Q251 2 356 0L389 134Q265 131 199 169Q118 133 38 142Z"/>
+    <path fill="none" stroke="#d5ae70" stroke-width="5" d="M174 42L199 169"/>
+    <path fill="none" stroke="#819ba1" stroke-width="6" stroke-linecap="round" d="M49 44L136 61M57 70L141 87M64 96L119 106M222 64L321 43M229 89L332 68M236 114L301 101"/>
+    <path fill="#db5061" d="M202 157L227 148L237 197L220 185L209 199Z"/>
+  </g>
+</svg>
