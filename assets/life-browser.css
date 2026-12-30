@@ -285,7 +285,7 @@ body:has(#le-journal[hidden]) #web-save-text { display:none }
 
 /* Keep dates and period pickers live. The illustrations contain no page titles. */
 #le-journal[data-view="timeline"] #le-cover {
-  --cover-art: url("life-banners/timeline.webp?v=cfa62d3adfc6");
+  --cover-art: url("life-banners/dashboard.webp?v=db0df808ecf7");
   --cover-edge: #f6a6b5;
   --cover-title: #183731;
 }
@@ -368,39 +368,31 @@ body:has(#le-journal[hidden]) #web-save-text { display:none }
   }
 }
 
-/* Two photo-booth close-ups, with the second guest hanging upside down. */
+/* Crop the reader from Compass and align the open book over the compass. */
 #le-journal[data-view="timeline"] #le-cover {
-  --print: min(19cqw, 222px);
+  --scene: min(49cqw, 572px);
   display: grid;
-  grid-template-columns: 1fr repeat(2, var(--print));
-  gap: 0;
-  padding-block: min(2cqw, 24px);
-  padding-right: 8cqw;
-  & #le-heading { order: -1; }
+  grid-template-columns: 1fr var(--scene);
   &::before, &::after {
     content: "";
-    box-sizing: border-box;
-    width: var(--print);
-    height: var(--print);
-    border: calc(var(--print) * .045) solid #fff9e8;
-    border-bottom-width: calc(var(--print) * .12);
-    border-radius: 3%;
-    box-shadow: 0 3px 0 #ba996d, 0 6px 12px #18373122;
-    background: var(--cover-art) 20% 61% / 268% auto no-repeat;
-    transform: rotate(-9deg);
+    grid-area: 1 / 2;
+    width: var(--scene);
+    height: auto;
+    aspect-ratio: 11 / 5;
+  }
+  &::before {
+    background: var(--cover-art) left bottom / auto 100% no-repeat;
+    clip-path: inset(0 66% 0 0);
   }
   &::after {
-    background-position: 73% 34%;
-    background-size: 326% auto;
-    transform: rotate(191deg);
     z-index: 0;
+    background: url("life-banners/journal-thought.svg") center / contain no-repeat;
   }
   @container (max-width: 700px) {
-    --print: 35cqw;
-    grid-template-columns: repeat(2, var(--print));
+    --scene: 88cqw;
+    grid-template-columns: var(--scene);
     justify-content: center;
-    padding: 14px 0 5cqw;
-    & #le-heading { grid-column: 1 / -1; margin: 0 -10cqw 5cqw; }
+    &::before, &::after { grid-area: 2 / 1; }
   }
 }
 
