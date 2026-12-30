@@ -189,7 +189,7 @@
   const tagAreaTitle = name => areaRank.has(name) ? String(areaRank.get(name)+1).padStart(2,'0') + ' · ' + name : name
   function mountTags(container, value, required, names = tagNames()) {
     return window.JournalPeople.mount(container, {
-      tagMode: true, tagPaths: hierarchy.paths, tagAreas,
+      recentEntries: () => stories, tagMode: true, tagPaths: hierarchy.paths, tagAreas,
       paintFilter: paintTagArea, areaTitle: tagAreaTitle,
       label: required ? 'Tags (required)' : 'Tags',
       value, names,
