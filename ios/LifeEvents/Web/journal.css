@@ -2705,7 +2705,7 @@ body {
 #le-journal .pv-list + .pv-list { margin-top:14px }
 #le-journal .pv-list header, #le-journal .pv-item { display:flex; align-items:center; justify-content:space-between; gap:12px }
 #le-journal .pv-list header { flex-wrap:wrap; margin-bottom:8px }
-#le-journal .pv-list h2 { margin:0; font:600 var(--section-size)/1.3 var(--book); color:var(--section-heading) }
+#le-journal .pv-list h2 { margin:0; font:400 var(--section-size)/1.3 var(--book); color:var(--section-heading) }
 #le-journal .pv-list ol { padding:0; margin:0; list-style:none; counter-reset:pv-item }
 #le-journal .pv-list li { counter-increment:pv-item; border-top:1px solid var(--edge); display:flex; align-items:baseline; gap:12px }
 #le-journal .pv-list li::before { content:counter(pv-item); font-weight:400; color:var(--pine) }
