@@ -3988,7 +3988,7 @@ body {
 #le-journal .ws-goal h3 { margin-bottom:9px; white-space:pre-wrap }
 #le-journal .ws-task { width:100%; padding:12px 2px; min-height:48px; display:flex; justify-content:flex-start; gap:12px; text-align:left; white-space:pre-wrap; overflow-wrap:anywhere; border-top:1px solid var(--edge); border-radius:0; font-size:16px; line-height:1.5 }
 #le-journal .ws-task span { display:grid; place-items:center; border:1.5px solid var(--pine); border-radius:6px; width:22px; height:22px; flex:none }
-#le-journal .ws-task[aria-checked=true] span { color:var(--ct); border-color:var(--status-green); background:var(--status-green) }
+#le-journal .ws-task[aria-checked=true] span { color:var(--ct); border-color:var(--pine); background:var(--pine) }
 #le-journal .ws-history p { color:var(--body); margin:4px 0 12px }
 #le-journal .ws-history > div { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:7px }
 #le-journal .ws-cell { display:grid; justify-items:center; padding:10px 0; border:1px solid transparent; border-radius:10px; background:var(--soft); color:var(--body); font-size:13px; gap:4px }
