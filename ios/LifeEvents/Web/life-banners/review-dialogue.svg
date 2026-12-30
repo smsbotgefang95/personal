@@ -9,7 +9,7 @@
   <g fill="#fffefa" stroke="#25384c" stroke-width="4.5" stroke-linejoin="round">
     <use href="#question"/><use href="#answer"/>
   </g>
-  <g text-anchor="middle" font-family="Chalkboard SE, Chalkboard, Comic Sans MS, cursive" font-weight="700" font-size="48" fill="#213852">
+  <g text-anchor="middle" font-family="Trebuchet MS, sans-serif" font-weight="bold" font-size="48" fill="#213852">
     <text x="147" y="81">Goals</text><text x="147" y="135">met?</text>
     <text x="1232" y="78">Bananas</text><text x="1232" y="132" fill="#b13b18">eaten!</text>
   </g>
