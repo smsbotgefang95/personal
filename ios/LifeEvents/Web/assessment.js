@@ -56,7 +56,7 @@ window.LifeAssessment = (() => {
       ['Independence','独立','the freedom we each have to pursue our interests, make personal choices and maintain our individuality'],
       ['Acceptance','接纳','how we accept each other’s personalities, differences and imperfections']
     ]),
-    area('caregiving', 'Caregiving', 'my relationship with my parent and the care and companionship I provide', [
+    area('caregiving', 'Parent', 'my relationship with my parent and the care and companionship I provide', [
       ['Companionship','陪伴','the quality and amount of time I spend with my parent'],
       ['Communication','沟通','how we communicate, listen to and understand each other'],
       ['Support','关怀','how I support my parent’s physical, emotional and practical needs'],
