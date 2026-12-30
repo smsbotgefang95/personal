@@ -13740,7 +13740,7 @@ window.CompassFlow = (() => {
     }
     return '<div class="le-length le-plans ws-page">'+nav+summary+goals+
       '<div class="le-split">'+link('scoreEdit','Edit 12-Week Plan',plan.id)+picker+'</div>'+
-      '<section class="ws-history"><h2>12-Week Execution History</h2><p>Average execution · '+percent(average)+'</p>'+
+      '<section class="ws-history"><h2>12-Week Execution History</h2>'+executionChart(actual,weeks,average,percent)+
       '<div>'+history+'</div></section></div>'
   }
   const reviewQuestions=[
@@ -14495,7 +14495,10 @@ window.CompassFlow = (() => {
       return heading+'<p>'+(next?'Next cycle starts '+longdate(next.start)+'.':'No active cycle. Open 12-Week Plan to get started.')+'</p>'
     }
     const week=cycleWeek(plan,now)
-    const {weeks,average,percent}=cycleScores(plan,week)
+    return '<div class="lc-summary">'+heading+'<p>'+cycleLabel(plan.start)+'</p>'+
+      '<strong>Week '+week+' of 12</strong></div>'
+  }
+  function executionChart(week,weeks,average,percent){
     const scoreTone=value=>value==null?'':value>=85?'met':'below'
     const marks=weeks.map(({n,percent:value})=>{
       const score=n>week?'':percent(value)
@@ -14505,11 +14508,11 @@ window.CompassFlow = (() => {
         (n===week?' aria-current="step"':n<week?' class="past"':'')+
         '><i style="--score:'+(n<=week?value||0:0)+'%"></i>'+n+'</span>'
     }).join('')
-    const stats=[['This week',weeks[week-1].percent],['Last week',weeks[week-2]?.percent??null],['Average',average]]
-    return '<div class="lc-summary">'+heading+'<p>'+cycleLabel(plan.start)+'</p>'+
-      '<strong>Week '+week+' of 12</strong></div>'+
-      '<div class="lc-weeks" role="group" aria-label="Weekly execution">'+marks+'</div><dl>'+
-      stats.map(([label,value])=>'<div><dt>'+label+'</dt><dd data-tone="'+scoreTone(value)+'">'+percent(value)+'</dd></div>').join('')+'</dl>'
+    const stats=week<1||week>12?[]:[['This week',weeks[week-1]?.percent],['Last week',weeks[week-2]?.percent??null],['Average',average]]
+    return '<section class="lc-cycle" style="margin-bottom:12px">'+
+      '<div class="lc-weeks" role="group" aria-label="Weekly execution">'+marks+'</div>'+
+      (stats.length?'<dl>'+
+      stats.map(([label,value])=>'<div><dt>'+label+'</dt><dd data-tone="'+scoreTone(value)+'">'+percent(value)+'</dd></div>').join('')+'</dl>':'<p>Average execution · '+percent(average)+'</p>')+'</section>'
   }
   function dashboardTools(now) {
     const sections=[
