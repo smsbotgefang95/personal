@@ -2,6 +2,8 @@
   --journal-gap: 9px;
   --paper: light-dark(#fffefa, #131e24);
   --ink: light-dark(#202f2c, #ecf2f3);
+  --status-red: light-dark(#b23c40, #ff9393);
+  --status-yellow: light-dark(#c69d41, #dbb961);
   --status-green: light-dark(#196557, #7ddbc1);
   --tangerine: #e56712;
   --on-tangerine: #fff;
@@ -3969,8 +3971,8 @@ body {
 #le-journal .ws-nav button:disabled { opacity:.45; cursor:default }
 #le-journal .ws-page h2, #le-journal .ws-page h3 { font:600 22px/1.3 var(--book); margin:0 }
 #le-journal .ws-page [data-tone] { --score:var(--status-green) }
-#le-journal .ws-page [data-tone=attention] { --score:light-dark(#925515,#ffbf68) }
-#le-journal .ws-page [data-tone=low] { --score:light-dark(#ad4708,#ffa66b) }
+#le-journal .ws-page [data-tone=attention] { --score:var(--status-yellow) }
+#le-journal .ws-page [data-tone=low] { --score:var(--status-red) }
 #le-journal .ws-page [data-tone=empty] { --score:var(--sub) }
 #le-journal .ws-score { background:var(--soft); border-radius:var(--radius); padding:clamp(14px,2.5cqw,24px); font-size:14px; color:var(--body) }
 #le-journal .ws-score strong { font:600 34px/1.15 var(--book); color:var(--score) }
@@ -4106,8 +4108,8 @@ body {
 #le-journal .lc-cycle dl div { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:0 8px }
 #le-journal .lc-cycle dl div + div { border-left:1px solid var(--edge) }
 #le-journal .lc-cycle dt { font-size:14px; color:var(--sub) }
-#le-journal .lc-cycle [data-tone="met"] { --score-color:#287344 }
-#le-journal .lc-cycle [data-tone="below"] { --score-color:#b53c2c }
+#le-journal .lc-cycle [data-tone="met"] { --score-color:var(--status-green) }
+#le-journal .lc-cycle [data-tone="below"] { --score-color:var(--status-red) }
 #le-journal .lc-cycle dd { margin:0; font-size:19px; color:var(--score-color,var(--sub)); font-weight:700 }
 @container (max-width:540px) {
   #le-journal .lc-summary { grid-template-columns:1fr auto; column-gap:4px; font-size:13px }
