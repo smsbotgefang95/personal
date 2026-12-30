@@ -15395,7 +15395,6 @@ window.CompassFlow = (() => {
             (!browser ? btn('tagManager', pageIcon('tags', 20), 'le-icon', '', 'aria-label="Tags" title="Tags"') : '') +
             iconBtn('people','people','People','',20) +
             iconBtn('sync', 'sync', 'Journal sync', '', 20) +
-            iconBtn('marks', 'bookmark', 'Bookmarks', '', 20) +
             iconBtn('compose','plus','New entry','',22,'le-add','title="New entry"') +
             iconBtn('search', 'search', 'Search journal', '', 22)
   }
