@@ -13823,19 +13823,12 @@ window.CompassFlow = (() => {
     const saved=replica.view.data.cycleReviews?.[id]||null
     const draft=drafts[key], fields=draft?.fields||saved||{}
     state.review={id,key,label:longdate(start),before:draft?draft.before:saved}
-    const incomplete=[]
-    const rows=selected.groups.map(g=>{
-      const missing=g.tactics.filter(t=>!t.completedWeeks?.includes(week))
-      incomplete.push(...missing)
-      if(selected.groups.length===1)return ''
-      const total=g.tactics.length, count=total-missing.length
+    const rows=selected.groups.length>1?selected.groups.map(g=>{
+      const total=g.tactics.length, count=g.tactics.filter(t=>t.completedWeeks?.includes(week)).length
       return '<tr><th scope="row">'+(cycleGoalTypes.includes(g.goalType)?'<small>'+g.goalType+'</small> <br>':'')+esc(g.title)+'</th><td>'+count+'/'+total+'</td><td>'+
         percent(pct===null?null:100*count/total)+'</td></tr>'
-    }).join('')
-    const goals=rows||incomplete.length?'<section class="wr-goals">'+
-      (rows?'<table aria-label="Execution by goal"><thead><tr><th>Goal</th><th>Completed</th><th>Score</th></tr></thead><tbody>'+rows+'</tbody></table>':'')+
-      (incomplete.length?'<p class="wr-incomplete">'+incomplete.length+' incomplete tactic'+(incomplete.length===1?'':'s')+'</p><ul>'+
-        incomplete.map(t=>'<li>'+esc(t.title)+'</li>').join('')+'</ul>':'')+'</section>':''
+    }).join(''):''
+    const goals=rows?'<section class="wr-goals"><table aria-label="Execution by goal"><thead><tr><th>Goal</th><th>Completed</th><th>Score</th></tr></thead><tbody>'+rows+'</tbody></table></section>':''
     const reflection=reflectionFields('Weekly Reflection',reviewQuestions,fields)
     return reflection+'<div class="wr-status" role="status">'+
       (draft?(weeklyTimers.has(key)||weeklySaving.has(key)?'Saving…':weeklyRetry()):saved?'Review saved':'')+'</div>'+goals
