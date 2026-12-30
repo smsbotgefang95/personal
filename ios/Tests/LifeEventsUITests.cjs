@@ -6355,14 +6355,14 @@ for(const phone of [true,false]){
     await click('legacyTool',['fwOpen','fwEvening:'+date])
     assert.doesNotMatch(select('.fw-page').textContent,/My morning & evening summary|Update follow-through|Compare plans, time & reflection/)
     assert.doesNotMatch(select('#fw-form').textContent,/Your reflection will link|Answers save automatically|Back/)
-    assert.deepEqual(visibleInputs('textarea'),['answer0','answer1'])
-    for(const [name,icon] of [['answer0','🌟'],['answer1','⛰️']]){
+    assert.deepEqual(visibleInputs('textarea'),['answer0','answer1','answer5'])
+    for(const [name,icon] of [['answer0','🌟'],['answer1','⛰️'],['answer5','🌱']]){
       const caption=select('[name='+name+']').previousElementSibling
       assert.equal(caption.querySelector('[aria-hidden]').textContent,icon)
       assert.ok(caption.querySelector('.le-review-prompt'))
     }
     assert.deepEqual(Array.from(select('#fw-form').querySelectorAll('textarea'),el=>el.name),
-      [0,1].map(i=>'answer'+i))
+      [0,1,5].map(i=>'answer'+i))
     enter('answer0','Our walk')
     enter('answer1','Leave time to talk')
     assert.equal(select('[name=area]'),null)

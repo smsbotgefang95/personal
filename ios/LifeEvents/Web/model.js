@@ -69,15 +69,16 @@ const Journal = (() => {
   }
   const morning=['How do I want to show up today?','What would make today meaningful?','Who would I like to connect with?','What will I make time to enjoy?','What small step would help my future self?','What can I let go of?']
   const evening=['What went well today?','What challenged me?','Did I follow through on my intentions?',
-    'What am I grateful for?','What did I learn?','What would I do differently tomorrow?','What was the best moment?','What did I accomplish?','What made me happy?','Did my time go where I wanted it to?','What do I want to remember?']
+    'What am I grateful for?','What did I learn?','What will I do differently tomorrow?','What was the best moment?','What did I accomplish?','What made me happy?','Did my time go where I wanted it to?','What do I want to remember?']
   const steps=['What mattered today that I hadn’t planned?','What got in the way of my intentions?',
     'What brought me closer to my ideal life?','What took me further away?','What small adjustment could I try tomorrow?']
   const ahead=['What should I continue?','What should I change?','What should I stop doing?','What deserves more attention?']
   const dailyPrompts={morning,evening,steps,ahead}
-  const dailyQuestions=[...evening,...steps]
+  // Keep the original question recognizable in saved daily entries.
+  const dailyQuestions=[...evening,...steps,'What would I do differently tomorrow?']
   const reviewEmoji = [
     '🌟','⛰️','🎯','🙏','💡','🌱','✨','🏆','😊','⏳','📌',
-    '🎁','🚧','🧭','↩️','🔧'
+    '🎁','🚧','🧭','↩️','🔧','🌱'
   ]
   const morningEmoji = ['🌅','💛','🤝','😊','🌱','🍃']
   const promptIcons = new Map()

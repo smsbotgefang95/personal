@@ -70,15 +70,16 @@ const Journal = (() => {
   }
   const morning=['How do I want to show up today?','What would make today meaningful?','Who would I like to connect with?','What will I make time to enjoy?','What small step would help my future self?','What can I let go of?']
   const evening=['What went well today?','What challenged me?','Did I follow through on my intentions?',
-    'What am I grateful for?','What did I learn?','What would I do differently tomorrow?','What was the best moment?','What did I accomplish?','What made me happy?','Did my time go where I wanted it to?','What do I want to remember?']
+    'What am I grateful for?','What did I learn?','What will I do differently tomorrow?','What was the best moment?','What did I accomplish?','What made me happy?','Did my time go where I wanted it to?','What do I want to remember?']
   const steps=['What mattered today that I hadn’t planned?','What got in the way of my intentions?',
     'What brought me closer to my ideal life?','What took me further away?','What small adjustment could I try tomorrow?']
   const ahead=['What should I continue?','What should I change?','What should I stop doing?','What deserves more attention?']
   const dailyPrompts={morning,evening,steps,ahead}
-  const dailyQuestions=[...evening,...steps]
+  // Keep the original question recognizable in saved daily entries.
+  const dailyQuestions=[...evening,...steps,'What would I do differently tomorrow?']
   const reviewEmoji = [
     '🌟','⛰️','🎯','🙏','💡','🌱','✨','🏆','😊','⏳','📌',
-    '🎁','🚧','🧭','↩️','🔧'
+    '🎁','🚧','🧭','↩️','🔧','🌱'
   ]
   const morningEmoji = ['🌅','💛','🤝','😊','🌱','🍃']
   const promptIcons = new Map()
@@ -3714,7 +3715,7 @@ window.LifeFocus = function lifeFocus({
   }
   // Today shows current results. The reflection's original snapshot stays in the journal.
   const featuredPrompt=0
-  const retiredPrompts=[2,3,4,5,6,7,8,9,10] // Preserve saved answer numbers and existing drafts.
+  const retiredPrompts=[2,3,4,6,7,8,9,10] // Preserve saved answer numbers and existing drafts.
   const canToggle=x=>!x.to&&['Unfinished','Completed'].includes(x.status)
   function today() {
     state.asOf=now
@@ -4042,7 +4043,7 @@ window.LifeFocus = function lifeFocus({
     const question=i=>text('answer'+i,questions[i],'',true)
     const answered=i=>!!draft?.fields?.['answer'+i]
     const nextSteps=steps.map((_,i)=>evening.length+i)
-    return form(question(featuredPrompt)+question(1)+
+    return form(question(featuredPrompt)+question(1)+question(5)+
       retiredPrompts.concat(nextSteps).filter(answered).map(i=>text('answer'+i,'Previous draft answer','',true)).join(''))
   }
   function track() {
