@@ -303,7 +303,7 @@ body:has(#le-journal[hidden]) #web-save-text { display:none }
 }
 #le-journal[data-view="reviews"] #le-cover,
 #le-journal[data-view="year"] #le-cover {
-  --cover-art: url("life-banners/review-dialogue.svg") center / contain no-repeat, url("life-banners/review.webp?v=e0e354e227a7");
+  --cover-art: url("life-banners/review-dialogue.svg?v=36136c236a99") center / contain no-repeat, url("life-banners/review.webp?v=e0e354e227a7");
   --cover-edge: #ffddbf;
   --cover-title: #213852;
 }
@@ -386,7 +386,7 @@ body:has(#le-journal[hidden]) #web-save-text { display:none }
   }
   &::after {
     z-index: 0;
-    background: url("life-banners/journal-thought.svg?v=7022c017e0be") center / contain no-repeat;
+    background: url("life-banners/journal-thought.svg?v=a199822c443b") center / contain no-repeat;
   }
   @container (max-width: 700px) {
     --scene: 88cqw;
