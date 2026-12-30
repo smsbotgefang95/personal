@@ -159,6 +159,9 @@
 /* Crop the reader from Compass and align the open book over the compass. */
 #le-journal[data-view="timeline"] #le-cover {
   --scene: min(49cqw, 572px);
+  @container (min-width: 900px) {
+    &::before, &::after { translate: -4cqw 0; }
+  }
   display: grid;
   grid-template-columns: 1fr var(--scene);
   &::before, &::after {
