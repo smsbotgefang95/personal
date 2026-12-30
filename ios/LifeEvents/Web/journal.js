@@ -564,6 +564,11 @@
     return `<div class="le-reflect"><div class="le-rhead le-row">${I('pen', 16)}${month ? mo(period) : period} reflection</div><p>${esc(note || prompt)}</p>${link('reflect', note ? 'Edit reflection' : 'Write a reflection', period)}</div>`
   }
   const personNameOrder = new Intl.Collator(undefined, { sensitivity: 'base' })
+  function memoryPreview(entries) {
+    const latest = entries[0]
+    return latest ? memories(entries.length)+' · Latest memory · '+displayDate(latest)+
+      (latest.title ? ' · '+latest.title : '') : 'No memories yet'
+  }
   function directoryResults() {
     const query = (state.peopleFilter || '').trim()
     const pattern = query && new RegExp('(' + query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'iu')
@@ -575,9 +580,9 @@
     const frequent = query ? [] : list.filter(name => byPerson(name).length).slice(0,10)
     const popular = frequent.length ? `<details class="tm-popular" ${state.peopleCollapsed ? '' : 'open'}>
       <summary>Most Mentioned</summary><div>${frequent.map(name => {
-        const n = byPerson(name).length
-        return btn('person','<span>'+esc(name)+'</span><b>'+n+'</b>','',name,
-          'aria-label="'+esc(name+', '+memories(n))+'"')
+        const entries = byPerson(name)
+        return btn('person','<span>'+esc(name)+'</span><b>'+entries.length+'</b>','',name,
+          'title="'+esc(memoryPreview(entries))+'" aria-label="'+esc(name+', '+memories(entries.length))+'"')
       }).join('')}</div></details>` : ''
     const rows = []
     for (const name of list.sort(personNameOrder.compare)) {
@@ -585,20 +590,31 @@
       const alias = pattern && !pattern.test(name) && formerNames(name).find(old => pattern.test(old))
       if (pattern && !alias && !pattern.test(name) && !labels.some(label => pattern.test(label))) continue
       const entries = byPerson(name)
-      const detail = labels.length ? labels.map(highlight).join(' · ') : esc(entries[0]?.title || 'No relationship selected')
-      const usage = memories(entries.length)
+      const detail = labels.length ? labels.map(highlight).join(' · ') : 'No relationship selected'
+      const latest = entries[0]
+      const date = latest && (meta.has(latest.id) ? latest.period.slice(0,4) :
+        mo(latest.date).slice(0,3)+' '+Number(latest.date.slice(8))+', '+latest.date.slice(0,4))
+      const preview = memoryPreview(entries)
       const open = btn('person',
         `<span class="le-bubble" aria-hidden="true">${esc(Array.from(name)[0])}</span>
         <span class="le-copy"><span class="le-name">${highlight(name)}</span>
         <span class="le-mini">${alias ? 'Formerly '+highlight(alias)+' · ' : ''}${detail}</span></span>
-        <span class="people-count" aria-hidden="true">${I('book',15)}${entries.length}</span>`,
-        'le-entry',name,'title="'+esc(usage)+'" aria-description="'+esc(usage)+'"')
-      const edit = btn('rename','Edit','le-link le-person-edit',name,'aria-label="Edit '+esc(name)+'"')
+        <span class="people-history" aria-hidden="true"><span class="people-count">${I('book',15)}${entries.length}</span>
+        ${date ? '<span>'+esc(date)+'</span>' : ''}</span>`,
+        'le-entry',name,'title="'+esc(preview)+'" aria-description="'+esc(preview)+'"')
+      const edit = iconBtn('rename','pen','Edit '+name,name,16,'le-link le-person-edit','title="Edit '+esc(name)+'"')
       rows.push(`<div class="le-person-row">${open}${edit}</div>`)
     }
     const count = query || state.peopleGroup ? rows.length + ' of ' + names.length + ' people' : num(names.length, 'person', 'people')
     return `${popular}<div class="le-mini" role="status">${!rows.length ? 'No matching names' : count}</div>
       <div class="le-entries">${rows.join('')}</div>`
+  }
+  function choosePeopleGroup(value) {
+    state.peopleGroup = value
+    $('#le-people-group').value = value
+    for (const button of main.querySelectorAll('.people-groups button'))
+      button.setAttribute('aria-pressed', String(button.dataset.value === value))
+    updateDirectory()
   }
   function updateDirectory() {
     const directory = $('#le-directory')
@@ -611,7 +627,10 @@
   }
   function directory() {
     cover('People', num(people().length, 'person', 'people') + ' in your journal')
-    const groups = uniq(people().flatMap(name => explorerLabels.get(name) || [])).sort(personNameOrder.compare)
+    const sizes = new Map()
+    for (const name of people()) for (const label of new Set(explorerLabels.get(name) || []))
+      sizes.set(label,(sizes.get(label) || 0)+1)
+    const groups = [...sizes.keys()].sort(personNameOrder.compare)
     if (!groups.includes(state.peopleGroup)) state.peopleGroup = ''
     const count = matches().active.length
     const suggestion = count
@@ -626,7 +645,14 @@
       <div class="le-field people-filters"><input type="search" id="le-people-filter" autocomplete="off" aria-label="Search names or relationships"
         placeholder="Search names or relationships" aria-controls="le-directory" value="${esc(state.peopleFilter || '')}">
         ${pick('people-group', ['', ...groups], state.peopleGroup, 'Filter by relationship', g => g || 'All relationships')}</div>
-      <div id="le-directory">${directoryResults()}</div>`
+      <div class="people-layout">
+        <div role="navigation" class="people-groups" aria-label="Relationships">
+          ${['',...groups].map(group => btn('peopleGroup',
+            '<span>'+esc(group || 'All relationships')+'</span><span>'+(group ? sizes.get(group) : people().length)+'</span>',
+            '',group,'aria-controls="le-directory" aria-pressed="'+(group===state.peopleGroup)+'"')).join('')}
+        </div>
+        <div id="le-directory">${directoryResults()}</div>
+      </div>`
   }
   // Only names indexed from the visible timeline participate. A decision is
   // about an unordered pair and follows either person's subsequent rename.
@@ -6619,6 +6645,7 @@
     if(action.startsWith('rc')) return relationships().act(action,value)
     if(action.startsWith('pv')) return lifeValues().act(action,value)
     if(action.startsWith('fw')) return lifeFocus().act(action,value)
+    if (action==='peopleGroup') return choosePeopleGroup(value)
     if (action==='people' && state.view==='dashboard') change('people')
     else if (Object.hasOwn(navs, action)) home(action)
     else
@@ -7511,8 +7538,7 @@
   app.addEventListener('change', (event) => {
     const { id, value, checked } = event.target
     if (id === 'le-people-group') {
-      state.peopleGroup = value
-      updateDirectory()
+      choosePeopleGroup(value)
       return
     }
     if(id==='cr-cycle') return run('finalSwitch',value)

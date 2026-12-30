@@ -4375,6 +4375,13 @@ for (const phone of [true, false]) test('People row Edit with and without memori
   assert.ok(frequent.open)
   assert.ok(!frequent.querySelector('[data-value="Alex Example"]'))
   frequent.open = false
+  await click('peopleGroup','In-law')
+  assert.equal(select('#le-people-group').value,'In-law')
+  assert.ok(action('rename','Alex Example'))
+  assert.ok(!action('rename','小林'))
+  assert.equal(action('person','Alex Example').title,'No memories yet')
+  await click('peopleGroup','')
+  assert.match(action('person','小林').title,/Latest memory/)
   typeName('in-law')
   assert.equal(select('#le-directory mark').textContent, 'In-law')
   assert.ok(!select('#le-directory details'))
@@ -4393,7 +4400,7 @@ for (const phone of [true, false]) test('People row Edit with and without memori
   assert.match(select('#le-directory').textContent, /No matching names/)
   typeName('')
   for (const [from, to] of [['Alex Example', 'Alex New'], ['小林', 'Lin Chen']]) {
-    assert.equal(action('rename', from).textContent, 'Edit')
+    assert.equal(action('rename', from).getAttribute('aria-label'), 'Edit '+from)
     await click('rename', from)
     const input = select('#lm-custom')
     assert.equal(input.value, from)
