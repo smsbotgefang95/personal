@@ -283,7 +283,7 @@ window.LifeExperiments=function({reviewPeriod,adjacentReview,state,getState,data
     const status=root().querySelector('#xp-status')
     persistDrafts().then(ok=>status.textContent=ok?'Draft saved locally.':'Draft unavailable. Save before leaving.')
   }
-  async function act(a,v){
+  async function act(a,v,prepare){
     if(a==='xpPeriod'){state.ref=v;return render()}
     if(a==='xpMore'){state.limit=(state.limit||15)+15;return options()}
     const adding={xpLearn:'discovery',xpKeep:'practice',xpMark:'milestone',xpCheck:'checkin',xpAdd:v}[a]
@@ -307,7 +307,9 @@ window.LifeExperiments=function({reviewPeriod,adjacentReview,state,getState,data
         if(x.kind==='trial'&&(!x.title||!Journal.validDate(x.start)||x.end&&(!Journal.validDate(x.end)||x.end<x.start)))return fail('Enter a title and a start date. The end cannot precede the start.')
         if(x.kind==='observation'&&(!Journal.validDate(x.date)||x.date>now||(!x.refs.length&&!Object.keys(questions).some(k=>x[k]))))return fail('Choose a date through today and add an observation or link.')
         if(x.kind==='compare'&&!dimensions.some((_,i)=>x['before'+i]||x['after'+i]))return fail('Add at least one observation.')
-        if(!await savePlanEdit({type:'experiment',id,before:state.base,value:{...x,updated:now}}))return
+        const operation={type:'experiment',id,before:state.base,value:{...x,updated:now}}
+        if(prepare)return prepare(operation)
+        if(!await savePlanEdit(operation))return
       }else if(drafts['xp:'+id]&&!state.confirm){
         state.confirm=true
         root().querySelector('[data-do=xpDiscard]').textContent='Confirm discard'

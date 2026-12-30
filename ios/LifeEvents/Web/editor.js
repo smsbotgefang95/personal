@@ -539,6 +539,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
   // Advance only fields written by this editor. Remote changes still need
   // the original conflict checks. Do not remount or reset live controls.
   function accepted(fields) {
+    if(mode==='reflect'){text=initial.reflection=fields.reflection;return}
     raw = { ...raw, ...fields }
     if (raw.focusDate) dailyNotes = Journal.withoutDailyLesson(raw)
     for (const key of Object.keys(initial))

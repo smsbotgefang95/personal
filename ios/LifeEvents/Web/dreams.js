@@ -395,7 +395,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     const status=root().querySelector('#dr-status')
     persistDrafts().then(ok=>status.textContent=ok?'Draft saved locally.':'Draft unavailable. Save before leaving.')
   }
-  async function act(a,v){
+  async function act(a,v,prepare){
     if(a==='drToggle'&&state.view==='drHome')return toggleWish(v)
     if(a==='drStep'){
       read()
@@ -468,7 +468,9 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
         if(state.simpleWish){
           if(!x.title)return fail('Enter a wish.')
           if(complete(x)&&(!Journal.validDate(x.experienced)||x.experienced>now))return fail('Choose a completion date through today.')
-          if(!await savePlanEdit({type:'dream',id,before:state.base,value:{...state.work,updated:now}}))return
+          const operation={type:'dream',id,before:state.base,value:{...state.work,updated:now}}
+          if(prepare)return prepare(operation)
+          if(!await savePlanEdit(operation))return
         }else{
           x.checklist=x.checklist.filter(t=>t.text)
           if(x.scheduled&&!Journal.validDate(x.scheduled))return fail('Enter a valid planned date.')
@@ -485,7 +487,9 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
             if(!Journal.validDate(date)||date<x.first||date>now||date<(history.at(-1)?.date||x.first))return fail('Choose a milestone date from the latest milestone through today.')
             history.push({date,stage:x.stage,note:entry})
           }
-          if(!await savePlanEdit({type:'dream',id,before:state.base,value:{...x,id,updated:now,history}}))return
+          const operation={type:'dream',id,before:state.base,value:{...x,id,updated:now,history}}
+          if(prepare)return prepare(operation)
+          if(!await savePlanEdit(operation))return
         }
       }else if(drafts[draftKey]&&!state.discard){
         state.discard=true

@@ -2034,6 +2034,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
   // Advance only fields written by this editor. Remote changes still need
   // the original conflict checks. Do not remount or reset live controls.
   function accepted(fields) {
+    if(mode==='reflect'){text=initial.reflection=fields.reflection;return}
     raw = { ...raw, ...fields }
     if (raw.focusDate) dailyNotes = Journal.withoutDailyLesson(raw)
     for (const key of Object.keys(initial))
@@ -6675,7 +6676,7 @@ window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,mapResource
       }
     }
   }
-  async function act(a,v){
+  async function act(a,v,prepare){
     if(a==='bkFilter') state.filter=v
     else if(a==='bkYear'){change('bkAnnual','');getState().bookYear=now.slice(0,4)}
     else if(a==='bkChooseYear') state.bookYear=v
@@ -6729,7 +6730,9 @@ window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,mapResource
       if(a==='bkSave'||a==='bkDiscard'){
         if(a==='bkSave'){
           if(!book.title.trim()) return notify('Enter a book title.')
-          if(!await savePlanEdit({type:'book',id,before:state.base,value:{...book,updated:Date.now()}})) return
+          const operation={type:'book',id,before:state.base,value:{...book,updated:Date.now()}}
+          if(prepare)return prepare(operation)
+          if(!await savePlanEdit(operation))return
         } else if(state.confirm!==a){
           state.confirm=a
           document.querySelector('[data-do=bkDiscard]').textContent='Confirm discard'
@@ -9197,7 +9200,7 @@ window.LifeExperiments=function({reviewPeriod,adjacentReview,state,getState,data
     const status=root().querySelector('#xp-status')
     persistDrafts().then(ok=>status.textContent=ok?'Draft saved locally.':'Draft unavailable. Save before leaving.')
   }
-  async function act(a,v){
+  async function act(a,v,prepare){
     if(a==='xpPeriod'){state.ref=v;return render()}
     if(a==='xpMore'){state.limit=(state.limit||15)+15;return options()}
     const adding={xpLearn:'discovery',xpKeep:'practice',xpMark:'milestone',xpCheck:'checkin',xpAdd:v}[a]
@@ -9221,7 +9224,9 @@ window.LifeExperiments=function({reviewPeriod,adjacentReview,state,getState,data
         if(x.kind==='trial'&&(!x.title||!Journal.validDate(x.start)||x.end&&(!Journal.validDate(x.end)||x.end<x.start)))return fail('Enter a title and a start date. The end cannot precede the start.')
         if(x.kind==='observation'&&(!Journal.validDate(x.date)||x.date>now||(!x.refs.length&&!Object.keys(questions).some(k=>x[k]))))return fail('Choose a date through today and add an observation or link.')
         if(x.kind==='compare'&&!dimensions.some((_,i)=>x['before'+i]||x['after'+i]))return fail('Add at least one observation.')
-        if(!await savePlanEdit({type:'experiment',id,before:state.base,value:{...x,updated:now}}))return
+        const operation={type:'experiment',id,before:state.base,value:{...x,updated:now}}
+        if(prepare)return prepare(operation)
+        if(!await savePlanEdit(operation))return
       }else if(drafts['xp:'+id]&&!state.confirm){
         state.confirm=true
         root().querySelector('[data-do=xpDiscard]').textContent='Confirm discard'
@@ -9644,7 +9649,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     const status=root().querySelector('#dr-status')
     persistDrafts().then(ok=>status.textContent=ok?'Draft saved locally.':'Draft unavailable. Save before leaving.')
   }
-  async function act(a,v){
+  async function act(a,v,prepare){
     if(a==='drToggle'&&state.view==='drHome')return toggleWish(v)
     if(a==='drStep'){
       read()
@@ -9717,7 +9722,9 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
         if(state.simpleWish){
           if(!x.title)return fail('Enter a wish.')
           if(complete(x)&&(!Journal.validDate(x.experienced)||x.experienced>now))return fail('Choose a completion date through today.')
-          if(!await savePlanEdit({type:'dream',id,before:state.base,value:{...state.work,updated:now}}))return
+          const operation={type:'dream',id,before:state.base,value:{...state.work,updated:now}}
+          if(prepare)return prepare(operation)
+          if(!await savePlanEdit(operation))return
         }else{
           x.checklist=x.checklist.filter(t=>t.text)
           if(x.scheduled&&!Journal.validDate(x.scheduled))return fail('Enter a valid planned date.')
@@ -9734,7 +9741,9 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
             if(!Journal.validDate(date)||date<x.first||date>now||date<(history.at(-1)?.date||x.first))return fail('Choose a milestone date from the latest milestone through today.')
             history.push({date,stage:x.stage,note:entry})
           }
-          if(!await savePlanEdit({type:'dream',id,before:state.base,value:{...x,id,updated:now,history}}))return
+          const operation={type:'dream',id,before:state.base,value:{...x,id,updated:now,history}}
+          if(prepare)return prepare(operation)
+          if(!await savePlanEdit(operation))return
         }
       }else if(drafts[draftKey]&&!state.discard){
         state.discard=true
@@ -12634,14 +12643,14 @@ window.CompassFlow = (() => {
       values.map(v=>'<option value="'+esc(v)+'" '+(v===current?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select></label>'
     return wellBox('<p>'+(mapping?'Assign categories to life areas, work or personal time, and a focus. Leave any selection blank to skip it.':'Enter decimal hours for the whole period. Leave blank to omit a plan.')+
       ' Only saved preferences sync with Life Compass. Time Tracker stays unchanged.</p>'+
-      '<div id="tt-editor">'+state.names.map((name,i)=>{
+      '<form id="tt-editor">'+state.names.map((name,i)=>{
         const old=prior.find(m=>(mapping?m.name:m.area)===name)
         return '<article class="lc-box"><h3>'+esc(name)+'</h3>'+(mapping?
           pick('Life area',state.options,old?.area)+pick('Time type',timeTypes,old?.type)+pick('Focus',timeFocus,old?.focus):
           '<label class="le-field">Planned hours<input inputmode="decimal" type="number" min="0" step="any" value="'+esc(old?.hours??'')+'"></label>')+'</article>'
-      }).join('')+'</div>'+wellRow(wellBtn('ttSave',mapping?'Save mappings':'Save plan','',true)+wellBtn('back','Cancel')))
+      }).join('')+'</form>'+wellRow(wellBtn('ttSave','Done','',true)+wellBtn('back','Back')))
   }
-  async function timeAction(action,value){
+  async function timeAction(action,value,prepare){
     if(action==='ttHome')change('ttHome')
     else if(action==='ttLoad'){
       if(timeBusy||browser)return
@@ -12679,7 +12688,7 @@ window.CompassFlow = (() => {
         orderAreas(uniq([...state.options,...(state.before||[]).map(m=>m.area)]))
     }else if(action==='ttSave'){
       const values=[]
-      for(const [i,card] of Array.from($('#tt-editor').children).entries()){
+      for(const [i,card] of Array.from($('#tt-editor').querySelectorAll('article')).entries()){
         const name=state.names[i]
         if(state.view==='ttMap'){
           const [area,type,focus]=Array.from(card.querySelectorAll('select'),el=>el.value)
@@ -12690,6 +12699,7 @@ window.CompassFlow = (() => {
           if(input.value!=='')values.push({area:name,hours:Number(input.value)})
         }
       }
+      if(prepare)return prepare({type:'timePreference',id:state.ref,before:state.before,value:values})
       if(!await savePlanEdit({type:'timePreference',id:state.ref,before:state.before,value:values}))return
       undo()
     }
@@ -13199,7 +13209,12 @@ window.CompassFlow = (() => {
   }
   // Share validation and operation construction with the explicit save actions.
   // Keep the live controls mounted, including the caret and any composed text.
+  const yearWritingSpec=['#year-writing','saveYear','form:','yearBase']
   const writingForms={
+    year:yearWritingSpec, reviewReflection:yearWritingSpec,
+    xpEditor:['#xp-fields','xpSave','xp:','base'],
+    bkBuilder:['#bk-form','bkSave','bk:','base'],
+    drEditor:['#dream-fields','drSave','dream:','base'],
     pvEditor:['#pv-form','pvSave','values:','base'],
     rcEditor:['#rc-form','rcSave','rc:','base'],
     lsEditor:['#ls-form','lsSave','ls:','base'],
@@ -13209,9 +13224,17 @@ window.CompassFlow = (() => {
     fwWeek:['#fw-form','fwSave','focus:fwWeek:','focusBase']
   }
   function writingSpec(){
+    if(state.view==='ttPlan'||state.view==='ttMap')return ['#tt-editor','ttSave','form:','before']
+    if(state.editFocus?.before)return ['#lc-focus','focusSave','form:','priorityBase']
+    if(state.view==='growthLesson'&&state.original?.lessonApplication)return ['#pg-lesson','growthSave','form:','lessonBase']
+    if(state.view==='reflect'||state.view==='lesson')return ['#le-editor','save','form:', 'editBase']
+    if(state.view==='goalEditor'&&state.original&&!state.editVision)return ['#le-plan-form','goalSave','form:','original']
+    if(state.view==='planEditor'&&state.original)return ['#le-plan-form','planSave','form:','original']
+    if(state.cycleEdit&&!state.cycleEdit.add&&state.cycleEdit.kind!=='dates')return ['#tw-form','twSave','form:','cycleBase']
     if(state.editVision)return ['#le-plan-form','goalSave','vision:','original']
-    if(state.view==='rhEditor' && state.ref.startsWith('template:'))return
-    if(state.view==='lsEditor' && !['chapters','turns','achievements','challenges','wisdom','letters'].includes(state.initial?.kind))return
+    // A new private project remains a draft until its first explicit creation.
+    if(['xpEditor','bkBuilder','drEditor'].includes(state.view)&&!state.base &&
+      !(state.view==='xpEditor'&&['transformation','observation','checkin','compare'].includes(state.work?.kind)))return
     return writingForms[state.view]
   }
   function activeWriting(){
@@ -13220,6 +13243,7 @@ window.CompassFlow = (() => {
   }
   function writingAction(){return writingSpec()?.[1]}
   function writingKey(){
+    if(writingSpec()?.[2]==='form:')return activeWriting()?.dataset.localForm
     const date=Journal.validDate(state.ref)?state.ref:today()
     const id=state.editVision || (state.view==='fwWeek'?reviewPeriod('Weekly',date).start:state.view==='fwDay'?date:state.ref)
     return writingSpec()[2]+id
@@ -13266,23 +13290,41 @@ window.CompassFlow = (() => {
     if(!form || composing)return
     const key=writingKey(), draft=drafts[key], screen=state
     if(!draft)return
-    const base=writingSpec()[3]
+    const base=writingSpec()[3], action=writingAction(), owner=editor
     let accepted=false
     async function commit(op){
-      const value=op?.type==='focus'?op.value[op.id]:op?.value
+      const yearly=action==='saveYear'
       if(op){
+        // Books and experiments keep working copies that can change during a save.
+        if(['book','experiment','dream'].includes(op.type))op=JSON.parse(JSON.stringify(op))
+        const payload=op.type==='reflection'?op.text:op.type==='event'?op.fields:op.value
+        const value=op.type==='focus'?payload[op.id]:payload
         // One history checkpoint per editing session, not one per typing pause.
-        if(form.lastWritten===screen[base] && screen[base]){
+        if(!yearly && form.lastWritten===screen[base] && screen[base]){
           for(const field of ['history','versions'])if(value[field])value[field]=screen[base][field]||[]
         }
-        if(!Journal.equal(op.value,op.before)){
+        if(!Journal.equal(payload,op.before)){
           if(Journal.project({data:replica.view.data,pending:[op]}).conflicts.length){
             writingStatus(form,'Record changed · Draft kept for review')
             accepted=true
             return
           }
-          await replica.enqueue(op)
+          await replica.enqueue(op,browser?{background:true}:undefined)
           if(!browser)replica.sync()
+        }
+        if(action==='save')owner.accepted(op.type==='reflection'?{reflection:value}:value)
+        if(action==='growthSave')screen.original={...screen.original,...value}
+        if(action==='focusSave')screen.editFocus.before=value
+        if(action==='twSave'){
+          const e=screen.cycleEdit
+          e.plan=e.before=value
+          e.goal=value.goals.find(g=>g.id===e.goal.id)
+          if(e.tactic)e.tactic=e.goal.tactics.find(t=>t.id===e.tactic.id)
+        }
+        if(form.dataset.localForm){
+          if(yearly)form.originalText=value
+          form.savedControls=draft.fields.controls
+          if(drafts[key])drafts[key].initial=form.savedControls
         }
         form.lastWritten=screen[base]=value
         if(screen.view==='lsEditor'||screen.view==='rcEditor')screen.initial=value
@@ -13291,9 +13333,8 @@ window.CompassFlow = (() => {
       accepted=true
       if(drafts[key]===draft){
         delete drafts[key]
-        writingStatus(form,'Saved')
-        const save=form.querySelector('[data-do="'+writingAction()+'"]')
-        if(save)save.textContent='Done'
+        writingStatus(form,browser?'Saved':'Saved on this device')
+        for(const save of form.querySelectorAll('[data-do="'+action+'"]'))save.textContent='Done'
         const discard=form.querySelector('[data-do$="Discard"]')
         if(discard)discard.hidden=true
         for(const el of form.querySelectorAll('#pv-status,#ls-status,#fw-draft,.le-error'))el.textContent=''
@@ -13301,8 +13342,34 @@ window.CompassFlow = (() => {
       if(!await persistDrafts())notify('Could not update the local draft.')
     }
     async function write(){
-      switch(writingAction()){
-        case 'goalSave':return saveVision(commit)
+      switch(action){
+        case 'ttSave':return timeAction('ttSave','',commit)
+        case 'focusSave':{
+          const {key,before}=screen.editFocus
+          if(key!=='focus:'+quarterPeriod(today()).start)return
+          const items=new FormData(form).getAll('priority').map(x=>x.trim()).filter(Boolean)
+          if(Journal.equal(items,before.items))return commit()
+          return commit({type:'dashboardSetting',id:key,before,value:{items,date:today(),history:[{date:before.date,items:before.items},...before.history]}})
+        }
+        case 'growthSave':{
+          const before=screen.original.lessonApplication
+          const raw=replica.view.data.events.find(x=>x.id===screen.ref)
+          if(!raw||raw.lesson!==screen.original.lesson)throw new Error('Lesson changed')
+          const fields=readApplication()
+          if(!PersonalGrowth.stages.includes(fields.status))return
+          const {history=[],date,...old}=before
+          if(Journal.equal(old,fields))return commit()
+          const next={...fields,date:today(),history:form.lastWritten?history:[{...old,date},...history]}
+          return commit(Journal.patch(screen.original,{lessonApplication:next}))
+        }
+        case 'saveYear':return saveYear(screen.year,form,commit)
+        case 'xpSave':return experiments().act(action,'',commit)
+        case 'bkSave':return bookshelf().act(action,'',commit)
+        case 'drSave':return dreams().act(action,'',commit)
+        case 'save':return commit(owner.save())
+        case 'twSave':return saveCycle(false,commit)
+        case 'planSave':return savePlan(commit)
+        case 'goalSave':return state.editVision?saveVision(commit):saveGoal(commit)
         case 'pvSave':return lifeValues().save(commit)
         case 'rcSave':return relationships().act('rcSave','',commit)
         case 'lsSave':return legacy().act('lsSave','',commit)
@@ -13314,7 +13381,8 @@ window.CompassFlow = (() => {
     writingPending=write().then(()=>{
       if(!accepted && drafts[key]===draft)writingStatus(form,'Incomplete · Check required fields')
     }).catch(()=>{
-      writingStatus(form,'Not saved · Try Save again')
+      writingStatus(form,'Not saved · Draft retained')
+      if(action==='saveYear')form.querySelector('[data-writing-status]').innerHTML='Not saved · '+btn('retryYear','Retry','le-link')
     }).finally(()=>{writingPending=null})
     return writingPending
   }
@@ -13326,6 +13394,8 @@ window.CompassFlow = (() => {
     const e=state.cycleEdit
     if(form.id==='tw-form')return JSON.stringify(['cycle',e.before?.id||e.source?.id||'new',e.kind,
       e.kind==='tactic'||!e.add?e.goal?.id:'',e.add?'new':e.tactic?.id])
+    if(form.id==='tt-editor')return 'time:'+state.ref
+    if(form.id==='le-editor')return state.view+':'+state.ref
     if(form.id==='year-writing')return 'year:'+state.year
     if(form.id==='lc-focus')return state.editFocus.key
     if(form.id==='pg-lesson')return 'lesson:'+state.ref
@@ -13339,8 +13409,11 @@ window.CompassFlow = (() => {
     persistDrafts().then(ok=>{if(!ok)notify('Could not clear the local draft.')})
   }
   function mountFormDraft(){
-    const form=main.querySelector('#tw-form,#le-plan-form,#pg-lesson,#lc-focus,#year-writing')
+    const form=main.querySelector('#tw-form,#le-plan-form,#pg-lesson,#lc-focus,#year-writing,#tt-editor') || (['reflect','lesson'].includes(state.view)&&$('#le-editor'))
     if(!form)return
+    if(form.id==='tt-editor')Array.from(form.children).forEach((row,i)=>{
+      row.querySelectorAll('input,select').forEach((el,j)=>el.name=JSON.stringify([state.names[i],j]))
+    })
     const key=state.editVision?writingKey():'form:'+localFormKey(form)
     form.dataset.localForm=key
     const old=drafts[key]
@@ -13350,6 +13423,7 @@ window.CompassFlow = (() => {
     const snapshot=()=>fields().map(el=>[el.name,el.value,el.checked??null])
       .concat((form.legacyAhead||[]).map((value,i)=>['ahead'+i,value,null]))
     const initial=snapshot()
+    const yearly=form.id==='year-writing', automatic=!!activeWriting()
     function restore(saved){
       const seen=new Map()
       for(const [name,value,checked] of saved.fields.controls){
@@ -13376,7 +13450,8 @@ window.CompassFlow = (() => {
         $('#le-linked-count').textContent=state.links.size
       }
       if(form.elements.mode)form.querySelector('.cr-choices').hidden=form.elements.mode.value!=='copy'
-      writingStatus(form,'Draft restored · Check before saving')
+      writingStatus(form,yearly?'Draft restored':'Draft restored · Check before saving')
+      if(yearly)scheduleWriting({target:form})
     }
     if(old?.fields?.controls){
       const previousYearForm=form.id==='year-writing' && old.initial?.length===4 &&
@@ -13395,14 +13470,14 @@ window.CompassFlow = (() => {
       if(event.target.hasAttribute('data-source'))rememberPlanInput(event.target)
       if(event.target.name==='steps')rememberPlanInput(event.target)
       const pending=drafts[key]={id:key,areas:[],originalAreas:[],fields:{controls:snapshot()},
-        links:state.links?[...state.links]:null,initial:initial}
+        links:state.links?[...state.links]:null,initial:form.savedControls||initial}
       persistDrafts().then(ok=>{
         if(drafts[key]!==pending)return
         if(!ok)writingStatus(form,'Draft unavailable · Save before leaving')
-        else if(!state.editVision)writingStatus(form,'Draft saved on this device')
+        else if(!automatic)writingStatus(form,'Draft saved '+draftLocation)
       })
     }
-    if(!state.editVision){
+    if(!automatic){
       const discard=document.createElement('button')
       discard.type='button'
       discard.className='le-ghost'
@@ -13435,7 +13510,7 @@ window.CompassFlow = (() => {
       main.inert = false
     }
   }
-  async function savePlan() {
+  async function savePlan(prepare) {
     const fail = message => {
       const error = $('#le-plan-form .le-error')
       error.textContent = message
@@ -13478,6 +13553,7 @@ window.CompassFlow = (() => {
         linkedIds:[...state.links]}
       if (!Journal.equal(state.original,plan)) operation = Journal.commitment(id,state.original,preserveTerms(state.original,plan))
     }
+    if(prepare)return prepare(operation)
     if (operation && !await savePlanEdit(operation)) return
     clearFormDraft()
     undo()
@@ -13990,7 +14066,7 @@ window.CompassFlow = (() => {
     first.focus({preventScroll:true})
     first.scrollIntoView({block:'nearest'})
   }
-  async function saveCycle(remove=false) {
+  async function saveCycle(remove=false,prepare) {
     const {kind,goal,tactic,plan,before,source}=state.cycleEdit
     const f=$('#tw-form').elements
     const fail=message=>{ $('#tw-form .le-error').textContent=message }
@@ -14032,7 +14108,10 @@ window.CompassFlow = (() => {
         next.goals=plan.goals.map(g=>g.id===goal.id?{...goal,tactics:replace(goal.tactics,t)}:g)
       }
     }
+    if(prepare&&kind==='tactic'&&(f.title.value.includes('\n')||tactic.completedWeeks?.some(w=>!Array.from(f.week).some(el=>el.checked&&Number(el.value)===w))))
+      return fail('Draft saved · Confirm changes to completed weeks or multiple tactics.')
     next.goals=Journal.splitTactics(next).goals
+    if(prepare)return prepare({type:'twelveWeekPlan',id:plan.id,before,value:next})
     if(!Journal.equal(before,next) && !await savePlanEdit({type:'twelveWeekPlan',id:plan.id,before,value:next}))return
     clearFormDraft()
     undo()
@@ -14222,7 +14301,7 @@ window.CompassFlow = (() => {
       <div id="le-sources">${planSources()}</div></details>
       <p class="le-error" role="alert"></p><div class="le-row">${btn('goalSave','Save goal','le-go')}${btn('back','Cancel','le-ghost')}</div></form>`
   }
-  async function saveGoal() {
+  async function saveGoal(prepare) {
     const id = state.ref
     const before = state.original
     const form = new FormData($('#le-plan-form'))
@@ -14247,8 +14326,9 @@ window.CompassFlow = (() => {
     if (!fields.parentGoal) delete next.parentGoal
     if (!Journal.equal(old,next)) {
       const value = {...next,changed:today(),history:before?[{...old,changed},...history]:[]}
+      if(prepare)return prepare({type:'goal',id,before,value})
       if (!await savePlanEdit({type:'goal',id,before,value})) return
-    }
+    }else if(prepare)return prepare()
     clearFormDraft()
     undo()
     if (state.view==='vision' && fields.horizon && (Object.hasOwn(goalLabels,state.ref) ||
@@ -14680,12 +14760,10 @@ window.CompassFlow = (() => {
       <label ${earlier||priorDraft?'class="le-field"':'hidden'}>Earlier reflection
         <textarea name="thoughts" rows="3">
 ${esc(earlier)}</textarea></label>
-      ${btn('saveYear','Save reflection','le-go',year)}
+      <small data-writing-status role="status"></small>
     </form>`
   }
-  async function saveYear(year){
-    const form=$('#year-writing')
-    if(!form || year!==state.year)return
+  async function saveYear(year,form,commit){
     const fields=[...form.querySelectorAll('textarea')]
     const values=fields.map(el=>el.value)
     const answers=values.slice(0,3)
@@ -14700,14 +14778,8 @@ ${esc(earlier)}</textarea></label>
       '\n\nLooking Ahead'+yearLabels.map((name,i)=>'\n\n'+name+'\n'+ahead[i]).join('')
     const text=note+suffix
     if(!Journal.equal(yearParts(text),[note,...ahead]) || !Journal.equal(yearAnswers(note),values.slice(0,4)))
-      return writingStatus(form,'Please reword the repeated question or section heading before saving.')
-    const before=form.originalText
-    if((replica.view.data.reflections[year]??null)!==before)
-      return writingStatus(form,'Reflection changed elsewhere. Reopen this year to review your draft.')
-    if(text!==(before??'') && !await savePlanEdit(Journal.reflection(year,before,text)))return
-    clearFormDraft()
-    render(scroller.scrollTop)
-    notify(browser?'Reflection saved':'Saved on this device')
+      throw new Error('Ambiguous reflection headings')
+    return commit(Journal.reflection(year,form.originalText,text))
   }
   function reviewYears(){
     if(!['year','reviewReflection'].includes(state.view))return years()
@@ -15595,11 +15667,11 @@ ${esc(earlier)}</textarea></label>
     }
     $('.le-navtitle').textContent = v==='vision' && (visionSteps[state.ref]||goalLabels[state.ref]) ? visionSteps[state.ref]||goalLabels[state.ref] : title[v] || ''
     $('.le-leading').innerHTML = child
-      ? btn('back', isJournalEditor() || state.direct ? 'Back' : editor ? 'Cancel' : I('left', 22) + 'Back', 'le-header-link')
+      ? btn('back', isJournalEditor() || state.direct || ['lesson','reflect'].includes(v) ? 'Back' : editor ? 'Cancel' : I('left', 22) + 'Back', 'le-header-link')
       : ''
     $('.le-tools').innerHTML = editor
       ? (v === 'edit' && isJournalEditor() ? btn('askDelete', 'Delete', 'le-header-link le-delete') : '') +
-        btn('save', isJournalEditor() ? 'Done' : v === 'new' ? 'Add' : 'Save', 'le-header-link le-header-save')
+        btn('save', isJournalEditor() || ['lesson','reflect'].includes(v) ? 'Done' : v === 'new' ? 'Add' : 'Save', 'le-header-link le-header-save')
       : v === 'search' || v === 'merge'
         ? ''
         : child
@@ -16103,7 +16175,7 @@ ${esc(earlier)}</textarea></label>
   }
   function scheduleEdit() {
     cancelEditTimer()
-    if (!browser && !composing && draftKey?.startsWith('edit:') && (editor?.raw?.entryType === 'journal' || timelineNote(get(state.ref))))
+    if (!composing && draftKey?.startsWith('edit:') && (editor?.raw?.entryType === 'journal' || timelineNote(get(state.ref))))
       editTimer = setTimeout(flushEdit, 900)
   }
   main.addEventListener('compositionstart', () => {
@@ -16118,10 +16190,11 @@ ${esc(earlier)}</textarea></label>
     if (document.hidden && editTimer) flushEdit()
   })
 
+  window.addEventListener('pagehide',()=>{if(editTimer)flushEdit()})
   async function flushEdit() {
     cancelEditTimer()
     const owner = editor, key = draftKey, draft = drafts[key]
-    if (!draft || !owner || composing || saving || browser || !key?.startsWith('edit:')) return
+    if (!draft || !owner || composing || saving || !key?.startsWith('edit:')) return
     if (pendingEdits.has(key)) {
       await pendingEdits.get(key)
       if (owner === editor && drafts[key]) return flushEdit()
@@ -16138,9 +16211,9 @@ ${esc(earlier)}</textarea></label>
     const write = async () => {
       try {
         if (op) {
-          await replica.enqueue(op, !browser && !!op.fields.journalFiles)
+          await replica.enqueue(op, browser?{background:true}:!!op.fields.journalFiles)
           owner.accepted(op.fields)
-          replica.sync(!browser)
+          if(!browser)replica.sync(true)
           rebuild()
         }
         // Keystrokes during the native write belong to the next save.
@@ -16149,13 +16222,13 @@ ${esc(earlier)}</textarea></label>
         const cleared = await persistDrafts()
         if (owner === editor && !drafts[key]) {
           const status = $('#le-draft-status')
-          if (status) status.textContent = cleared ? 'Saved on this device' : 'Couldn’t clear the local draft.'
+          if (status) status.textContent = cleared ? (browser?'Saved':'Saved on this device') : 'Couldn’t clear the local draft.'
         }
         if (op) {
-          if (!drafts[key]) notify(cleared ? 'Saved on this device' : 'Saved, but couldn’t clear the local draft.')
+          if (!browser && !drafts[key]) notify(cleared ? 'Saved on this device' : 'Saved, but couldn’t clear the local draft.')
         }
       } catch {
-        notify('Couldn’t save on this device. Use the checkmark to retry.')
+        notify(browser?'Save unconfirmed. Your draft is in this tab.':'Couldn’t save on this device. Use the checkmark to retry.')
       } finally {
         pendingEdits.delete(key)
       }
@@ -17382,6 +17455,14 @@ ${esc(earlier)}</textarea></label>
     if (v==='twelveWeekPlan') mountCycle()
     if($('#year-writing'))$('#year-writing').originalText=reflections[state.year]??null
     mountFormDraft()
+    const autoForm=activeWriting()
+    if(autoForm){
+      for(const button of autoForm.querySelectorAll('button[data-do]')){
+        if(button.dataset.do===writingAction())button.textContent='Done'
+        if(['back','focusCancel'].includes(button.dataset.do)&&button.textContent==='Cancel')button.textContent='Back'
+        if(button.dataset.do.endsWith('Discard')&&!drafts[writingKey()])button.hidden=true
+      }
+    }
     if (v === 'tagManager') {
       manager().filterBrowser()
       for (const el of main.querySelectorAll('[data-tm-art]')) paintTagArea(el,el.dataset.tmArt)
@@ -17583,7 +17664,7 @@ ${esc(earlier)}</textarea></label>
     }
     const writing=activeWriting()
     if(writing?.lastWritten && action===writingAction() && !drafts[writingKey()] &&
-       ['pvSave','lsSave','rcSave','rhSave','wbSave','goalSave'].includes(action))action='back'
+       ['pvSave','lsSave','rcSave','rhSave','wbSave','goalSave','xpSave','bkSave','drSave','twSave','planSave','ttSave','growthSave','save'].includes(action))action='back'
     if(state.view==='fwEvening'&&$('#fw-form')&&!['fwSave','fwDiscard'].includes(action)){
       const key='focus:fwEvening:'+state.ref
       if(drafts[key]){
@@ -18233,8 +18314,8 @@ ${esc(earlier)}</textarea></label>
           if (!browser) replica.sync()
           return
         }
-        case 'saveYear':
-          return saveYear(value)
+        case 'retryYear':
+          return flushWriting()
         case 'compare':
           change('compare')
           state.axis = value ? 't:' + value : 'all'
@@ -18495,6 +18576,8 @@ ${esc(earlier)}</textarea></label>
     if (event.target.id==='bk-form') return run('bkSave')
     if (event.target.id==='ls-form') return run('lsSave')
     if (event.target.id==='rc-form') return run('rcSave')
+    if(event.target.id==='tt-editor')return run('ttSave')
+    if (event.target.id==='year-writing')return flushWriting()
     if (event.target.id==='pv-form') return run('pvSave')
     if (event.target.id==='fw-form') return run('fwSave')
     if (event.target.id==='pg-range') return run('growthApply')
@@ -18640,6 +18723,15 @@ ${esc(earlier)}</textarea></label>
     }
     const type = id.slice(3)
     if (!['areaMonth', 'year', 'period', 'axis', 'first', 'second'].includes(type)) return
+    if(type==='year' && activeWriting()?.id==='year-writing'){
+      if(state.year===value)return
+      if(writingPending){
+        const form=activeWriting()
+        writingPending.then(()=>{if(form.isConnected && event.target.value===value)event.target.dispatchEvent(new Event('change',{bubbles:true}))})
+        return
+      }
+      if(writingTimer)flushWriting()
+    }
     jump(type, value)
     if (type === 'axis') {
       delete state.first

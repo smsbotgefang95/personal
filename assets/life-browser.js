@@ -224,10 +224,10 @@ window.LifeJournalWeb = (() => {
       else dialog.open = true
     })
   }
-  async function save(operation) {
+  async function save(operation, options) {
     if (writing || connecting || !gate.hidden) throw new Error('busy')
     writing = true
-    app.inert = true
+    if(!options?.background)app.inert = true
     failure = ''
     try {
       await reading
@@ -272,7 +272,7 @@ window.LifeJournalWeb = (() => {
       throw error
     } finally {
       writing = false
-      app.inert = false
+      if(!options?.background)app.inert = false
       if (gate.hidden) replica.changed()
     }
   }
