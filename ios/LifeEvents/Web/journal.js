@@ -2891,7 +2891,7 @@
     }
     return '<div class="le-length le-plans tw-plan">'+picker+(edit?.kind==='dates'?cycleForm():'')+
       plan.goals.map(goalCard).join('')+(edit?.kind==='goal' && edit.add?'<div class="le-look">'+cycleForm()+'</div>':
-      action('twGoal',plan.goals.length?'+ Add another goal':'+ Add goal'))+'</div>'
+      action('twGoal','+ Add goal'))+'</div>'
   }
   function startCycleEdit(action,value,source) {
     const list=cycles()
