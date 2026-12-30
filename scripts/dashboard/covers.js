@@ -38,7 +38,7 @@ if (cover) {
     return g
   }
   function actor(x,y,size,k,lean,turn,pose={}) {
-    return guy(left+x,y,size,k,lean,turn,{standing:true,...pose})
+    return guy(left+x,y,size,k,lean,turn,{standing:true,tailored:cover==='people',...pose})
   }
   function render() {
     r.render(scene,cam)
@@ -75,9 +75,9 @@ if (cover) {
       for(const d of [-1,1])ball(glove,black,d*14,22,0,8,24,9).rotation.z=-d*.49
       ball(glove,black,12,-3,12,14,8,8)
     } else {
-      actor(88,-15,.91,2,-.12,.12,{...reach,color:0x864227})
-      actor(411,-12,.91,4,.14,-.12,{...reach,color:0xd9904f})
-      actor(mid,-33,.93,1,0,0,buttonShirt(0x573025)).position.z=137
+      actor(88,14,.81,2,-.12,.12,{...reach,color:0x864227})
+      actor(399,14,.81,4,.077,-.06,{...reach,wrapStraps:true,color:0xd9904f,starColor:'#fff9e9'})
+      actor(mid,6,.81,1,0,0,buttonShirt(0x573025)).position.z=137
     }
     render()
     ctx.restore()
