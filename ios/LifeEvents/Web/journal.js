@@ -2676,18 +2676,18 @@
         'data-tone="'+tone(score)+'"'+(w.n===(final?actual:week)?' aria-current="true"':''))
     }).join('')
     if(final)return finalReviewBody(plan,list,actual,average,history,percent,tone,current)
-    const status={empty:'No tactics planned',good:'On track',attention:'Needs attention',low:'Review execution'}
     const pct=week>actual&&!selected.count?null:selected.percent
     const nav='<div class="ws-nav">'+btn('scoreWeek',I('left',16)+'Previous','le-link',week-1,week===1?'disabled':'')+
       btn('scorePlan','This Week','le-ghost',current?.id||'',current?'':'disabled')+
       btn('scoreWeek','Next'+I('right',16),'le-link',week+1,week===12?'disabled':'')+'</div>'
     const singleGoal=state.view==='weeklyReview'&&selected.groups.length===1?selected.groups[0]:null
+    const status=week>actual?'':({good:'On track',attention:'Needs attention'})[tone(pct)]
     const summary='<section class="ws-score" data-tone="'+tone(pct)+'" aria-live="polite">'+
       '<div class="le-split"><h2>'+(daily?'This Week’s Execution':'Weekly Execution')+'</h2><strong>'+percent(pct)+'</strong></div>'+
       (singleGoal?'<div style="font-weight:600;overflow-wrap:anywhere">'+esc(singleGoal.title)+'</div>':'')+
       '<div class="ws-track"><span style="width:'+(pct||0)+'%"></span></div>'+
       '<div class="le-split"><span>'+(selected.total?selected.count+' of '+selected.total+' completed'+(state.view==='weeklyReview'?' · Target 85%':''):'No tactics planned')+
-      '</span><b>'+(pct===null||week>actual?'':status[tone(pct)])+'</b></div></section>'
+      '</span>'+(status?'<b>'+status+'</b>':'')+'</div></section>'
     const picker=list.length<2?'':'<details class="tw-picker"><summary>Switch plan</summary>'+
       list.slice().reverse().map(p=>link('scorePlan',cycleLabel(p.start),p.id)).join('')+'</details>'
     if(state.view==='weeklyReview'){
