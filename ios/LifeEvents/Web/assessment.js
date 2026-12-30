@@ -189,15 +189,15 @@ window.LifeAssessment = (() => {
   const select = (key, value, values, text, detail='') => {
     const option = (key,v) => `<option value="${key===null?'na':esc(key)}"${value===key?' selected':''}>${esc(v)}</option>`
     return `<label class="le-field la-select"><span>${text}${detail?'<span class="la-detail">'+esc(detail)+'</span>':''}</span>
-      <select name="${esc(key)}">${option('','Choose')}${values.map(v=>option(v,v)).join('')}${values===marks?option(null,'N/A'):''}</select></label>`
+      <select name="${esc(key)}"${values===marks?` style="color:${scoreColor(value)}"`:''}>${option('','Choose')}${values.map(v=>option(v,v)).join('')}${values===marks?option(null,'N/A'):''}</select></label>`
   }
   const scaleGuide = () =>
       `<div class="la-scale la-area-guide" role="group" aria-label="Rating guide">${marks.map(n=>
-        `<div class="la-score"><strong>${n}</strong> <span>${anchor[n]}</span></div>`).join('')}</div>`
+        `<div class="la-score"><strong style="color:${scoreColor(n)}">${n}</strong> <span>${anchor[n]}</span></div>`).join('')}</div>`
   function overall(r) {
     return title('Life satisfaction','Considering all aspects of my life, how satisfied am I with my life at this stage?')+
       `<div class="la-scale" role="group" aria-label="Overall life satisfaction">${marks.map(n=>
-        `<div class="la-score"><button type="button" data-la="rate:${n}" aria-label="${n} · ${anchor[n]}" aria-pressed="${r.overall===n}">${n}</button>
+        `<div class="la-score"><button type="button" style="--rating:${scoreColor(n)}" data-la="rate:${n}" aria-label="${n} · ${anchor[n]}" aria-pressed="${r.overall===n}">${n}</button>
           <span aria-hidden="true">${anchor[n]}</span></div>`).join('')}</div>
         <div class="la-answer" aria-live="polite">${anchor[r.overall]||'Choose a rating from 0 to 10'}</div>`+
       comment(r,'direction')
@@ -228,8 +228,8 @@ window.LifeAssessment = (() => {
   }
 
   // One sector per area. Unrated areas never get a zero-radius score.
-  const scoreColor = v => !scored(v) ? 'var(--body)' :
-    v <= 3 ? 'var(--la-low)' : v <= 6 ? 'var(--la-mid)' : 'var(--status-green)'
+  const scoreColor = v => !Number.isFinite(v) ? 'var(--body)' :
+    v < 4 ? 'var(--la-low)' : v < 8 ? 'var(--la-mid)' : 'var(--status-green)'
   function wheel(r) {
     const point = (n,radius) => {
       const angle = n*Math.PI/6
@@ -251,7 +251,7 @@ window.LifeAssessment = (() => {
     const delta = v-previous
     return `<small>${delta===0?'Same':(delta>0?'+':'')+delta}</small>`
   }
-  const metric = (name,value) => `<div><small>${esc(name)}</small><b>${esc(value)}</b></div>`
+  const metric = (name,value,suffix="") => `<div><small>${esc(name)}</small><b style="color:${scoreColor(Number(value))}">${esc(value)}${suffix}</b></div>`
   const dimensionScores=(r,a)=>(r.dimensions[a.id]||[]).filter((_,i)=>a.dims[i])
   function summary(r,previous,ratingsOnly=false) {
     const values=applicable(r).flatMap(a=>dimensionScores(r,a))
@@ -275,7 +275,7 @@ window.LifeAssessment = (() => {
     }
     const focus = ranked.filter(a=>r.priority[a.id]==='High' && (ratingsOnly || !r.priorities.includes(a.id)))
     if(focus.length) insights.push((ratingsOnly?'High priority — ':'High priority outside your current focus — ')+focus.map(a=>a.name).join(', ')+'.')
-    return `<div class="la-metrics">${metric('Overall',r.overall+' / 10')}${metric('Area average',avg(Object.values(r.scores)))}
+    return `<div class="la-metrics">${metric('Overall',r.overall,' / 10')}${metric('Area average',avg(Object.values(r.scores)))}
        ${full(r)?metric('Dimension avg.',avg(values)):''}</div>`+
       note('Your own satisfaction ratings stand alone. Averages exclude N/A.')+
       '<h3>Life wheel</h3>'+(previous?note('Change in points since '+human(previous.date)+'.'):'')+
@@ -283,9 +283,10 @@ window.LifeAssessment = (() => {
       (insights.length?'<div class="la-insights">'+insights.map(note).join('')+'</div>':'')+
       (full(r)?'<h3>Dimension details</h3>'+applicable(r).map(a=>{
         const k=a.id
-        return `<details class="la-key"><summary>${a.name} · <span class="la-detail-score">${score(r.scores[k])}/10</span></summary>
-          ${note('Average '+avg(dimensionScores(r,a))+' · Alignment '+score(r.alignment[k])+' · '+r.progress[k]+' · '+r.priority[k]+' priority')}
-          ${a.dims.map((d,i)=>!d?'':`<div class="la-line"><span>${d.name} <span lang="zh-Hans">${d.zh}</span></span><span class="la-detail-score">${score(r.dimensions[k][i])}</span></div>`).join('')}</details>`
+        const mean=avg(dimensionScores(r,a))
+        return `<details class="la-key"><summary>${a.name} · <span class="la-detail-score" style="color:${scoreColor(r.scores[k])}">${score(r.scores[k])}/10</span></summary>
+          <p class="la-note">Average <span style="color:${scoreColor(Number(mean))}">${mean}</span> · Alignment <span style="color:${scoreColor(r.alignment[k])}">${score(r.alignment[k])}</span> · ${esc(r.progress[k])} · ${esc(r.priority[k])} priority</p>
+          ${a.dims.map((d,i)=>!d?'':`<div class="la-line"><span>${d.name} <span lang="zh-Hans">${d.zh}</span></span><span class="la-detail-score" style="color:${scoreColor(r.dimensions[k][i])}">${score(r.dimensions[k][i])}</span></div>`).join('')}</details>`
       }).join(''):'')+
       (!ratingsOnly && r.priorities.length?'<h3>Quarterly priorities</h3>'+note(r.priorities.map(k=>areas.find(a=>a.id===k).name).join(', ')):'')+
       (ratingsOnly?['direction','giving']:Object.keys(prompts)).filter(k=>r[k]?.trim()).map(k=>`<div class="la-answer-text"><strong>${prompts[k][0]}</strong><p>${esc(r[k])}</p></div>`).join('')
@@ -300,7 +301,7 @@ window.LifeAssessment = (() => {
        <div class="la-trend" aria-label="${key} over time">${records.map(r=>{
          const v=trendValue(r)
          return `<button type="button" data-la="open:${esc(r.id)}"><span>${esc(human(r.date))}<small>${r.level}</small></span>
-           <span class="la-track" aria-hidden="true"><span style="width:${scored(v)?v*10:0}%"></span></span><b>${score(v)}</b>›</button>`
+           <span class="la-track" aria-hidden="true"><span style="width:${scored(v)?v*10:0}%;background:${scoreColor(v)}"></span></span><b style="color:${scoreColor(v)}">${score(v)}</b>›</button>`
        }).join('')}</div>`
   }
   function home(today,draft,records) {
@@ -331,7 +332,7 @@ window.LifeAssessment = (() => {
       for(const a of applicable(r)) result.push({name:a.name,draw:()=>dimensions(r,a),ready:()=>areaReady(r,a)})
       const ratings = () => summary(snapshot(r),previous,true)
       const reference = () => `<details class="la-reference">
-        <summary>View assessment results <span>${r.overall} / 10 overall</span></summary>
+        <summary>View assessment results <span style="color:${scoreColor(r.overall)}">${r.overall} / 10 overall</span></summary>
         <div class="la-reference-body" role="region" aria-label="Assessment results" tabindex="0">${ratings()}</div>
       </details>`
       result.push({name:'Assessment results',draw:()=>title('Assessment results',
@@ -440,6 +441,7 @@ window.LifeAssessment = (() => {
         r.priorities=Array.from(root.querySelectorAll('input[name=priorities]:checked'),x=>x.value)
       } else if(['scores','dimensions','alignment'].includes(field)) {
         const n=value==='na'?null:value===''?'':Number(value)
+        if(el.style) el.style.color=scoreColor(n)
         // Dense arrays keep blank and N/A distinct through JSON serialization.
         if(field==='dimensions') (r.dimensions[k]??=Array(6).fill(''))[i]=n
         else if(n==='') delete r[field][k]
