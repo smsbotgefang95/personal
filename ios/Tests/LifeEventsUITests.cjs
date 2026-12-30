@@ -1952,6 +1952,28 @@ for (const phone of [true,false]) {
 }
 
 for (const phone of [true,false]) {
+  test('Alignment Review sync preserves the yearly draft and selection, phone='+phone,async t=>{
+    const {click,remote,select,bridge}=await screen(t,phone)
+    await click('year')
+    const field=select('#year-writing [name=thoughts]')
+    field.focus()
+    changeControl(field,'Unfinished reflection')
+    field.setSelectionRange(2,7)
+    await remote(d=>{d.goals={'goal-a':{title:'Read',changed:balanceDate(0),history:[],linkedIds:[],status:'Active'}}})
+    const panel=()=>select('[data-group=alignment]')
+    assert.match(panel().textContent,/Read/)
+    panel().open=true
+    await remote(d=>{d.goals['goal-a'].title='Read daily'})
+    assert.equal(panel().open,true)
+    assert.match(panel().textContent,/Read daily/)
+    await remote(d=>{d.goals['goal-a'].status='Completed'})
+    assert.equal(panel(),null)
+    assert.equal(select('#year-writing [name=thoughts]'),field)
+    assert.equal(field.ownerDocument.activeElement,field)
+    assert.equal(field.value,'Unfinished reflection')
+    assert.deepEqual([field.selectionStart,field.selectionEnd],[2,7])
+    assert.equal(bridge.pushes.length,0)
+  })
   test('Alignment Review follows unresolved items in Review only, phone='+phone,async t=>{
     const {click,remote,select,bridge,data}=await screen(t,phone)
     const panel=()=>select('[data-group=alignment]')

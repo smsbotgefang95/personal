@@ -3696,7 +3696,7 @@ ${esc(ahead[i])}</textarea></label>`).join('')}</div>
       ${saved.map(x=>compact(x)).join('')}${reviewDrafts()}
       ${yearWriting(year)}
       ${state.view==='reviewReflection'?reviewGuide():''}
-      ${alignmentReview(state.asOf)}
+      <div id="year-alignment">${alignmentReview(state.asOf)}</div>
     </div>`
   }
   function compare() {
@@ -6140,6 +6140,17 @@ ${esc(ahead[i])}</textarea></label>`).join('')}</div>
       }
     }
     if(['weeklyReview','finalReview'].includes(state.view) && document.activeElement?.closest('.wr-fields, .cr-outcome'))return
+    // Refresh synced commitments without remounting the yearly draft or moving its caret.
+    const panel = main.querySelector('#year-alignment')
+    if (panel && !saving && !editor && renderedCache !== replica.cache) {
+      if (panel.alignmentCache === replica.cache) return
+      const open = panel.querySelector('details')?.open
+      panel.innerHTML = alignmentReview(today())
+      panel.alignmentCache = replica.cache
+      const details = panel.querySelector('details')
+      if (details && open !== undefined) details.open = open
+      return
+    }
     if(activeWriting() || main.querySelector('[data-local-form]'))return
     if ((state.view==='fwEvening'&&$('#fw-form')) || renameField?.isConnected || saving || editor || state.editVision || state.cycleEdit || ['lifeAssessment','lifePlan','lsEditor','bkBuilder','haEditor','fiEditor','xpEditor','drEditor','rhEditor','wbEditor','ttPlan','ttMap'].includes(state.view)) return
     if (state.view === 'merge' && renderedCache !== replica.cache && $('#lm-confirm'))
