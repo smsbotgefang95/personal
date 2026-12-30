@@ -2048,6 +2048,7 @@ body {
 #le-journal .le-recent > div { min-width: 0; }
 
 #le-journal .review-goals { display:grid; gap:10px; margin:16px 0 24px }
+#le-journal .ws-page > .review-goals:has(+ .wr-fields) { margin-bottom:0 }
 #le-journal .review-goals section {
   --accent:var(--gold);
   background:var(--dusk);
