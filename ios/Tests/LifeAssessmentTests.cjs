@@ -139,11 +139,13 @@ test('Full results follow applicable areas, drop hidden scores and never bypass 
 })
 
 test('Life wheel matches wedge and number colors at score boundaries',()=>{
-  for (const [value,color] of [[0,'la-low'],[3,'la-low'],[4,'la-mid'],[5,'la-mid'],[6,'la-mid'],[7,'status-green'],[10,'status-green']]) {
+  for (const [value,color] of [[0,'la-low'],[3,'la-low'],[4,'la-mid'],[5,'la-mid'],[6,'la-mid'],[7,'la-mid'],[8,'status-green'],[10,'status-green']]) {
     const draft={...completedRatings(),step:14}
     for (const id of Object.keys(draft.scores)) draft.scores[id]=value
     const html=openDraft(draft)
     assert.equal(html.split(`<b style="color:var(--${color})">${value}</b>`).length-1,12)
+    assert.ok(html.includes(`Area average</small><b style="color:var(--${color})">${value}.0</b>`))
+    assert.ok(html.includes(`class="la-detail-score" style="color:var(--${color})">${value}/10`))
     assert.equal(html.split(`fill="var(--${color})"`).length-1,value ? 12 : 0)
   }
 })
@@ -167,4 +169,14 @@ test('Edit ratings returns to updated results and preserves reflections',async()
   assert.match(root.innerHTML,/Highest satisfaction in Career/)
   assert.equal(saved.values,'Keep this')
   assert.equal(saved.revising,undefined)
+})
+
+test('Health & Fitness details color the area, average, alignment and five active scores',()=>{
+  const draft={...completedRatings(),step:14}
+  draft.scores.health=7
+  draft.alignment.health=7
+  draft.dimensions.health=[7,null,7,7,6,7]
+  const details=openDraft(draft).split('<summary>Health & Fitness · ')[1].split('</details>')[0]
+  const yellow=[...details.matchAll(/style="color:var\(--la-mid\)">([^<]+)<\/span>/g)]
+  assert.deepEqual(yellow.map(match=>match[1]),['7/10','6.8','7','7','7','7','6','7'])
 })
