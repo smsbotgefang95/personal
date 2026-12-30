@@ -2053,6 +2053,40 @@ body {
 #le-journal .le-recent { display: grid; gap: 10px; margin: 12px 0; }
 #le-journal .le-recent > div { min-width: 0; }
 
+#le-journal .review-goals { display:grid; gap:10px; margin:16px 0 24px }
+#le-journal .review-goals section {
+  --accent:var(--gold);
+  background:var(--dusk);
+  border-radius:var(--radius);
+  padding:14px 16px;
+}
+#le-journal .review-goals section + section { --accent:var(--status-green); background:color-mix(in srgb,var(--accent) 7%,var(--paper)) }
+#le-journal .review-goals h2 { display:flex; align-items:center; gap:9px; margin:0; font:600 19px/1.3 var(--book) }
+#le-journal .review-goals .le-i { color:var(--accent); flex:none }
+#le-journal .review-goals :is(ol,ul) { list-style:none; padding:0; margin:10px 0 0 }
+#le-journal .review-goals li {
+  display:grid; grid-template-columns:21px minmax(0,1fr); gap:9px;
+  margin:0; padding:0; line-height:1.45; overflow-wrap:anywhere;
+}
+#le-journal .review-goals li + li { margin-top:8px }
+#le-journal .review-goals ol span { font-weight:600 }
+#le-journal .review-goals li b {
+  text-align:center; border-radius:50%; font:600 12px/21px system-ui;
+  background:color-mix(in srgb,var(--accent) 14%,transparent); align-self:start;
+}
+#le-journal .review-goals .ws-score { padding:14px 16px; --score:var(--status-green) }
+#le-journal .review-goals [data-tone=low] { --score:var(--status-red) }
+#le-journal .review-goals [data-tone=attention] { --score:var(--status-yellow) }
+#le-journal .review-goals [data-tone=empty] { --score:var(--sub) }
+#le-journal .review-goals h2 strong { margin-left:auto; font-size:20px }
+#le-journal .review-goals .ws-track { margin:10px 0 6px; background:color-mix(in srgb,var(--ink) 10%,transparent) }
+#le-journal .review-goals .review-count { color:var(--body); font-size:14px }
+#le-journal .review-goals .review-mark {
+  display:grid; place-items:center; width:17px; height:17px; margin:3px 2px 0;
+  border:1.5px solid var(--sub); border-radius:50%;
+}
+#le-journal .review-goals .review-done { color:var(--status-green) }
+#le-journal .review-goals .review-done .review-mark { border-color:currentColor }
 #le-journal .le-look {
   margin: 16px 0;
   padding: 16px;
