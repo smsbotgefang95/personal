@@ -3390,7 +3390,7 @@
       return tasks.map(t=>{
         const done=first===last&&t.completedWeeks?.includes(first)
         const mark=weekly?'<span class="review-mark" role="img" aria-label="'+(done?'Completed':'Incomplete')+'">'+(done?I('check',14):'')+'</span>':''
-        return '<li'+(done?' class="review-done"':'')+'>'+(mark||'<b aria-label="Goal '+(i+1)+'">'+(i+1)+'</b>')+'<span>'+esc(t.title)+'</span></li>'
+        return '<li'+(done?' class="review-done"':'')+'>'+mark+'<b aria-label="Goal '+(i+1)+'">'+(i+1)+'</b><span>'+esc(t.title)+'</span></li>'
       }).join('')
     }).join('')
     return '<div class="review-goals"><section><h2>'+I('visionTarget',21)+'Q'+quarter+' Goals · '+mid.slice(0,4)+'</h2>'+
