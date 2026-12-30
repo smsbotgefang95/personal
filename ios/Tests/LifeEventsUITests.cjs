@@ -1524,8 +1524,17 @@ function balanceDate(age) {
   const day = new Date(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate()-age))
   return day.toISOString().slice(0,10)
 }
+// Simulate an area link from Dreams independently of the removed chart.
+function openLinkedArea(select,name) {
+  const host=select('.le-balance')
+  const link=host.ownerDocument.createElement('button')
+  link.dataset.do='balanceArea'
+  link.dataset.value=name
+  host.append(link)
+  link.click()
+}
 for (const phone of [true,false]) {
-  test('Life Balance splits shares and drills into two adjacent windows, phone='+phone, async t=>{
+  test('Life Balance keeps tools without journal shares, phone='+phone, async t=>{
     const {click,select,remote,action,bridge} = await screen(t,phone)
     await remote(d=>{
       const x = d.events[0]
@@ -1537,31 +1546,10 @@ for (const phone of [true,false]) {
     })
     await click('year')
     await click('balance')
-    const card = name => select('.le-balance-card[data-value="'+name+'"]')
-    assert.equal(select('.le-ring strong').textContent,'2')
-    assert.match(card('Health').textContent,/25%/)
-    assert.match(card('Social').textContent,/75%/)
-    assert.doesNotMatch(card('Social').textContent,/Mood|Energy|rating/i)
-    assert.match(card('Career').textContent,/Previous 100%/)
-    await click('balanceGaps')
-    assert.ok(card('Health'))
-    assert.equal(card('Social'),null)
-    await click('balanceGaps')
-    const path=select('.le-ring path[data-value="Social"]')
-    path.dispatchEvent(new path.ownerDocument.defaultView.MouseEvent('click',{bubbles:true}))
-    assert.ok(action('read','first'))
-    assert.ok(action('read','last'))
-    assert.equal(action('read','hidden'),null)
-    await click('back')
-    await click('balanceArea','Career')
-    assert.ok(action('read','previous'))
-    assert.ok(action('read','old'))
-    assert.equal(action('read','archive'),null)
-    await click('back')
-    await click('balanceDays','90')
-    assert.equal(select('.le-ring strong').textContent,'5')
-    await click('balanceDays','365')
-    assert.equal(select('.le-ring strong').textContent,'6')
+    assert.equal(select('.le-ring,.le-balance-card,.le-baseline'),null)
+    for(const name of ['balanceDays','balanceUnit','balanceGaps','balanceArea']) assert.ok(!action(name))
+    for(const name of ['wbWellbeing','wbMeaning','priorities']) assert.ok(action(name))
+    assert.match(select('.le-balance').textContent,/Priority history/)
     assert.equal(bridge.pushes.length,0)
   })
   test('Life Balance targets require an explicit valid save, work offline and clear, phone='+phone, async t=>{
@@ -1575,7 +1563,7 @@ for (const phone of [true,false]) {
     }
     await click('year')
     await click('balance')
-    assert.equal(select('.le-ring strong').textContent,'1')
+    assert.equal(select('.le-ring'),null)
     await click('priorities')
     set('Health','60')
     assert.match(select('.le-target-total').textContent,/40% left/)
@@ -1590,7 +1578,7 @@ for (const phone of [true,false]) {
     bridge.offline=true
     await click('saveTargets')
     assert.equal(cache().pending.length,1)
-    assert.match(select('.le-balance-card[data-value="Health"]').textContent,/Target 60%/)
+    assert.match(select('.le-balance .le-revisit').textContent,/Health 60%/)
     bridge.offline=false
     await bridge.resume()
     const first={date:balanceDate(0),targets:{Health:60,Social:40}}
@@ -1607,8 +1595,7 @@ test('Life Balance shows no fabricated shares in an empty period',async t=>{
   await remote(d=>{for (const x of d.events) x.date=balanceDate(500)})
   await click('year')
   await click('balance')
-  assert.equal(select('.le-ring strong').textContent,'0')
-  assert.equal(select('.le-ring path'),null)
+  assert.equal(select('.le-ring'),null)
   assert.doesNotMatch(select('.le-balance').textContent,/NaN|Infinity|undefined/)
 })
 
@@ -1620,9 +1607,7 @@ test('Life Balance omits retired ratings while retaining the memories', async t=
   })
   await click('year')
   await click('balance')
-  const card=select('.le-balance-card[data-value="Health"]')
-  assert.doesNotMatch(card.textContent,/Energy|energizing|draining|rating/i)
-  card.click()
+  openLinkedArea(select,'Health')
   const detail=select('.le-balance')
   assert.doesNotMatch(detail.textContent,/Energy effect|Energy level|Mood/)
   for(const id of ['Neutral','Draining','Energizing','High'])
@@ -3761,13 +3746,7 @@ for(const phone of [false,true]) test('Life rhythm calendar, optional observatio
   const before=copy(data().events)
   await click('year')
   await click('balance')
-  for(const unit of ['Weekly','Monthly','Quarterly','Yearly']){
-    await click('balanceUnit',unit)
-    await click('balanceShift','-1')
-    await click('balanceShift','1')
-    assert.ok(action('balanceArea','Health'))
-  }
-  select('.le-balance-card[data-value="Health"]').click()
+  openLinkedArea(select,'Health')
   await click('wbArea','Health')
   field('answer0','Satisfied')
   await click('wbSave')

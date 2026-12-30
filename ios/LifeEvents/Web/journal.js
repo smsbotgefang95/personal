@@ -1439,24 +1439,6 @@
     if (n > 0 && n < 0.1) return '&lt;0.1%'
     return Number(n.toFixed(1)) + '%'
   }
-  function balanceChart(active, count) {
-    // Annular paths leave the center and every other segment independently tappable.
-    const point = (angle,r) => [100 + Math.sin(angle)*r,100 - Math.cos(angle)*r].join(' ')
-    let start = 0
-    const slices = active.map(row => {
-      const end = start + Math.PI * row.share / 50
-      const large = row.share > 50 ? 1 : 0
-      const shape = active.length === 1
-        ? 'M100 5a95 95 0 1 1 0 190a95 95 0 1 1 0 -190 M100 34a66 66 0 1 1 0 132a66 66 0 1 1 0 -132'
-        : `M${point(start,95)} A95 95 0 ${large} 1 ${point(end,95)} L${point(end,66)} A66 66 0 ${large} 0 ${point(start,66)}Z`
-      start = end
-      return `<path data-do="balanceArea" data-value="${esc(row.name)}" style="${ac(row.index)}"
-        fill-rule="evenodd" d="${shape}"><title>${esc(row.name)} · ${percentage(row.share)}</title></path>`
-    }).join('')
-    return `<div class="le-ring"><svg viewBox="0 0 200 200" aria-hidden="true">
-      ${slices || '<circle cx="100" cy="100" r="80" fill="none" stroke="var(--edge)" stroke-width="28"/>'}
-      </svg><div><strong>${count}</strong>${count===1?'memory':'memories'}</div></div>`
-  }
   // Keep daily observations and personal interpretations separate from source records.
   const wellLabels = [null,null,'Emotional well-being','Stress','Rest and recovery','Sense of purpose']
   const timeQuestions = ['Was it meaningful?','Did I enjoy it?','Was I fully present?','Did it bring me closer to someone?','Would I do it again?','Was it worth my time?']
@@ -1879,45 +1861,13 @@
     render()
   }
   function balanceView() {
-    const report = balanceData(state.days || 30,state.anchor)
-    const {rows,counts,days,range,previous,targets} = report
-    state.asOf = today()
-    const ranked = [...rows].sort((a,b) => b.share - a.share || b.before - a.before)
-    const active = ranked.filter(r => r.now.length)
-    const gaps = ranked.filter(r => r.now.length <= 1)
-    cover('My Life Balance',range)
-    const legend = orderAreas(active.slice(0,3),r=>r.name).map(r => btn('balanceArea',
-      `${areaIcon(r.index)}<span>${esc(r.name)}</span><strong>${percentage(r.share)}</strong>`,
-      'le-key',r.name,`style="${ac(r.index)}"`)).join('')
-    const card = r => {
-      const target = r.target === null ? '' : `<span>Target ${r.target}%</span>`
-      return btn('balanceArea',`<span class="le-balance-line">${areaIcon(r.index, 19)}<strong>${esc(r.name)}</strong>
-        <b>${percentage(r.share)}</b>${I('right',15)}</span>
-        <span class="le-track"><span style="width:${r.share || 0}%"></span>
-        ${r.target === null ? '' : `<i style="left:${r.target}%"></i>`}</span>
-        <span class="le-balance-line">${memories(r.now.length)} · Previous ${percentage(r.before)} ${target}</span>`,
-        'le-balance-card',r.name,`style="${ac(r.index)}"`)
-    }
+    const stored = replica.view.data.balanceTargets
+    const targets = Journal.validTargets(stored) ? stored : {}
+    cover('My Life Balance','')
     return `<div class="le-length le-balance">
       ${wellRow((browser?'':wellBtn('ttHome','Where My Time Goes'))+wellBtn('wbWellbeing','My Well-being')+wellBtn('wbMeaning','Meaningful Time'))}
-      ${wellRow(reviewKinds.map(k=>wellBtn('balanceUnit',k,k,k===days)).join(''))}
-      ${reviewKinds.includes(days)?wellRow(wellBtn('balanceShift','Earlier','-1')+(report.end<today()?wellBtn('balanceShift','Later','1'):'')+'<span>'+range+'</span>'):''}
-      <div class="le-filters" role="group" aria-label="Period ending today">
-        ${[30,90,365].map(n=>btn('balanceDays',n+' days','',n,`aria-pressed="${n===days}"`)).join('')}</div>
-      <section class="le-overview">${balanceChart(orderAreas(active,r=>r.name),counts.now)}
-        <div>${legend ? '<h3>Top areas</h3>'+legend : '<h3>No tagged memories</h3><p>Try a longer period.</p>'}</div>
-      </section>
-      <div class="le-baseline">Previous · ${previous} · ${memories(counts.prior)}</div>
-      <p>Shares describe recorded activity. They do not measure time or satisfaction. Each memory is split equally among its areas.</p>
-      <div class="le-balance-actions">${btn('priorities',Object.keys(targets).length?'Edit priorities':'Set priorities','le-ghost')}
-        ${btn('balanceGaps',`Few or none (${gaps.length})`,'le-ghost','',`aria-pressed="${!!state.gaps}"`)}</div>
+      <div class="le-balance-actions">${btn('priorities',Object.keys(targets).length?'Edit priorities':'Set priorities','le-ghost')}</div>
       <details class="le-revisit"><summary>Priority history</summary>${(replica.view.data.balanceHistory||[]).slice().reverse().map(h=>'<p>'+esc(h.date)+' · '+(orderAreas(Object.entries(h.targets), ([name])=>name).map(([name,n])=>esc(name)+' '+n+'%').join(' · ')||'Cleared')+'</p>').join('')||'<p>No changes recorded.</p>'}</details>
-      <h3>${state.gaps?'One or no memories':'All life areas'}</h3>
-      <p>Choose a slice or area to see the entries.</p>
-      <div class="le-balance-cards">${orderAreas(state.gaps ? gaps : ranked,r=>r.name).map(card).join('') || 'Every area has at least two memories.'}</div>
-      <details class="le-revisit"><summary>How Life Balance works</summary>
-      <p>${reviewKinds.includes(days)?'Current periods run through today and compare with the preceding full period.':'The last '+days+' days include today.'} Only visible memories with an exact start date and a life area count. A memory tagged twice contributes half to each share and appears in both lists.</p>
-      <p>A dash means no tagged memories in the period. Share totals may differ slightly from 100% after rounding.</p></details>
     </div>`
   }
   function balanceAreaView() {
@@ -7065,24 +7015,6 @@ ${esc(ahead[i])}</textarea></label>`).join('')}</div>
         case "heat":
           state.heat=value
           state.heatYear=value.slice(0,4)
-          break
-        case 'balanceUnit':
-          state.days=value
-          state.anchor=today()
-          break
-        case 'balanceShift': {
-          const anchor=adjacentReview(reviewPeriod(state.days,state.anchor),Number(value))
-          if(anchor&&anchor<=today()) state.anchor=anchor
-          break
-        }
-        case 'balanceDays':
-          state.anchor=today()
-          if (![30,90,365].includes(Number(value))) return
-          state.days = Number(value)
-          break
-        case 'balanceGaps':
-          state.gaps = !state.gaps
-          offset = scroller.scrollTop
           break
         case 'balanceArea': {
           const days = state.days || 30
