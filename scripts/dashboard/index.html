@@ -17,15 +17,16 @@ function ring(p,c,x,y,z,a,b){return mesh(p,new T.TorusGeometry(a,b,20,80),c,x,y,
 function label(p,s,x,y,z,w,h,color){let map=tex(256,160,c=>{c.font='bold 138px Arial';c.textAlign='center';c.fillStyle=color;c.fillText(s,128,132)});let m=mesh(p,new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}),x,y,z);m.castShadow=false}
 function banana(p,x,y,z,rot=0){let b=group(p,x,y,z);b.rotation.z=rot;let pts=[];for(let i=0;i<=32;i++)pts.push(new T.Vector2(36+10*Math.sin(Math.PI*i/32)**.55,i));let geo=new T.LatheGeometry(pts,40,0,2); // curved fruit
 let curve=new T.QuadraticBezierCurve3(new T.Vector3(-39,13,0),new T.Vector3(0,-34,0),new T.Vector3(39,18,0));let f=new T.TubeGeometry(curve,48,1,20,false),pos=f.attributes.position;for(let i=0;i<=48;i++){let t=i/48,q=curve.getPointAt(t);for(let j=0;j<=20;j++){let k=i*21+j,v=new T.Vector3().fromBufferAttribute(pos,k).sub(q).multiplyScalar(2+9*Math.sin(t*Math.PI)).add(q);pos.setXYZ(k,v.x,v.y,v.z)}}f.computeVertexNormals();mesh(b,f,0xffbf09,0,0,0);tube(b,0x754120,3,[38,17,0],[42,22,0],[43,28,0]);ball(b,black,-39,13,0,2.5)}
-let role;function eye(p,x,y,a,dx,dy){
+let role;function eye(p,x,y,a,dx,dy,gaze){
 let e=group(p,x,y,Math.sqrt(68**2-x*x)+4);e.scale.setScalar(a)
 ball(e,steel,0,0,-6,40,40,21);ball(e,white,0,0,5,31,31,23);ring(e,steel,0,0,11,35,5.6);ring(e,0x524742,0,0,12,29.7,1.2)
 for(let i=0;i<8;i++){let t=i*Math.PI/4;ball(e,steel,38*Math.cos(t),38*Math.sin(t),10,2.6)}
 
-if(role==4){
+if(role==4 && !gaze){
 ball(e,skin,0,0,10,30,30,20);tube(e,0x6a320e,2.3,[-23,-4,24],[-13,3,29],[0,7,30],[13,3,29],[23,-4,24]);return}
 
 dx=[2,-1,0,5,-7,-1][role]-Math.sign(x)*2;dy=[0,2,9,-5,3,2][role]
+if(gaze)[dx,dy]=gaze
 if(role==0||role==5){
 let lid=mesh(e,new T.SphereGeometry(30,48,24,0,Math.PI*2,0,role===5?1.50:1.24),skin,0,0,9);lid.rotation.z=(role===5?.07:-.09)*Math.sign(x)
 }
@@ -39,7 +40,7 @@ let col=[0x4778dc,red,0xd51946,0x983950,0xffffff,0x7044ac][k],c=cloth(pose.color
 mesh(p,new T.CapsuleGeometry(68,91,20,64),skin,0,144,0)
 for(let d of [-1,1]){
 let leg=group(p,d*31,57,0);leg.rotation.z=([[-.04,0],[-1.33,1.08],[-.84,.12],[0,.61],[-.12,1.25],[0,.1]])[k][d>0?1:0]
-if(pose.standing)leg.rotation.z=d*.12;else if(k==1 || pose.sitting){leg.rotation.z=d*.12;leg.rotation.x=-1.42;leg.position.z=44;leg.position.y=48}ball(leg,c,0,-17,0,16,27,18);ball(leg,black,d*4,-41,9,24,15,31);ball(leg,black,d*4,-49,10,25,6,32)}
+if(pose.running)leg.rotation.z=d*1.05;else if(pose.standing)leg.rotation.z=d*.12;else if(k==1 || pose.sitting){leg.rotation.z=d*.12;leg.rotation.x=-1.42;leg.position.z=44;leg.position.y=48}ball(leg,c,0,-17,0,16,27,18);ball(leg,black,d*4,-41,9,24,15,31);ball(leg,black,d*4,-49,10,25,6,32)}
 if (pose.tailored) {
   // A rounded bib with a dropped front and a rolled top edge.
   c.emissiveIntensity=.035
@@ -73,7 +74,9 @@ let j=d>0?1:0,v=pose.hands?.[j] ?? [
 [[-91,89,50],[110,161,42]],
 [[-123,224,49],[124,183,12]],
 [[-39,117,93],[46,109,93]]][k][j], high=v[1]>120
-tube(p,skin,11,[d*59,113,0],pose.elbows?.[j] ?? [d*(k==4?92:k==5?72:95),k==4?142:k==1?73:k==5?81:high?130:80,k==5?47:4],v);let hand=group(p,...v);ball(hand,black,0,0,0,17,18,16);for(let j=-1;j<=1;j++)ball(hand,black,j*10,10,7,7,12,8);ball(hand,black,-d*12,1,12,8,11,8)}
+tube(p,skin,11,[d*59,113,0],pose.elbows?.[j] ?? [d*(k==4?92:k==5?72:95),k==4?142:k==1?73:k==5?81:high?130:80,k==5?47:4],v);let hand=group(p,...v);ball(hand,black,0,0,0,17,18,16);
+if(pose.running)hand.rotation.z=-1.04
+for(let j=-1;j<=1;j++)ball(hand,black,j*10,10,7,7,12,8);ball(hand,black,-d*12,1,12,8,11,8)}
 for (const d of [-1, 1]) {
   if (pose.wrapStraps) {
     // Follow the torso around the raised arm and down to the front fastener.
@@ -108,13 +111,16 @@ for (const d of [-1, 1]) {
   ball(p,steel,d*42,105,61,4)
 }
 let band=mesh(p,new T.CylinderGeometry(70,70,17,72),black,0,183,0)
-if(one)eye(p,0,184,1.21,k==1?6:-6,4);else for(let d of [-1,1])eye(p,d*33,182,.83,(k%2?-4:4)-d*2,1)
+if(one)eye(p,0,184,1.21,k==1?6:-6,4,pose.gaze);else for(let d of [-1,1])eye(p,d*33,182,.83,(k%2?-4:4)-d*2,1,pose.gaze)
 
 if(k==0){tube(p,0x6b3311,2.1,[-30,140,63],[-19,130,68],[0,128,70],[23,133,66]);tube(p,black,2.6,[-48,222,52],[-33,230,59],[-17,227,67])}
 if(k==1){smile(p,134,35,16)}
-if(k==2){smile(p,145,40,29);tube(p,black,2,[-49,220,57],[-36,229,66],[-22,226,68])}
+if(pose.excited){
+  for(const d of [-1,1])tube(p,black,3,[d*51,224,53],[d*34,234,65],[d*17,229,72])
+  smile(p,145,41,31)
+}else if(k==2){smile(p,145,40,29);tube(p,black,2,[-49,220,57],[-36,229,66],[-22,226,68])}
 if(k==3){smile(p,136,24,17);for(let d of [-1,1]){tube(p,0x412719,5,[0,141,76],[d*22,136,74],[d*39,140,65],[d*43,148,59]);tube(p,black,3,[d*14,221,69],[d*29,227,67],[d*44,224,56])}}
-if(k==4)smile(p,134,42,24)
+if(pose.running)smile(p,141,42,39);else if(k==4)smile(p,134,42,24)
 if(k==5){for(let d of [-1,1])ball(p,skin,d*35,131,49,23,18,16);ball(p,0x773323,0,135,69,10,8,4)}
 
 if(k==0){let hat=cloth(0x294bad);ball(p,hat,0,240,-1,65,31,64);tube(p,hat,18,[0,252,0],[60,252,0],[88,219,0]);ball(p,white,91,214,0,16);mesh(p,new T.CylinderGeometry(66,68,12,72),white,0,227,0);for(let a of [-1,0,1])ball(p,white,0,82+a*21,71,4)}
@@ -134,7 +140,92 @@ function shadow(x,w){let m=mesh(scene,new T.PlaneGeometry(w,32),new T.MeshBasicM
 if(!i){let a=guy(758,20,.94,0,.08,-.07);shadow(760,265);banana(a,-88,181,20,1.82);mesh(a,new T.CylinderGeometry(37,29,53,48),green,52,85,103);ring(a,green,88,86,102,17,5);label(a,'☀',52,84,141,48,36,'white')
 let clock=group(scene,1016,107,-24);clock.rotation.z=.16;ball(clock,red,0,0,0,88,88,39);ball(clock,white,0,0,20,77,77,23);for(let j=0;j<12;j++)ball(clock,navy,64*Math.sin(j*.524),64*Math.cos(j*.524),36,3);tube(clock,black,4,[0,0,45],[0,25,45],[0,53,45]);tube(clock,black,4,[0,0,45],[18,-9,45],[35,-18,45]);for(let d of [-1,1])ball(clock,red,d*57,71,0,35,19,29).rotation.z=-d*.64;shadow(1016,227);banana(clock,0,112,0)}
 if(i==1){guy(738,54,.94,1,.13,1.02);shadow(744,345);for(let n=0;n<7;n++)box(scene,n?white:0xdd5232,730+n,22+n*8,-8,236,7.5,136).rotation.y=.12;box(scene,red,736,74,-8,239,9,139).rotation.y=.12;for(let j=0;j<4;j++){let a=group(scene,[462,549,951,1100][j],[102,214,200,105][j],0);a.rotation.z=[.23,-.19,.26,-.25][j];a.rotation.y=.25;box(a,white,0,0,0,94,99,8);box(a,red,0,40,5,94,22,4);label(a,''+(26+j),0,-9,6,89,55,'#293753');for(let d of [-1,1])ring(a,steel,d*25,51,4,9,3).rotation.y=1.12}}
-if(i==2){for(let j=0;j<5;j++)box(scene,new T.MeshStandardMaterial({color:0xff9568,emissive:0xff9568,emissiveIntensity:.38}),536+j*143,0,-130,98,65+j*69,54).rotation.y=.28;guy(636,25,.94,2,-.21,.79);guy(956,24,.94,4,.13,-.07);shadow(629,205);shadow(966,205);banana(scene,806,265,93,.04)}
+if(i==2 && location.search==="?chart"){for(let j=0;j<5;j++)box(scene,new T.MeshStandardMaterial({color:0xff9568,emissive:0xff9568,emissiveIntensity:.38}),536+j*143,0,-130,98,65+j*69,54).rotation.y=.28;guy(636,25,.94,2,-.21,.79);guy(956,24,.94,4,.13,-.07);shadow(629,205);shadow(966,205);banana(scene,806,265,93,.04)}
+if(i===2 && location.search!=="?chart"){
+  const brass=new T.MeshStandardMaterial({color:0xffb334,metalness:.32,roughness:.3})
+  const pine=0x09574f
+  // The navigator checks the bearing while the scout races toward the summit.
+  guy(490,21,.94,2,-.10,.40,{standing:true,excited:true,tailored:true,color:pine,gaze:[6,-7],
+    hands:[[-83,53,160],[40,61,166]],elbows:[[-85,84,60],[87,93,50]]})
+  guy(678,48,.87,4,-.19,.62,{tailored:true,color:0x327abd,gaze:[10,4],running:true,
+    hands:[[66,105,148],[163,213,43]],elbows:[[-37,83,110],[115,169,26]]})
+  shadow(498,211);shadow(694,147)
+  // A winding trail narrows as it climbs the distant hills.
+  const hill=(x,y,z,w,h,color)=>ball(scene,color,x,y,z,w,h,40)
+  // Layer the ridges behind the trail, with a pale face catching the light.
+  for(const [x,y,w,z,c] of [[852,132,85,-390,0x95baba],[921,212,116,-360,0x78a9af],[983,168,80,-330,0x628e99]]){
+    const ridge=group(scene,x,58,z)
+    const h=y-58
+    mesh(ridge,new T.ConeGeometry(w,h,7),c,0,h/2,0)
+    mesh(ridge,new T.ConeGeometry(w*.26,h*.26,7),0xf4ffff,0,h*.87,0)
+  }
+  hill(896,70,-250,129,61,0x83b79c)
+  hill(997,59,-157,165,57,0x6ca451)
+  hill(895,42,-112,166,39,0x96bf59)
+  hill(1049,34,-68,117,30,0x559548)
+  const path=new T.CatmullRomCurve3([[769,28],[933,42],[944,55],[838,76],[892,93],[992,94]].map(([x,y])=>new T.Vector3(x,y,-20)))
+  const points=[],faces=[]
+  for(let n=0;n<=120;n++){
+    const t=n/120,v=path.getPoint(t),u=path.getTangent(t),w=14-11*t
+    for(const d of [-1,1])points.push(v.x-d*u.y*w,v.y+d*u.x*w,-20)
+    const k=n*2
+    if(n)faces.push(k-2,k,k+1,k-2,k+1,k-1)
+  }
+  const trail=new T.BufferGeometry()
+  trail.setAttribute('position',new T.Float32BufferAttribute(points,3))
+  trail.setIndex(faces)
+  mesh(scene,trail,new T.MeshBasicMaterial({color:0xffdb8a,side:T.DoubleSide}),0,0,0)
+  for(let j=0;j<9;j++){
+    const pt=path.getPointAt((j+.5)/9)
+    ball(scene,0xe4571d,pt.x,pt.y,-12,5-j*.4)
+  }
+  for(const [x,y,h] of [[800,56,39],[818,58,30],[882,105,38],[1117,48,58],[1143,37,37]]){
+    box(scene,0x754426,x,y+7,-16,6,18,6)
+    for(let j=0;j<3;j++)mesh(scene,new T.ConeGeometry(h*(.31-j*.05),h*.57,10),[pine,0x197557,0x399264][j],x,y+h*(.41+j*.23),-14)
+  }
+  // Interleave the rows so the bananas form the entire peak.
+  for(let row=0;row<8;row++){
+    const count=[5,5,4,4,3,3,2,1][row]
+    for(let j=0;j<count;j++){
+      const side=j-(count-1)/2
+      const fruit=group(scene,1056+side*46+10*Math.sin(row*4+j),81+row*21-3*side*side+5*Math.cos(j*5+row),-47-row*22-j%2*10)
+      fruit.scale.setScalar(.95+.09*Math.sin(j*8+row*3))
+      fruit.rotation.y=side*.25
+      if(j<count-1)banana(fruit,24,-8,-54,-.15+side*.17)
+      banana(fruit,0,0,0,side*.26+.46*Math.cos(row*5+j*3))
+    }
+  }
+  box(scene,0x62351e,1050,252,-230,5,72,5)
+  ball(scene,brass,1050,289,-230,5)
+  const flag=new T.Shape()
+  flag.moveTo(0,0)
+  flag.bezierCurveTo(22,8,38,-10,65,-3)
+  flag.lineTo(49,-20)
+  flag.lineTo(65,-35)
+  flag.bezierCurveTo(45,-43,23,-25,0,-35)
+  mesh(scene,new T.ShapeGeometry(flag),0xf52818,1052,284,-226)
+  for(const [x,y,w] of [[982,224,22],[1010,257,16],[1128,230,23],[1160,194,18]])
+    label(scene,'✦',x,y,12,w*1.4,w,'#ff9500')
+  const dial=group(scene,538,73,151)
+  dial.scale.setScalar(.49)
+  ball(dial,brass,0,0,0,112,112,26)
+  mesh(dial,new T.CircleGeometry(101,128),white,0,0,27)
+  ring(dial,brass,0,0,24,105,8)
+  ring(dial,pine,0,0,28,96,1.5)
+  for(let n=0;n<48;n++){
+    const tick=group(dial,0,0,29)
+    tick.rotation.z=n*Math.PI/24
+    box(tick,pine,0,88,0,n%4?1.6:3,n%4?6:12,1)
+    if(n%12===0)label(dial,'NWSE'[n/12],-69*Math.sin(tick.rotation.z),69*Math.cos(tick.rotation.z),30,34,22,'#16463e')
+  }
+  const needle=group(dial,0,0,36)
+  needle.rotation.z=-1.24
+  for(const d of [-1,1]){
+    const tip=mesh(needle,new T.ConeGeometry(17,78,4),d>0?0xef3021:pine,0,d*39,0)
+    if(d<0)tip.rotation.z=Math.PI
+  }
+  ball(dial,brass,0,0,53,12)
+}
 if(i==3){guy(512,21,.94,3,-.18,.27);shadow(543,211);guy(793,18,.69,5,.12,-.09);shadow(790,149);banana(scene,774,91,95,.04);let b=group(scene,1030,141,0);b.rotation.z=-.1;b.rotation.y=-.2;box(b,0x97512b,0,0,0,198,235,14);box(b,white,0,0,9,179,217,5);box(b,steel,0,109,18,89,24,9);for(let y of [-68,-4,60]){banana(b,-40,y,24);tube(b,green,6,[15,y,23],[34,y-14,23],[65,y+19,23])}}
 if(cover)break
 r.render(scene,cam);let out=document.createElement('canvas');out.width=2400;out.height=600;out.style.width='1200px';out.getContext('2d').drawImage(r.domElement,0,0);section.append(out)}

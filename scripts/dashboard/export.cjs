@@ -3,7 +3,7 @@ const {chromium}=require('playwright'),fs=require('fs')
 const b=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']})
 try{const p=await b.newPage()
 const key='dashboard'
-await p.goto('http://localhost:8027/scripts/dashboard/')
+await p.goto(new URL('scripts/dashboard/',process.argv[2] || 'http://localhost:8027/').href)
 let [url,w]=await p.evaluate(()=>{
 let c=document.querySelector('canvas'),ctx=c.getContext('2d'),a=ctx.getImageData(0,0,c.width,c.height).data,l=c.width,r=0
 for(let j=3;j<a.length;j+=4)if(a[j]>1){let x=((j-3)/4)%c.width;l=Math.min(l,x);r=Math.max(r,x)}
