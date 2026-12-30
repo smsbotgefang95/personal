@@ -98,3 +98,39 @@
     margin-bottom: 5px;
   }
 }
+
+/* Two photo-booth close-ups, with the second guest hanging upside down. */
+#le-journal[data-view="timeline"] #le-cover {
+  --print: min(19cqw, 222px);
+  display: grid;
+  grid-template-columns: 1fr repeat(2, var(--print));
+  gap: 0;
+  padding-block: min(2cqw, 24px);
+  padding-right: 8cqw;
+  & #le-heading { order: -1; }
+  &::before, &::after {
+    content: "";
+    box-sizing: border-box;
+    width: var(--print);
+    height: var(--print);
+    border: calc(var(--print) * .045) solid #fff9e8;
+    border-bottom-width: calc(var(--print) * .12);
+    border-radius: 3%;
+    box-shadow: 0 3px 0 #ba996d, 0 6px 12px #18373122;
+    background: var(--cover-art) 20% 61% / 268% auto no-repeat;
+    transform: rotate(-9deg);
+  }
+  &::after {
+    background-position: 73% 34%;
+    background-size: 326% auto;
+    transform: rotate(191deg);
+    z-index: 0;
+  }
+  @container (max-width: 700px) {
+    --print: 35cqw;
+    grid-template-columns: repeat(2, var(--print));
+    justify-content: center;
+    padding: 14px 0 5cqw;
+    & #le-heading { grid-column: 1 / -1; margin: 0 -10cqw 5cqw; }
+  }
+}
