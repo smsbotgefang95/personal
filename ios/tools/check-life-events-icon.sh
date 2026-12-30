@@ -10,6 +10,12 @@ if [ "${1:-}" = --apply ]; then
 fi
 [ "$#" = 1 ] || { echo "Usage: $0 [--apply] CHECKOUT_ROOT" >&2; exit 2; }
 cd "$1/ios/LifeEvents"
+for retired in Assets.xcassets/AppIcon.appiconset SoftGold.svg SoftGoldIcon.sha256; do
+    if [ -e "$retired" ]; then
+        echo "Retired Life Compass artwork found: $retired" >&2
+        exit 1
+    fi
+done
 project=../LifeEvents.xcodeproj/project.pbxproj
 awk '/ASSETCATALOG_COMPILER_APPICON_NAME[[:space:]]*=/ {
     count++
