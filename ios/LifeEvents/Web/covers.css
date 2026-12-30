@@ -101,7 +101,7 @@
   }
 }
 #le-journal[data-view="sync"] #le-cover {
-  --cover-art: url("life-banners/sync-ballet.png");
+  --cover-art: url("life-banners/sync-ballet.png?v=happy1");
   background: radial-gradient(ellipse at 48% 60%, #fff8da, #fff1ea 55%, #fbe2dd);
   &::after { height: clamp(190px, 26cqw, 300px); }
   @container (max-width: 700px) {
