@@ -24,6 +24,7 @@
   --book: Georgia, 'Songti SC', serif;
   --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', system-ui, sans-serif;
   --reading-size: 16px;
+  --section-size: 22px;
   --gutter: clamp(20px, 3.5cqw, 36px);
   --title: var(--book);
   --radius: 15px;
@@ -471,7 +472,7 @@
 }
 #le-journal .le-note {
   margin-top: 7px;
-  font-size: 14px;
+  font-size: var(--reading-size);
   line-height: 1.64;
   color: var(--body);
   white-space: pre-line;
@@ -725,7 +726,7 @@
 }
 #le-journal .le-compact .le-quote {
   display: block;
-  font-size: 14px;
+  font-size: var(--reading-size);
   color: var(--body);
   line-height: 1.55;
   margin-top: 4px;
@@ -1049,9 +1050,6 @@
     font-size: 11.5px;
     padding: 4px 7px;
   }
-  #le-journal .le-note {
-    font-size: 13.5px;
-  }
   #le-journal .le-kicker {
     letter-spacing: 0.8px;
   }
@@ -1361,7 +1359,6 @@
     inset: -5px 0 -5px;
   }
   #le-journal .le-story .le-note {
-    font-size: 15px;
     line-height: 1.6;
     letter-spacing: -0.12px;
     margin: 7px 0 0;
@@ -1531,7 +1528,6 @@
     font-size: 16px;
   }
   #le-journal .le-compact .le-quote {
-    font-size: 15px;
     line-height: 1.58;
   }
   #le-journal .le-headrow {
@@ -1671,9 +1667,6 @@
     }
     #le-journal .le-story .le-date small {
       letter-spacing: 0.3px;
-    }
-    #le-journal .le-story .le-note {
-      font-size: 14px;
     }
     #le-journal .le-peers .le-person {
       font-size: 12.5px;
@@ -1892,7 +1885,7 @@ body {
     pointer-events: none;
   }
   #le-journal .le-story button.le-texttap {
-    font: 15px/1.6 var(--sans);
+    font: var(--reading-size)/1.6 var(--sans);
     margin: 6px 0;
     color: var(--body);
   }
@@ -2022,7 +2015,7 @@ body {
 #le-journal:is([data-view='timeline'],[data-view='untagged']) .le-stream .le-story h3 {
   font-family: Georgia, "Life Song", "Songti SC", serif;
   font-weight: 700;
-  font-size: 19px;
+  font-size: var(--section-size);
   line-height: 1.3;
   letter-spacing: normal;
   overflow-wrap: anywhere;
@@ -2036,7 +2029,7 @@ body {
 }
 #le-journal .le-detail > h2,
 #le-journal .le-detail > .le-entry-text > h2 {
-  font-size: 17px;
+  font-size: var(--section-size);
 }
 #le-journal .le-detail.le-prose > h2,
 #le-journal .le-detail.le-prose > .le-entry-text > h2 {
@@ -3253,9 +3246,9 @@ body {
 #le-journal .lc-disclosure[open] > summary > .le-i { transform:rotate(180deg) }
 #le-journal .lc-disclosure > summary small { display:block; font-weight:400; color:var(--sub); margin-top:3px }
 #le-journal .lc-tool, #le-journal .lc-links > .le-link { border-bottom:1px solid var(--edge) }
-#le-journal .lc-tool { font-size:17px; min-height:58px; color:var(--ink) }
+#le-journal .lc-tool { font-size:var(--reading-size); min-height:58px; color:var(--ink) }
 #le-journal .lc-tool span { flex:1 }
-#le-journal .lc-plan-heading { font:600 21px/1.3 var(--book); color:var(--section-heading); margin:24px 0 4px }
+#le-journal .lc-plan-heading { font:600 var(--section-size)/1.3 var(--book); color:var(--section-heading); margin:24px 0 4px }
 #le-journal .lc-plan-group:first-child .lc-plan-heading { margin-top:0 }
 #le-journal .lc-plan-group .lc-tool { min-height:50px }
 #le-journal .lc-strategy { white-space:pre-wrap; overflow-wrap:anywhere }
@@ -3357,15 +3350,9 @@ body {
 }
 #le-journal .le-detail .le-note,
 #le-journal .le-field .le-rich {
-  font-size: 15px;
+  font-size: var(--reading-size);
   line-height: 1.75;
   color: var(--body);
-}
-@media (max-width: 759px) {
-  #le-journal .le-detail .le-note,
-  #le-journal .le-field .le-rich {
-    font-size: 16px;
-  }
 }
 #le-journal .le-rich > .le-blank-row { line-height:var(--journal-gap); margin:0 }
 #le-journal .le-rich > .le-blank-row + .le-blank-row { height:0; line-height:0 }
@@ -3447,7 +3434,7 @@ body {
 #le-journal[data-page-editor] #le-editor input[name=title]::placeholder { color:light-dark(#89898f,#aaaab0) }
 #le-journal[data-page-editor] .le-field:has(>:is(.le-note-editor,textarea[name=notes])) { gap:0 }
 #le-journal[data-page-editor] #le-editor :is(.le-note-editor,textarea[name=notes]) {
-  display:block; min-height:calc(100dvh - 195px); max-height:none; resize:none; overflow:visible; position:relative;
+  font-size:var(--reading-size); display:block; min-height:calc(100dvh - 195px); max-height:none; resize:none; overflow:visible; position:relative;
 }
 #le-journal[data-page-editor] :is(.le-note-editor,textarea[name=notes])[data-empty]:not(:has(ul, ol))::before {
   content:'Start writing…'; position:absolute; pointer-events:none; color:light-dark(#aaaab1,#909098);
@@ -3814,13 +3801,10 @@ body {
 #le-journal .le-story [data-timeline-body] {
   display:block; min-width:0; min-height:1.6em; cursor:text; user-select:text;
   -webkit-user-select:text; white-space:pre-wrap; overflow-wrap:anywhere;
-  outline:none; caret-color:var(--accent); font:15px/1.6 var(--sans); margin:6px 0;
+  outline:none; caret-color:var(--accent); font:var(--reading-size)/1.6 var(--sans); margin:6px 0;
 }
 #le-journal .le-direct-tools [data-do=save] { background:var(--solid-accent); color:var(--on-tangerine); border-radius:50% }
 #le-journal .le-direct-tools .le-format button { touch-action:manipulation }
-@media(max-width:759px) {
-  #le-journal .le-story [data-timeline-body] { font-size:16px }
-}
 
 #le-journal[data-view='timeline'] .le-story-heading + .le-note:has(> .le-review-question:first-child) {
   margin-top: 1px;
@@ -3845,13 +3829,13 @@ body {
 #le-journal .le-new-note #le-editor input[name=title] {
   min-height:var(--draft-title-height);
   padding:0;
-  font:700 19px/1.3 Georgia, "Life Song", "Songti SC", serif;
+  font:700 var(--section-size)/1.3 Georgia, "Life Song", "Songti SC", serif;
 }
 #le-journal .le-new-note #le-editor :is(.le-note-editor,textarea[name=notes]) {
   padding:0;
   margin-top:7px;
   min-height:1.6em;
-  font:400 15px/1.6 var(--sans);
+  font:400 var(--reading-size)/1.6 var(--sans);
   color:var(--body);
 }
 
@@ -3915,7 +3899,7 @@ body {
 #le-journal .annual-review summary::-webkit-details-marker { display:none }
 #le-journal .annual-review summary::before { content:'+'; float:right; color:var(--pine) }
 #le-journal .annual-review details[open] summary::before { content:'−' }
-#le-journal .annual-text { white-space:pre-wrap; line-height:1.55 }
+#le-journal .annual-text { font-size:var(--reading-size); white-space:pre-wrap; line-height:1.55 }
 @media(max-width:740px){
   #le-journal .annual-review { display:block }
   #le-journal .annual-areas { flex-direction:row; overflow-x:auto; margin-bottom:16px }
@@ -3983,7 +3967,7 @@ body {
 #le-journal .ws-page .le-split, #le-journal .ws-nav { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px }
 #le-journal .ws-nav button { min-height:44px; font-size:15px; gap:3px }
 #le-journal .ws-nav button:disabled { opacity:.45; cursor:default }
-#le-journal .ws-page h2, #le-journal .ws-page h3 { font:600 22px/1.3 var(--book); margin:0 }
+#le-journal .ws-page h2, #le-journal .ws-page h3 { font:600 var(--section-size)/1.3 var(--book); margin:0 }
 #le-journal .ws-page [data-tone] { --score:var(--status-green) }
 #le-journal .ws-page [data-tone=attention] { --score:var(--status-yellow) }
 #le-journal .ws-page [data-tone=low] { --score:var(--status-red) }
