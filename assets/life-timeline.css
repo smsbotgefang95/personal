@@ -3020,6 +3020,9 @@ body {
   min-width: 0;
   border-bottom: 0;
 }
+#le-journal .le-person-row .le-name {
+  font-weight: 400;
+}
 #le-journal .le-person-row .le-copy {
   min-width: 0;
   overflow-wrap: anywhere;
