@@ -4124,6 +4124,19 @@ for(const phone of [true,false]){
     field('wishType','Want to do')
     await click('drSave')
     assert.equal(data().dreams[added].wishType,'Want to do')
+    for(const [title,year] of [['Visit Rome','2027'],['Visit Tokyo','2032'],['Learn pottery','']]){
+      await click('drNew')
+      field('title',title)
+      field('wishTarget',year)
+      await click('drSave')
+    }
+    const titles=()=>Array.from(page().querySelectorAll('section .dr-wish strong'),el=>el.textContent)
+    const expected=['Visit Rome','Learn <b>Italian</b>','Visit Tokyo','Learn pottery','Paint outside']
+    assert.deepEqual(titles(),expected)
+    filterYear('2027')
+    assert.deepEqual(titles(),['Visit Rome'])
+    filterYear('')
+    assert.deepEqual(titles(),expected)
   })
   test('Dream library, age ranges and timeline keep source records intact '+phone,async t=>{
     const {select,click,field,data,bridge,action}=await screen(t,phone)

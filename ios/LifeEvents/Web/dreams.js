@@ -234,7 +234,11 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     const yearOf=x=>target(x).match(/^(\d{4})(?:-\d{2}-\d{2})?$/)?.[1]||'none'
     const years=[...new Set(pendingWishes.map(yearOf))].sort()
     const selected=years.includes(state.wishYear)?state.wishYear:''
-    const wishes=pendingWishes.filter(x=>!selected||yearOf(x)===selected)
+    const wishes=selected?pendingWishes.filter(x=>yearOf(x)===selected):pendingWishes
+    if(!selected){
+      const rank=new Map(years.map((year,index)=>[year,index]))
+      wishes.sort((a,b)=>rank.get(yearOf(a))-rank.get(yearOf(b)))
+    }
     const filter='<select id="dr-year" class="le-select" aria-label="Filter by target year"><option value="">All years</option>'+
       years.map(y=>'<option value="'+y+'"'+(y===selected?' selected':'')+'>'+(y==='none'?'No year':y)+'</option>').join('')+'</select>'
     const done=all.filter(complete).sort((a,b)=>finishedOn(b).localeCompare(finishedOn(a)))
