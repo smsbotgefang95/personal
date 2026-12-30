@@ -11158,7 +11158,7 @@ window.CompassFlow = (() => {
   const ac = (a) =>
     `--dot:${areaPaint(a)[0]};--tint:light-dark(${areaPaint(a)[1]},${areaPaint(a)[2]})`
   const primaryTabs = {today:'Today',dashboard:'Compass',timeline:'Journal'}
-  const navs = {...primaryTabs,areas:'Life Areas',people:'People'}
+  const navs = {...primaryTabs,areas:'Life Areas',people:'People',sync:'Journal sync'}
   const uniq = (arr) => [...new Set(arr)]
   const num = (n, noun, pl = noun + 's') => n + ' ' + (n === 1 ? noun : pl)
   const memories = (n) => num(n, 'memory', 'memories')
@@ -15565,7 +15565,7 @@ window.CompassFlow = (() => {
     $('.le-tools').innerHTML = editor
       ? (v === 'edit' && isJournalEditor() ? btn('askDelete', 'Delete', 'le-header-link le-delete') : '') +
         btn('save', isJournalEditor() ? 'Done' : v === 'new' ? 'Add' : 'Save', 'le-header-link le-header-save')
-      : v === 'search' || v === 'sync' || v === 'merge'
+      : v === 'search' || v === 'merge'
         ? ''
         : child
           ? iconBtn('search', 'search', 'Search journal', '', 21)
@@ -15574,7 +15574,7 @@ window.CompassFlow = (() => {
             (!browser ? btn('tagManager', pageIcon('tags', 20), 'le-icon', '', 'aria-label="Tags" title="Tags"' +
               (tagList ? ' aria-current="page"' : '')) : '') +
             iconBtn('people','people','People','',20) +
-            iconBtn('sync', 'sync', 'Journal sync', '', 20) +
+            iconBtn('sync', 'sync', navs.sync, '', 20, 'le-icon', v === 'sync' ? 'aria-current="page"' : '') +
             iconBtn('compose','plus','New entry','',22,'le-add','title="New entry"') +
             iconBtn('search', 'search', 'Search journal', '', 22)
   }
@@ -18262,7 +18262,6 @@ window.CompassFlow = (() => {
           change('merge', value, 'people')
           state.rename = action === 'rename'
           break
-        case 'sync':
         case 'entryHistory':
         case 'read':
         case 'untagged':
