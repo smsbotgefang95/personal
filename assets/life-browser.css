@@ -433,11 +433,12 @@ body:has(#le-journal[hidden]) #web-save-text { display:none }
 /* Crop the reader from Compass and align the open book over the compass. */
 #le-journal[data-view="timeline"] #le-cover {
   --scene: min(49cqw, 572px);
-  @container (min-width: 900px) {
-    &::before, &::after { translate: -4cqw 0; }
-  }
   display: grid;
   grid-template-columns: 1fr var(--scene);
+  @container (min-width: 900px) {
+    grid-template-columns: auto 1fr;
+    &::before, &::after { justify-self: center; }
+  }
   &::before, &::after {
     content: "";
     grid-area: 1 / 2;
