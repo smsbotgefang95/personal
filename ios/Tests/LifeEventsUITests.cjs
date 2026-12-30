@@ -10261,8 +10261,9 @@ test('People directory sync keeps independent changes and flags competing photos
 
 for(const phone of [true,false])test('Yearly Review preserves notes and saves optional reflections '+phone,async t=>{
   const {click,select,action,data,remote}=await screen(t,phone)
+  const suffix='\n\nLooking Ahead\n\nContinue\nWalk\n\nStop\nLate nights\n\nStart\nRead\nMore'
   await remote(d=>{
-    d.reflections['2024']='Existing reflection'
+    d.reflections['2024']='Existing reflection'+suffix
     d.reflections['2024-04']='Monthly'
     const plan=(id,start,title)=>({id,start,goals:[{id:'g',title,tactics:[
       {id:'t',title:'Weekly walk',frequency:'weekly',weeks:[1,2],completedWeeks:[1]}]}]})
@@ -10283,11 +10284,11 @@ for(const phone of [true,false])test('Yearly Review preserves notes and saves op
   changeControl(select('[name=accomplished]'),'Finish a book')
   changeControl(select('[name=learned]'),'Small steps')
   changeControl(select('[name=next]'),'Read daily')
-  changeControl(select('[name=ahead0]'),'Walk')
-  changeControl(select('[name=ahead2]'),'Read')
+  assert.equal(select('#year-writing [name^=ahead], .year-ahead'),null)
+  assert.doesNotMatch(select('#year-writing').textContent,/Looking Ahead|Late nights/)
   await click('saveYear','2024')
   assert.equal(data().reflections['2024-04'],'Monthly')
-  assert.match(data().reflections['2024'],/Existing reflection[\s\S]*Read$/)
+  assert.ok(data().reflections['2024'].endsWith('Existing reflection'+suffix))
   assert.deepEqual(copy(data().events),original.events)
   await click('legacyTool',['compare'])
   await click('back')
@@ -10295,9 +10296,6 @@ for(const phone of [true,false])test('Yearly Review preserves notes and saves op
   assert.equal(select('[name=learned]').value,'Small steps')
   assert.equal(select('[name=next]').value,'Read daily')
   assert.equal(select('[name=thoughts]').value,'Existing reflection')
-  assert.equal(select('[name=ahead0]').value,'Walk')
-  assert.equal(select('[name=ahead1]').value,'')
-  assert.equal(select('[name=ahead2]').value,'Read')
   changeControl(select('[name=thoughts]'),'Unsaved')
   changeControl(select('#le-year'),'2020')
   assert.equal(select('[name=thoughts]').value,'')
@@ -10308,4 +10306,27 @@ for(const phone of [true,false])test('Yearly Review preserves notes and saves op
   assert.equal(select('[name=thoughts]').value,'Unsaved')
   assert.deepEqual(copy(data().events),original.events)
   await new Promise(resolve=>setImmediate(resolve))
+})
+
+test('Yearly Review carries older unsaved Looking Ahead answers through a draft restart',async t=>{
+  const id='form:year:2024'
+  const initial=['thoughts','ahead0','ahead1','ahead2'].map(name=>[name,'',null])
+  const controls=copy(initial)
+  controls[0][1]='Old draft'
+  controls[1][1]='Walk'
+  controls[3][1]='Read'
+  const drafts=JSON.stringify({[id]:{id,initial,fields:{controls},areas:[],originalAreas:[]}})
+  const first=await screen(t,true,drafts)
+  await first.click('year')
+  changeControl(first.select('#le-year'),'2024')
+  assert.equal(first.select('[name=thoughts]').value,'Old draft')
+  changeControl(first.select('[name=learned]'),'Small steps')
+  await new Promise(resolve=>setImmediate(resolve))
+  const resumed=await screen(t,true,first.bridge.drafts)
+  await resumed.click('year')
+  changeControl(resumed.select('#le-year'),'2024')
+  assert.equal(resumed.select('[name=learned]').value,'Small steps')
+  assert.equal(resumed.select('[name=ahead0]'),null)
+  await resumed.click('saveYear','2024')
+  assert.ok(resumed.data().reflections['2024'].endsWith('Old draft\n\nLooking Ahead\n\nContinue\nWalk\n\nStop\n\n\nStart\nRead'))
 })

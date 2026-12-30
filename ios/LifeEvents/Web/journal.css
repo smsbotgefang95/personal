@@ -4294,6 +4294,5 @@ body {
 
 #le-journal #year-writing { margin:28px 0; gap:14px }
 #le-journal #year-writing h3 { margin:0 0 6px }
-#le-journal .year-ahead { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr)); gap:14px }
 #le-journal #year-writing textarea { width:100%; min-width:0; resize:vertical }
 #le-journal #year-writing button { justify-self:start }

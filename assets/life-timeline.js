@@ -13345,11 +13345,18 @@ window.CompassFlow = (() => {
     form.dataset.localForm=key
     const old=drafts[key]
     const fields=()=>Array.from(form.elements).filter(el=>el.name && el.type!=='search' && el.type!=='button')
+    // Keep the old yearly draft shape without rendering retired fields.
+    if(form.id==='year-writing')form.legacyAhead=yearParts(form.originalText||'').slice(1)
     const snapshot=()=>fields().map(el=>[el.name,el.value,el.checked??null])
+      .concat((form.legacyAhead||[]).map((value,i)=>['ahead'+i,value,null]))
     const initial=snapshot()
     function restore(saved){
       const seen=new Map()
       for(const [name,value,checked] of saved.fields.controls){
+        if(form.legacyAhead && /^ahead[012]$/.test(name)){
+          form.legacyAhead[Number(name.at(-1))]=value
+          continue
+        }
         const index=seen.get(name)||0
         seen.set(name,index+1)
         const controls=fields().filter(el=>el.name===name)
@@ -14664,7 +14671,7 @@ window.CompassFlow = (() => {
     return match?[match[1],match[2],match[3],match[4]||'']:['','','',note]
   }
   function yearWriting(year){
-    const [note,...ahead]=yearParts(reflections[year]||'')
+    const [note]=yearParts(reflections[year]||'')
     const [accomplished,learned,next,earlier]=yearAnswers(note)
     const priorDraft=drafts['form:year:'+year]?.fields?.controls?.some(([name,value])=>name==='thoughts' && value)
     return `<form id="year-writing" class="le-form">
@@ -14673,10 +14680,6 @@ window.CompassFlow = (() => {
       <label ${earlier||priorDraft?'class="le-field"':'hidden'}>Earlier reflection
         <textarea name="thoughts" rows="3">
 ${esc(earlier)}</textarea></label>
-      <h3>Looking Ahead</h3>
-      <div class="year-ahead">${yearLabels.map((name,i)=>`<label class="le-field">${name}
-        <textarea name="ahead${i}" rows="3">
-${esc(ahead[i])}</textarea></label>`).join('')}</div>
       ${btn('saveYear','Save reflection','le-go',year)}
     </form>`
   }
@@ -14686,11 +14689,16 @@ ${esc(ahead[i])}</textarea></label>`).join('')}</div>
     const fields=[...form.querySelectorAll('textarea')]
     const values=fields.map(el=>el.value)
     const answers=values.slice(0,3)
-    const [earlier,...ahead]=values.slice(3)
+    const earlier=values[3], ahead=form.legacyAhead
     const note=answers.some(Boolean)
       ? yearQuestions.map(([,q],i)=>q+'\n'+answers[i]).join('\n\n')+(earlier?'\n\nEarlier reflection\n'+earlier:'')
       : earlier
-    const text=ahead.some(Boolean)?note+'\n\nLooking Ahead'+yearLabels.map((name,i)=>'\n\n'+name+'\n'+ahead[i]).join(''):note
+    // Preserve the original suffix verbatim unless restoring a different older draft.
+    const original=form.originalText||''
+    const [oldNote,...savedAhead]=yearParts(original)
+    const suffix=Journal.equal(savedAhead,ahead)?original.slice(oldNote.length):
+      '\n\nLooking Ahead'+yearLabels.map((name,i)=>'\n\n'+name+'\n'+ahead[i]).join('')
+    const text=note+suffix
     if(!Journal.equal(yearParts(text),[note,...ahead]) || !Journal.equal(yearAnswers(note),values.slice(0,4)))
       return writingStatus(form,'Please reword the repeated question or section heading before saving.')
     const before=form.originalText
