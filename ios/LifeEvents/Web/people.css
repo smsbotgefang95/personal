@@ -242,7 +242,7 @@ dialog.lp-browser {
   padding: 20px;
   border: none;
   border-radius: 20px;
-  font: 15px/1.4 system-ui;
+  font: var(--reading-font, 400 16px/1.6 system-ui);
   overflow: hidden;
 }
 .lp-browser[open] { display: grid; grid-template-rows: auto auto auto minmax(0,1fr); gap: 12px }
@@ -355,7 +355,7 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
   --accent: var(--pine, #e56712);
   --tint: var(--shade, light-dark(#fdefe7,#242421));
   --line: light-dark(#dce6e0,#41514c);
-  font: 15px/1.4 system-ui;
+  font: var(--reading-font, 400 16px/1.6 system-ui);
 }
 .tm-browse .lp-tools { margin-block: 12px }
 .tm-popular { border-top: 1px solid var(--line); padding-bottom: 12px }
