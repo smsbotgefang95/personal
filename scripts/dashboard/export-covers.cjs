@@ -5,6 +5,7 @@ const fs=require('node:fs')
   const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']})
   try {
     for(const key of ['timeline','review','areas','people','tags','sync']){
+      if(process.argv[3] && process.argv[3]!==key)continue
       const page=await browser.newPage()
       try {
         const errors=[]
