@@ -86,8 +86,8 @@ function completedRatings(level='Deep') {
   const r=create('2026-12-19',level)
   r.overall=7
   for(const {id} of areas) {
-    r.scores[id]=id==='career'?0:8
-    r.dimensions[id]=[0,5,6,7,null,2]
+    r.scores[id]=id==='career'?1:8
+    r.dimensions[id]=[1,5,6,7,null,2]
     r.alignment[id]=6
     r.progress[id]='Stable'
     r.priority[id]=id==='career'?'High':'Medium'
@@ -104,7 +104,7 @@ function openDraft(draft,records=[]) {
 test('in-progress Deep step 15 shows ratings first and preserves previously typed answers',()=>{
   const draft={...completedRatings(),step:14,values:'Learn every day',goals:'Write a book'}
   const prior={...completedRatings(),id:'assess-prior',date:'2026-09-30'}
-  prior.scores.career=3
+  prior.scores.career=4
   const before=JSON.stringify(draft)
   const results=openDraft(draft,[prior])
   assert.match(results,/Step 15 of 18/)
@@ -139,7 +139,7 @@ test('Full results follow applicable areas, drop hidden scores and never bypass 
 })
 
 test('Life wheel matches wedge and number colors at score boundaries',()=>{
-  for (const [value,color] of [[0,'la-low'],[3,'la-low'],[4,'la-mid'],[5,'la-mid'],[6,'la-mid'],[7,'la-mid'],[8,'status-green'],[10,'status-green']]) {
+  for (const [value,color] of [[1,'la-low'],[3,'la-low'],[4,'la-mid'],[5,'la-mid'],[6,'la-mid'],[7,'la-mid'],[8,'status-green'],[10,'status-green']]) {
     const draft={...completedRatings(),step:14}
     for (const id of Object.keys(draft.scores)) draft.scores[id]=value
     const html=openDraft(draft)
@@ -179,4 +179,46 @@ test('Health & Fitness details color the area, average, alignment and five activ
   const details=openDraft(draft).split('<summary>Health & Fitness · ')[1].split('</details>')[0]
   const yellow=[...details.matchAll(/style="color:var\(--la-mid\)">([^<]+)<\/span>/g)]
   assert.deepEqual(yellow.map(match=>match[1]),['7/10','6.8','7','7','7','7','6','7'])
+})
+
+test('Every rating control offers 1 through 10 and optional ratings retain N/A',()=>{
+  const expected=Array.from({length:10},(_,i)=>String(i+1))
+  for(const level of ['Quick','Full','Deep']) {
+    const draft=completedRatings(level)
+    const overall=openDraft(draft)
+    assert.deepEqual([...overall.matchAll(/data-la="rate:(\d+)"/g)].map(m=>m[1]),expected)
+    assert.match(overall,/1 · Completely dissatisfied/)
+    assert.match(overall,/10 · Completely satisfied/)
+    let count=0
+    for(let step=1;step<=(level==='Quick'?1:13);step++) {
+      const html=openDraft({...draft,step})
+      for(const [,options] of html.matchAll(/<select name="(?:scores|dimensions|alignment):[^>]+>(.*?)<\/select>/g)) {
+        assert.deepEqual([...options.matchAll(/value="([^"]*)"/g)].map(m=>m[1]),['',...expected,'na'])
+        count++
+      }
+    }
+    assert.equal(count,level==='Quick'?12:12+71+12)
+  }
+})
+
+test('Saved zeros still render and count while unfinished zeros require a new choice',()=>{
+  const record=completedRatings()
+  delete record.step
+  record.overall=0
+  record.scores.health=0
+  record.dimensions.health=[0,null,4,4,4,8]
+  record.alignment.health=0
+  const before=JSON.stringify(record)
+  const root={querySelector:()=>null}
+  target.window.LifeAssessment.mount(root,{today:record.date,records:[record],openId:record.id})
+  assert.match(root.innerHTML,/Saved · Deep/)
+  assert.match(root.innerHTML,/la-low\)">0 \/ 10/)
+  assert.match(root.innerHTML,/Average <span[^>]+>4.0<\/span> · Alignment <span[^>]+>0<\/span>/)
+  const draft={...JSON.parse(before),step:14}
+  assert.match(openDraft(draft),/Previous rating was 0/)
+  draft.overall=1
+  assert.match(openDraft(draft),/Choose \(previously 0\)/)
+  draft.scores.health=1
+  assert.equal(openDraft(draft).split('Choose (previously 0)').length-1,2)
+  assert.equal(JSON.stringify(record),before)
 })
