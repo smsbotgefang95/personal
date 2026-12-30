@@ -80,3 +80,22 @@
     margin-inline: auto;
   }
 }
+
+/* Settings illustrations share the standard responsive cover layout. */
+#le-journal[data-view="people"] #le-cover { --cover-art: url("life-banners/people.webp"); }
+#le-journal[data-view="areas"] #le-cover { --cover-art: url("life-banners/areas.webp"); }
+#le-journal[data-view="tagManager"] #le-cover { --cover-art: url("life-banners/tags.webp"); }
+#le-journal[data-view="sync"] #le-cover { --cover-art: url("life-banners/sync.webp"); }
+#le-journal:is([data-view="people"], [data-view="areas"], [data-view="tagManager"], [data-view="sync"]) #le-cover {
+  --cover-title: #193f39;
+  --cover-edge: #e7e7e7;
+  & #le-heading::before {
+    content: "Settings";
+    display: block;
+    color: #357064;
+    font: 700 11px/1.5 system-ui, sans-serif;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    margin-bottom: 5px;
+  }
+}
