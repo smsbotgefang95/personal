@@ -414,7 +414,7 @@ body:has(#le-journal[hidden]) #web-save-text { display:none }
   }
   &::after {
     z-index: 0;
-    background: url("life-banners/journal-thought.svg?v=a199822c443b") center / contain no-repeat;
+    background: url("life-banners/journal-thought.svg?v=d7c80ffd58e1") center / contain no-repeat;
   }
   @container (max-width: 700px) {
     --scene: 88cqw;
