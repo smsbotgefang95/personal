@@ -4371,9 +4371,21 @@ for (const phone of [true, false]) test('People row Edit with and without memori
     filter.value = value
     filter.dispatchEvent(new filter.ownerDocument.defaultView.Event('input', {bubbles:true}))
   }
+  const frequent = select('#le-directory details')
+  assert.ok(frequent.open)
+  assert.ok(!frequent.querySelector('[data-value="Alex Example"]'))
+  frequent.open = false
+  typeName('in-law')
+  assert.equal(select('#le-directory mark').textContent, 'In-law')
+  assert.ok(!select('#le-directory details'))
+  typeName('[')
+  assert.match(select('#le-directory').textContent, /No matching names/)
+  typeName('')
+  assert.equal(select('#le-directory details').open, false)
   typeName('  aLeX ')
   assert.ok(action('rename','Alex Example'))
   assert.ok(!action('rename','小林'))
+  assert.equal(select('#le-directory .le-name mark').textContent, 'Alex')
   typeName('林')
   assert.ok(action('rename','小林'))
   assert.ok(!action('rename','Alex Example'))
