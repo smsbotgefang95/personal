@@ -134,7 +134,9 @@
 #le-journal .le-logo svg {
   width: 32px;
   height: 32px;
-  color: var(--status-green);
+  /* Keep the Soft Gold leaves legible on dark surfaces. */
+  background: light-dark(transparent, #faf4e8);
+  border-radius: 22%;
 }
 #le-journal nav {
   align-self: stretch;
@@ -186,14 +188,6 @@
 #le-journal .le-tools {
   gap: 14px;
 }
-#le-journal .le-tools > .le-icon {
-  color: var(--ink);
-}
-#le-journal .le-tools [data-do=tagManager] svg { color:var(--tangerine) }
-#le-journal .le-tools [data-do=people] .le-i { color:light-dark(#b3245e,#ff95bf) }
-#le-journal .le-tools [data-do=sync] .le-i { color:var(--section-heading) }
-#le-journal .le-tools [data-do=marks] .le-i { color:var(--tangerine) }
-#le-journal .le-tools [data-do=search] .le-i { color:light-dark(#135fca,#80baff) }
 #le-journal .le-go {
   background: var(--pine);
   color: var(--on-tangerine);
@@ -1617,7 +1611,7 @@
     order: 0;
     flex: none;
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     align-items: center;
     gap: 0;
     padding: 7px 5px 0;
@@ -1646,6 +1640,7 @@
     display: none;
   }
   #le-journal nav button[aria-current] { background:var(--shade) }
+  #le-journal > nav[aria-label="Journal"] button[data-do] .le-i { color:inherit }
   #le-journal nav button[aria-current] .le-i {
     stroke-width: 2.05;
   }
@@ -3159,17 +3154,17 @@ body {
   padding:0; background:var(--pine); color:var(--on-tangerine); border-radius:50%;
 }
 #le-journal .le-tools .le-add:hover { box-shadow:inset 0 0 0 2px var(--on-tangerine) }
+#le-journal .le-top .le-tools > :is(.le-icon,.le-add) {
+  color:light-dark(#53635e,#c8d6d1);
+}
+#le-journal .le-top .le-tools > :is(.le-icon,.le-add) svg { color:inherit }
+#le-journal .le-top .le-tools > .le-add { background:transparent }
+#le-journal .le-top .le-tools > :is(.le-icon,.le-add):is(:active,[aria-current="page"]),
+#le-journal[data-view=people] .le-top .le-tools > [data-do=people] {
+  background:light-dark(#ffefde,#53341d);
+  color:light-dark(#ac470c,#ffbe80);
+}
 @media (min-width:760px) {
-  #le-journal .le-top .le-tools > :is(.le-icon,.le-add) {
-    color:light-dark(#53635e,#c8d6d1);
-  }
-  #le-journal .le-top .le-tools > :is(.le-icon,.le-add) svg { color:inherit }
-  #le-journal .le-top .le-tools > .le-add { background:transparent }
-  #le-journal .le-top .le-tools > :is(.le-icon,.le-add):is(:active,[aria-current="page"]),
-  #le-journal[data-view=people] .le-top .le-tools > [data-do=people] {
-    background:light-dark(#ffefde,#53341d);
-    color:light-dark(#ac470c,#ffbe80);
-  }
   #le-journal .le-top nav button {
     align-self:center;
     min-height:38px;
@@ -3190,7 +3185,7 @@ body {
   #le-journal .le-top nav button { padding-inline:6px }
 }
 @media (min-width:1000px) {
-  #le-journal .le-top nav { display:grid; grid-template-columns:repeat(3,1fr); gap:12px }
+  #le-journal .le-top nav { display:grid; grid-template-columns:repeat(4,1fr); gap:4px }
 }
 #le-journal :is(.lc-tools-row,.lc-area-links) { flex-wrap:wrap; gap:4px 20px }
 #le-journal .lc-tools-row { justify-content:space-between }
@@ -3988,7 +3983,7 @@ body {
 #le-journal .ws-goal h3 { margin-bottom:9px; white-space:pre-wrap }
 #le-journal .ws-task { width:100%; padding:12px 2px; min-height:48px; display:flex; justify-content:flex-start; gap:12px; text-align:left; white-space:pre-wrap; overflow-wrap:anywhere; border-top:1px solid var(--edge); border-radius:0; font-size:16px; line-height:1.5 }
 #le-journal .ws-task span { display:grid; place-items:center; border:1.5px solid var(--pine); border-radius:6px; width:22px; height:22px; flex:none }
-#le-journal .ws-task[aria-checked=true] span { color:var(--ct); border-color:var(--status-green); background:var(--status-green) }
+#le-journal .ws-task[aria-checked=true] span { color:var(--ct); border-color:var(--pine); background:var(--pine) }
 #le-journal .ws-history p { color:var(--body); margin:4px 0 12px }
 #le-journal .ws-history > div { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:7px }
 #le-journal .ws-cell { display:grid; justify-items:center; padding:10px 0; border:1px solid transparent; border-radius:10px; background:var(--soft); color:var(--body); font-size:13px; gap:4px }

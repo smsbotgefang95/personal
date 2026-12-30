@@ -154,7 +154,7 @@ async function screen(t, phone, drafts, tagCatalog, mac = false) {
   const action = (a, v) => select(`[data-do="${a}"]${v === undefined ? '' : '[data-value="' + v + '"]'}`)
   const settle = () => new Promise((resolve) => setImmediate(resolve))
   const click = async (a, v) => {
-    if(a==='year' && !action('year'))await click('dashboard')
+    if(a==='year' && !action('year'))await click('reviews')
     if(a==='guide' && v!=='Yearly' && !action(a,v))return click('legacyTool',['guide',v])
     // Exercise retired tools through their existing action handlers, independent of Dashboard navigation.
     if (a === 'legacyTool') {
@@ -6098,7 +6098,7 @@ for(const phone of [true,false]){
     const root=select('#le-journal'), initial=copy(data())
     const actions=selector=>Array.from(root.querySelectorAll(selector),b=>b.dataset.do)
     assert.equal(root.dataset.view,'timeline')
-    assert.deepEqual(Array.from(root.querySelectorAll('nav button'),n=>n.dataset.do),['today','dashboard','timeline'])
+    assert.deepEqual(Array.from(root.querySelectorAll('nav button'),n=>n.dataset.do),['today','dashboard','reviews','timeline'])
     assert.equal(select('details[data-group=tags], .le-tag-review'),null)
     await click('areas')
     assert.ok(action('dashboard'))
@@ -6146,34 +6146,37 @@ for(const phone of [true,false]){
     assert.equal(root.hasAttribute('data-child'),false)
     assert.equal(select('nav [aria-current=page]').dataset.do,'dashboard')
     assert.equal(select('.lc-directory [data-do=dashboard]'),null)
-    assert.deepEqual(Array.from(root.querySelectorAll('.lc-plan-heading'),el=>el.textContent),['12-Week Plan','Review','Life Foundation'])
-    assert.deepEqual(actions('.lc-plan-group > button'),['twelveWeekPlan','weeklyScore','fwOpen','weeklyReview','finalReview','year','vision','values','values','lifeAssessment','drHome'])
-    assert.deepEqual(Array.from(root.querySelectorAll('.lc-tool span'),el=>el.textContent),['12-Week Plan','Weekly Plan & Scorecard','Daily Review','Weekly Review','12-Week Review','Yearly Review','Life Vision','My Core Values','My Life Principles','Life Assessment','Bucket List'])
-    const toolIcons=Array.from(root.querySelectorAll('.lc-tool'),el=>el.querySelector('svg path').getAttribute('d'))
-    assert.ok(toolIcons.every(d=>d && d!=='undefined'))
-    assert.equal(new Set(toolIcons).size,11)
-    const tools=Array.from(root.querySelectorAll('#le-content button'),b=>[b.dataset.do,b.dataset.value])
-    assert.equal(tools.length,11)
-    assert.deepEqual(tools[2],['fwOpen','fwEvening:'+balanceDate(0)])
-    assert.deepEqual(tools[5],['year',''])
-    const nested={drHome:[['drNew','']]}
-    for(const [name,value] of tools){
-      await click(name,value)
-      const view=name==='fwOpen'?'fwEvening':name==='pvEdit'?'pvEditor':name==='relationships'?'people':name
-      assert.equal(root.dataset.view,view)
-      if(value==='statement') assert.ok(action('goalEdit','vision'))
-      for(const [child,ref] of value==='statement'?[]:nested[view]||[]){
-        await click(child,ref)
-        assert.equal(root.dataset.view,child==='drNew'?'drEditor':child)
-        await click('back')
+    assert.deepEqual(actions('.lc-plan-group > button'),['twelveWeekPlan','weeklyScore','vision','values','values','lifeAssessment','drHome'])
+    const directory=()=>Array.from(root.querySelectorAll('.lc-tool'),b=>[b.dataset.do,b.dataset.value])
+    const compass=directory()
+    await click('reviews')
+    assert.equal(select('nav [aria-current=page]').dataset.do,'reviews')
+    assert.equal(root.hasAttribute('data-child'),false)
+    assert.equal(select('.lc-cycle'),null)
+    assert.deepEqual(Array.from(root.querySelectorAll('.lc-tool span'),el=>el.textContent),['Daily Review','Weekly Review','12-Week Review','Yearly Review'])
+    const reviews=directory()
+    assert.deepEqual(reviews,[['fwOpen','fwEvening:'+balanceDate(0)],['weeklyReview',''],['finalReview',''],['year','']])
+    for(const [tab,tools] of [['reviews',reviews],['dashboard',compass]]){
+      await click(tab)
+      const nested={drHome:[['drNew','']]}
+      for(const [name,value] of tools){
+        await click(name,value)
+        const view=name==='fwOpen'?'fwEvening':name==='pvEdit'?'pvEditor':name==='relationships'?'people':name
         assert.equal(root.dataset.view,view)
+        if(value==='statement') assert.ok(action('goalEdit','vision'))
+        for(const [child,ref] of value==='statement'?[]:nested[view]||[]){
+          await click(child,ref)
+          assert.equal(root.dataset.view,child==='drNew'?'drEditor':child)
+          await click('back')
+          assert.equal(root.dataset.view,view)
+        }
+        assert.ok(action('back'))
+        await click('back')
+        assert.equal(root.dataset.view,tab)
       }
-      assert.ok(action('back'))
-      await click('back')
-      assert.equal(root.dataset.view,'dashboard')
+      assert.equal(root.dataset.view,tab)
+      assert.equal(select('nav [aria-current=page]').dataset.do,tab)
     }
-    assert.equal(root.dataset.view,'dashboard')
-    assert.equal(select('nav [aria-current=page]').dataset.do,'dashboard')
     assert.equal(action('back'),null)
     assert.equal(bridge.reads,undefined)
     assert.equal(bridge.pushes.length,0)

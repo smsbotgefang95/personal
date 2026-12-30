@@ -100,7 +100,7 @@
   }
   const ac = (a) =>
     `--dot:${areaPaint(a)[0]};--tint:light-dark(${areaPaint(a)[1]},${areaPaint(a)[2]})`
-  const primaryTabs = {today:'Today',dashboard:'Compass',timeline:'Journal'}
+  const primaryTabs = {today:'Today',dashboard:'Compass',reviews:'Review',timeline:'Journal'}
   const navs = {...primaryTabs,areas:'Life Areas',people:'People'}
   const uniq = (arr) => [...new Set(arr)]
   const num = (n, noun, pl = noun + 's') => n + ' ' + (n === 1 ? noun : pl)
@@ -189,7 +189,7 @@
   const tagAreaTitle = name => areaRank.has(name) ? String(areaRank.get(name)+1).padStart(2,'0') + ' · ' + name : name
   function mountTags(container, value, required, names = tagNames()) {
     return window.JournalPeople.mount(container, {
-      tagMode: true, tagPaths: hierarchy.paths, tagAreas,
+      recentEntries: () => stories, tagMode: true, tagPaths: hierarchy.paths, tagAreas,
       paintFilter: paintTagArea, areaTitle: tagAreaTitle,
       label: required ? 'Tags (required)' : 'Tags',
       value, names,
@@ -3429,7 +3429,8 @@
     cover(stepTitles[state.view],'')
     if(state.view==='actionPlan') {
       const periods=actionPeriods.map(h=>link('vision',goalLabels[h],h)).join('')
-      return '<div class="le-length lc-directory"><div class="lc-links">'+periods+'</div>'+
+      if(reviewing)return '<div class="le-length lc-directory">'+steps+'</div>'
+    return '<div class="le-length lc-directory"><div class="lc-links">'+periods+'</div>'+
         '<h2 class="lc-plan-heading">Follow through</h2><div class="lc-links">'+
         link('fwOpen','Day & week','fwHome:'+state.asOf)+link('commitments','Commitments')+'</div></div>'
     }
@@ -3471,15 +3472,17 @@
       stats.map(([label,value])=>'<div><dt>'+label+'</dt><dd data-tone="'+scoreTone(value)+'">'+percent(value)+'</dd></div>').join('')+'</dl>'
   }
   function dashboardTools(now) {
-    const sections=[
-      ['12-Week Plan',[
-        ['twelveWeekPlan','12-Week Plan','visionTarget'],
-        ['weeklyScore','Weekly Plan & Scorecard','trend']]],
+    const reviewing=state.view==='reviews'
+    const sections=reviewing?[
       ['Review',[
         ['fwOpen','Daily Review','sun','fwEvening:'+now],
         ['weeklyReview','Weekly Review','calendar'],
         ['finalReview','12-Week Review','finishFlag'],
         ['year','Yearly Review','clock']]],
+    ]:[
+      ['12-Week Plan',[
+        ['twelveWeekPlan','12-Week Plan','visionTarget'],
+        ['weeklyScore','Weekly Plan & Scorecard','trend']]],
       ['Life Foundation',[
         ['vision','Life Vision','compass','statement'],
         ['values','My Core Values','heart','core'],['values','My Life Principles','star','rules'],
@@ -3490,6 +3493,7 @@
       '<section class="lc-plan-group"><h2 class="lc-plan-heading">'+title+'</h2>'+
       items.map(([key,label,icon,value])=>
         btn(key,I(icon,20)+'<span>'+esc(label)+'</span>'+I('right',17),'lc-tool',value)).join('')+'</section>').join('')
+    if(reviewing)return '<div class="le-length lc-directory">'+steps+'</div>'
     return '<div class="le-length lc-directory"><section class="lc-cycle">'+dashboardSummary(now)+'</section>'+steps+'</div>'
   }
   // Use the same commitment history as Goal Health. A shared commitment
@@ -4208,8 +4212,8 @@
   const focusPage=()=>lifeFocus().page()
   function lifeDashboard() {
     state.asOf = today()
-    if(state.view==='dashboard'){
-      cover('Compass',longdate(state.asOf))
+    if(state.view==='dashboard'||state.view==='reviews'){
+      cover(primaryTabs[state.view],longdate(state.asOf))
       return dashboardTools(state.asOf)
     }
     return window.LifeCompassDashboard({
@@ -4260,7 +4264,7 @@
     xpHome:experimentPage,xpCompare:experimentPage,xpJournal:experimentPage,xpDetail:experimentPage,xpEditor:experimentPage,xpReview:experimentPage,
     drPrepare:dreamPage,drFulfilled:dreamPage,drBoard:dreamPage,drPreview:dreamPage,drMap:dreamPage,drShared:dreamPage,drFamily:dreamPage,drPlace:dreamPage,drHome:dreamPage,drAges:dreamPage,drTimeline:dreamPage,drDetail:dreamPage,drEditor:dreamPage,
     rhIdeal:rhythmIdeal,rhWeek:rhythmWeekPage,rhReview:rhythmReview,rhEditor:rhythmEditor,
-    today: weeklyScore, dashboard: lifeDashboard, dashSection: lifeDashboard,
+    today: weeklyScore, dashboard: lifeDashboard, reviews: lifeDashboard, dashSection: lifeDashboard,
     sync: syncView,
     edit: create,
     timeline,
@@ -4338,7 +4342,7 @@
     const thumb = $('canvas[data-art]')
     if (thumb && thumb.clientWidth) paint(thumb, thumb.dataset.art, true)
   }
-  const tabIcons = { today:'sun', dashboard:'compass', timeline:'journal', people:'people', areas:'grid' }
+  const tabIcons = { today:'sun', dashboard:'compass', reviews:'calendar', timeline:'journal', people:'people', areas:'grid' }
   function phoneChrome(v) {
     const editor = ['new', 'lesson', 'reflect', 'edit'].includes(v)
     const child = !Object.hasOwn(navs, v) || (v==='people' && history.at(-1)?.view==='dashboard')
@@ -4387,7 +4391,6 @@
             (!browser ? btn('tagManager', pageIcon('tags', 20), 'le-icon', '', 'aria-label="Tags" title="Tags"') : '') +
             iconBtn('people','people','People','',20) +
             iconBtn('sync', 'sync', 'Journal sync', '', 20) +
-            iconBtn('marks', 'bookmark', 'Bookmarks', '', 20) +
             iconBtn('compose','plus','New entry','',22,'le-add','title="New entry"') +
             iconBtn('search', 'search', 'Search journal', '', 22)
   }
