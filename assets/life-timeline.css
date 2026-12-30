@@ -2396,7 +2396,17 @@ body {
 #le-journal .lc-life-vision .le-split { gap:12px; align-items:baseline; flex-wrap:nowrap }
 #le-journal .lc-life-vision .le-link { min-height:40px; flex:none }
 #le-journal .lc-life-vision time { display:block; margin-top:4px; color:var(--body) }
-#le-journal .lc-life-vision .le-look { margin:10px 0 0; padding:clamp(16px,2.4cqw,24px) }
+#le-journal .lc-life-vision .le-look {
+  margin:10px 0 0;
+  padding:0;
+  border:0;
+  border-radius:0;
+  background:transparent;
+}
+#le-journal .lc-life-vision > section + section {
+  border-top:1px solid var(--edge);
+  padding-top:clamp(20px,3cqw,28px);
+}
 #le-journal .lc-life-vision .le-look p:not(.le-error),
 #le-journal .lc-life-vision .le-field textarea,
 #le-journal .le-plans.lc-vision-history .le-look p,
