@@ -377,17 +377,20 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
 /* Scroll with the journal. Keep child rows aligned even when a search hides the parent. */
 .tm-browse .lp-groups { overflow: visible; min-width: 0 }
 .tm-browse .lp-groups section {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  --tag-columns: min(32%, 11rem) minmax(0,1fr);
+  display: grid;
+  grid-template-columns: var(--tag-columns);
+  gap: 6px 12px;
   columns: auto;
 }
 .tm-browse .lp-groups section + section { border-top: 1px solid var(--line) }
+.tm-browse .lp-groups section > :is(h2,.lp-branch) { grid-column: 1 / -1 }
+.tm-browse .lp-groups section > [data-path] { grid-column: 2; justify-self: start }
 .tm-browse .lp-groups h2 { width: 100%; margin: 0 }
 .tm-browse .lp-branch {
   width: 100%;
   display: grid;
-  grid-template-columns: min(32%, 11rem) minmax(0,1fr);
+  grid-template-columns: var(--tag-columns);
   align-items: start;
   gap: 12px;
   padding: 4px 0;
