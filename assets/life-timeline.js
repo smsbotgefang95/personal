@@ -15361,11 +15361,63 @@ window.CompassFlow = (() => {
     if (thumb && thumb.clientWidth) paint(thumb, thumb.dataset.art, true)
   }
   const tabIcons = { today:'sun', dashboard:'compass', timeline:'journal', people:'people', areas:'grid' }
+  // Match the 1962 × 900 banner. Layer the left rim and two wedges
+  // in front of the raised hand and draw the curled fingers over the rim.
+  function wheelIcons() {
+    const foreground = `
+      <path fill="#ffe9aa" d="M571 530A419 419 0 0 1 573 350L610 359V521Z"/>
+      <path fill="#ec6a27" d="M601 342A394 394 0 0 0 601 546L841 482V406Z"/>
+      <path fill="#137296" d="M601 342A394 394 0 0 1 703 165L878 341L841 407Z"/>
+      <defs>
+        <radialGradient id="leather" cx=".65" cy=".24" r=".78">
+          <stop stop-color="#575459"/><stop offset=".44" stop-color="#302e33"/>
+          <stop offset="1" stop-color="#100f13"/>
+        </radialGradient>
+      </defs>
+      <g fill="url(#leather)">
+        <path d="M525 478Q542 450 548 425C552 405 573 398 587 413L600 468Q578 479 562 506Z"/>
+        <path d="M552 425C550 403 575 387 601 391C632 395 635 426 608 425L570 430Z"/>
+        <path d="M550 440C554 416 592 413 614 420C638 429 629 455 607 452L562 460Z"/>
+        <path d="M552 461C562 443 597 441 610 449C626 460 617 479 597 476Q568 475 562 485Z"/>
+        <path d="M521 478Q525 466 535 466L571 494Q576 504 563 510Z"/>
+      </g>
+      <path fill="#278348" d="M1273 452H1367V548L1273 523Z"/>
+      <path fill="#db8633" d="M1273 522L1361 546L1355 571H1273Z"/>
+      <g fill="url(#leather)" transform="rotate(9 1380 513)">
+        <path d="M1416 483Q1396 459 1365 464L1358 548Q1391 547 1414 538Z"/>
+        <path d="M1406 493C1402 461 1375 450 1340 455C1312 459 1313 489 1340 489L1384 492Z"/>
+        <path d="M1406 513C1403 486 1376 480 1338 484C1308 488 1311 517 1335 519L1384 522Z"/>
+        <path d="M1407 531C1399 513 1363 509 1337 514C1315 520 1319 543 1341 545Q1386 552 1407 531Z"/>
+        <path d="M1400 482Q1409 473 1418 481Q1426 508 1417 538Q1406 546 1397 536Q1406 504 1400 482Z"/>
+      </g>
+      <path d="M566 309Q577 268 601 233M553 290Q561 264 574 243"
+        fill="none" stroke="#865536" stroke-width="7" stroke-linecap="round"/>`
+    const slots = [
+      [981,145,'087796'], [1129,184,'b73755'], [1238,291,'614d9d'],
+      [1240,435,'278348','M1235 390H1313V455L1301 464L1281 478H1235Z'],
+      [1238,585,'db8633'], [1129,701,'155982'], [981,741,'d53a48'],
+      [833,698,'138e89'], [724,584,'794889'],
+      [684,444], [724,296], [833,182,'149f80'],
+    ]
+    const icons = defaultAreas.map((name, i) => {
+      const [x, y, color, outline] = slots[i]
+      // Mask printed symbols on the remaining wedges.
+      const mask = outline || `M${x - 49} ${y - 49}h98v98h-98Z`
+      const cover = color ? `<path fill="#${color}" d="${mask}"/>` : ''
+      const [, ...art] = areaArt.get(name)
+      const icon = areaSymbol(['#fff', ...art], 76)
+      return `${cover}<g transform="translate(${x - 38} ${y - 38})">${icon}</g>`
+    })
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1962 900">${foreground}${icons.join('')}</svg>`
+    return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
+  }
   function phoneChrome(v) {
     const editor = ['new', 'lesson', 'reflect', 'edit'].includes(v)
     const tagList = v === 'tagManager' && manager().browsing()
     const child = (!tagList && !Object.hasOwn(navs, v)) || (v==='people' && history.at(-1)?.view==='dashboard')
     app.dataset.view = v
+    if (v === 'areas' && !app.style.getPropertyValue('--wheel-icons'))
+      app.style.setProperty('--wheel-icons', wheelIcons())
     app.toggleAttribute('data-child', child)
     app.toggleAttribute('data-edit', editor)
     $('nav:not(.lp-body nav)').innerHTML = Object.entries(primaryTabs).map(([id,name]) =>
