@@ -27,7 +27,9 @@ Do you want to deploy the code change?
 
 ## Deploy
 
-When the operator says `deploy`, deploy this site to the production server.
+For Life Compass (Life Events), when the operator says `deploy`, deploy the website to production and install the update on both the MacBook and the operator’s iPhone by default. This request authorizes all three targets without separate confirmation. If the operator specifies a narrower scope, update only the requested targets. Follow the release safeguards below and verify and report each target separately.
+
+For other projects on this site, `deploy` defaults to deploying the website to production.
 
 ### Production Details
 
