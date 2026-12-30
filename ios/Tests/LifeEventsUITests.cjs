@@ -4103,6 +4103,22 @@ for(const phone of [true,false]){
     const added=Object.keys(data().dreams).find(id=>id!==key&&id!==prior)
     assert.match(page().textContent,/Things I want to do.*Paint outside.*Things I want to have.*Learn/s)
     assert.deepEqual(Array.from(page().querySelectorAll(".dr-page h2.lc-plan-heading"), h=>h.textContent), ["Things I want to do","Things I want to have"])
+    const filterYear=value=>{
+      const menu=select('#dr-year')
+      menu.value=value
+      menu.dispatchEvent(new menu.ownerDocument.defaultView.Event('input',{bubbles:true}))
+    }
+    const writes=bridge.pushes.length
+    filterYear('2030')
+    assert.equal(select('#dr-year').value,'2030')
+    assert.doesNotMatch(page().textContent,/Paint outside/)
+    assert.match(page().textContent,/Learn.*Hike/s)
+    filterYear('none')
+    assert.match(page().textContent,/Paint outside/)
+    assert.doesNotMatch(page().textContent,/Learn/)
+    filterYear('')
+    assert.match(page().textContent,/Paint outside.*Learn/s)
+    assert.equal(bridge.pushes.length,writes)
     await click('drEdit',added)
     assert.equal(select('[name=wishType]').value,'Want to have')
     field('wishType','Want to do')
