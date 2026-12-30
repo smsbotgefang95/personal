@@ -48,6 +48,7 @@
     home: 'M2 11 12 3l10 8M5 10v10h5v-6h4v6h5V10',
     leaf: 'M3 21 14 10m-8 9C1 4 15 7 21 3c0 9-1 18-15 16Z',
     star: 'M12 2Q12 12 2 13q10 0 10 9 0-9 10-9Q12 12 12 2Zm7 0v6m-3-3h6',
+    reviewList: 'M3 6l2 2 4-4M12 6h9M3 16l2 2 4-4M12 16h9',
     check: 'M4 12l5 5L20 6',
     compare: 'M3 4h18v16H3ZM12 4v16',
     merge: 'M5 20v-3q0-3 3-5l4-3V3m7 17v-3q0-3-3-5l-4-3M7 8l5-5 5 5',
@@ -2699,7 +2700,7 @@
         '<select id="wr-week" aria-label="Choose week">'+options+'</select>'+arrow(1,'right')+
         btn('scorePlan','This Week','le-ghost',current?.id||'',current?'':'disabled')+'</div>'
       return '<div class="le-length lc-page pg fw-page ws-page">'+weekNav+
-        reviewGoals(plan,week,week)+reviewBody(plan,selected,start,percent,pct,summary)+reviewDrafts()+picker+'</div>'
+        reviewGoals(plan,week,week)+reviewBody(plan,selected,start,percent,pct)+reviewDrafts()+picker+'</div>'
     }
     const goals=selected.groups.map(g=>'<section class="ws-goal"><small>'+cycleGoalLabel(g,!daily&&selected.groups.length>1?g.number:null)+'</small>'+
       (daily?'':'<h3>'+esc(g.title)+'</h3>')+
@@ -2786,7 +2787,7 @@
       reviewSaveRow(draft,saved)+reviewDrafts()+
       '<section class="wr-next"><h2>Next Cycle</h2>'+upcoming+'</section></div>'
   }
-  function reviewBody(plan,selected,start,percent,pct,summary){
+  function reviewBody(plan,selected,start,percent,pct){
     const week=selected.n, id=plan.id+':'+week, key='cycleReview:'+id
     const saved=replica.view.data.cycleReviews?.[id]||null
     const draft=drafts[key], fields=draft?.fields||saved||{}
@@ -2806,7 +2807,7 @@
         incomplete.map(t=>'<li>'+esc(t.title)+'</li>').join('')+'</ul>':'')+'</section>':''
     const reflection=reflectionFields('Weekly Reflection',reviewQuestions,fields)
     return reflection+'<div class="wr-status" role="status">'+
-      (draft?(weeklyTimers.has(key)||weeklySaving.has(key)?'Saving…':weeklyRetry()):saved?'Review saved':'')+'</div>'+summary+goals
+      (draft?(weeklyTimers.has(key)||weeklySaving.has(key)?'Saving…':weeklyRetry()):saved?'Review saved':'')+'</div>'+goals
   }
   const weeklyTimers=new Map(), weeklySaving=new Set()
   function weeklyRetry(){
@@ -3370,14 +3371,31 @@
     if(!plan?.goals.length)return ''
     const mid=cycleDate(plan.start,42)
     const quarter=Math.ceil(Number(mid.slice(5,7))/3)
-    return '<section class="review-goals le-look"><h2>Q'+quarter+' Goals &amp; Tactics · '+mid.slice(0,4)+'</h2>'+
-      plan.goals.map(g=>{
-        const tasks=g.tactics.filter(t=>t.weeks.some(w=>w>=first&&w<=last))
-        return '<h3>'+esc(g.title)+'</h3>'+(tasks.length?'<ul>'+tasks.map(t=>{
-          const done=first===last&&t.completedWeeks?.includes(first)
-          return '<li>'+(done?'✓ ':'')+esc(t.title)+'</li>'
-        }).join('')+'</ul>':'<p class="le-mini">No tactics scheduled for this period.</p>')
-      }).join('')+'</section>'
+    const goals=plan.goals.map((g,i)=>'<li><b>'+ (i+1) +'</b><span>'+esc(g.title)+'</span></li>').join('')
+    const weekly=first===last
+    let meter='',score=''
+    if(weekly){
+      const actual=cycleWeek(plan,today())
+      const {weeks,percent,tone}=cycleScores(plan,actual)
+      const w=weeks[first-1]
+      const pct=first>actual&&!w.count?null:w.percent
+      score=' class="ws-score" data-tone="'+tone(pct)+'"'
+      meter='<strong>'+percent(pct)+'</strong></h2>'+
+        (w.total?'<div class="ws-track"><span style="width:'+(pct||0)+'%"></span></div>'+
+          '<div class="review-count">'+w.count+' of '+w.total+' completed</div>':'')
+    }
+    const tactics=plan.goals.map((g,i)=>{
+      const tasks=g.tactics.filter(t=>t.weeks.some(w=>w>=first&&w<=last))
+      if(!tasks.length)return ''
+      return tasks.map(t=>{
+        const done=first===last&&t.completedWeeks?.includes(first)
+        const mark=weekly?'<span class="review-mark" role="img" aria-label="'+(done?'Completed':'Incomplete')+'">'+(done?I('check',14):'')+'</span>':''
+        return '<li'+(done?' class="review-done"':'')+'>'+(mark||'<b aria-label="Goal '+(i+1)+'">'+(i+1)+'</b>')+'<span>'+esc(t.title)+'</span></li>'
+      }).join('')
+    }).join('')
+    return '<div class="review-goals"><section><h2>'+I('visionTarget',21)+'Q'+quarter+' Goals · '+mid.slice(0,4)+'</h2>'+
+      '<ol>'+goals+'</ol></section><section'+score+'><h2>'+I('reviewList',21)+(weekly?'Weekly Tactics'+meter:'Tactics</h2>')+
+      (tactics?'<ul>'+tactics+'</ul>':'<p class="le-mini">No tactics scheduled for this period.</p>')+'</section></div>'
   }
   function periodGoals(period){
     return cycles().filter(p=>p.start<=period.end&&cycleDate(p.start,83)>=period.start)
