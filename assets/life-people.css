@@ -358,9 +358,29 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
   --line: light-dark(#dce6e0,#41514c);
   font: var(--reading-font, 400 16px/1.6 system-ui);
 }
-.tm-browse .lp-tools { margin-block: 12px }
-.tm-popular { border-top: 1px solid var(--line); padding-block: 10px }
-#le-journal .tm-browse .tm-popular h2 { font-size: 14px; padding: 0; margin: 0 0 6px }
+/* Keep search and the area list within the journal's single scroll view. */
+.tm-browse .lp-browser { --search-height: 64px }
+.tm-browse .lp-tools {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: var(--search-height);
+  background: var(--paper);
+  box-shadow: 0 1px var(--line);
+}
+.tm-popular { padding-block: 6px }
+#le-journal .tm-popular summary {
+  cursor: pointer;
+  color: var(--body);
+  font: 600 14px/1.4 system-ui;
+  padding: 7px 0;
+  width: fit-content;
+}
+#le-journal .tm-popular summary::marker { color: var(--accent) }
+#le-journal .tm-popular summary:hover { color: var(--accent) }
+@media (pointer: coarse) {
+  #le-journal .tm-popular summary { padding-block: 13px }
+}
 .tm-popular > div { display: flex; flex-wrap: wrap; gap: 4px 8px }
 #le-journal .tm-popular button {
   display: inline-flex; align-items: center; gap: 6px; text-align: left;
@@ -407,9 +427,9 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
 /* The manager is inside the journal, where toolbar and heading rules override dialog styles. */
 #le-journal .tm-browse .tm-areas {
   position: sticky;
-  top: 0;
+  top: var(--search-height);
   align-self: start;
-  max-height: calc(100dvh - 88px);
+  max-height: calc(100dvh - 88px - var(--search-height));
   overflow: auto;
   padding: 12px 8px 0 0;
   border-right: 1px solid var(--line);
@@ -431,6 +451,8 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
   text-align: left;
   background: transparent;
 }
+#le-journal .tm-browse .tm-areas button[aria-pressed=false] { color: var(--body) }
+#le-journal .tm-browse .tm-areas .le-area-symbol { color: var(--area) }
 #le-journal .tm-browse .tm-areas button:hover { background: var(--tint) }
 #le-journal .tm-browse .tm-areas button[aria-pressed=true] {
   background: color-mix(in srgb,var(--area,var(--accent)) 14%,transparent);
@@ -444,18 +466,17 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
   overflow-wrap: anywhere;
   margin: 0;
   background: light-dark(#f4f7f4,#24332f);
-  border: 1px solid light-dark(#e7ede7,#354640);
+  border: 0;
   border-radius: 9px;
-  padding: 5px 10px;
+  padding: 6px 11px;
   line-height: 1.4;
 }
 #le-journal .tm-browse .lp-branch button.lp-parent {
   display: block;
   justify-self: start;
   padding-inline: 0;
-  font-weight: 700;
+  font-weight: 600;
   background: transparent;
-  border-color: transparent;
 }
 #le-journal .tm-browse .lp-groups button:hover { background: var(--tint) }
 #le-journal .tm-browse .lp-groups button[hidden] { display: none }
