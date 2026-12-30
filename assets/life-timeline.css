@@ -3983,7 +3983,6 @@ body {
 #le-journal .ws-score b { color:var(--score) }
 #le-journal .ws-track { height:9px; margin:14px 0; border-radius:8px; background:var(--edge); position:relative }
 #le-journal .ws-track span { display:block; height:100%; border-radius:inherit; background:var(--score) }
-#le-journal .ws-track::after { content:''; position:absolute; left:85%; top:-3px; height:15px; width:2px; background:var(--ink) }
 #le-journal .td-quarter-goal + .td-quarter-goal { margin-top:14px }
 #le-journal .td-quarter-goal p { margin:0; font-size:16px }
 #le-journal .td-quarter-goal small, #le-journal .ws-goal small { display:block; text-transform:uppercase; letter-spacing:.09em; font-weight:650; color:var(--pine); margin-bottom:4px }
@@ -4249,7 +4248,6 @@ body {
 #le-journal .td-page .ws-score strong { font-size:22px }
 #le-journal .td-page .ws-score .le-split { flex-wrap:wrap; gap:2px 10px }
 #le-journal .td-page .ws-track { height:6px; margin:7px 0 }
-#le-journal .td-page .ws-track::after { height:12px }
 @container (min-width:580px) {
   #le-journal .td-page .ws-score { display:grid; grid-template-columns:1fr auto; align-items:center; gap:4px 20px }
   #le-journal .td-page .ws-score .le-split:last-child { grid-area:1 / 2; gap:12px }
