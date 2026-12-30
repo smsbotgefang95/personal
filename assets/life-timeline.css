@@ -4773,6 +4773,7 @@ body {
 }
 .la-review .la-answer {font-weight:600;color:var(--pine)}
 .la-review .la-key {border-bottom:1px solid var(--edge)}
+.la-review .la-key .la-detail-score {font-weight:400}
 .la-review .la-key summary {cursor:pointer;font-size:15px;color:var(--pine);font-weight:600;padding-block:10px}
 .la-review .la-key div {padding-block:6px}
 .la-review .la-key strong {display:inline-block;width:30px}

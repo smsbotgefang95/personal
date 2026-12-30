@@ -283,9 +283,9 @@ window.LifeAssessment = (() => {
       (insights.length?'<div class="la-insights">'+insights.map(note).join('')+'</div>':'')+
       (full(r)?'<h3>Dimension details</h3>'+applicable(r).map(a=>{
         const k=a.id
-        return `<details class="la-key"><summary>${a.name} · ${score(r.scores[k])}/10</summary>
+        return `<details class="la-key"><summary>${a.name} · <span class="la-detail-score">${score(r.scores[k])}/10</span></summary>
           ${note('Average '+avg(dimensionScores(r,a))+' · Alignment '+score(r.alignment[k])+' · '+r.progress[k]+' · '+r.priority[k]+' priority')}
-          ${a.dims.map((d,i)=>!d?'':`<div class="la-line"><span>${d.name} <span lang="zh-Hans">${d.zh}</span></span><b>${score(r.dimensions[k][i])}</b></div>`).join('')}</details>`
+          ${a.dims.map((d,i)=>!d?'':`<div class="la-line"><span>${d.name} <span lang="zh-Hans">${d.zh}</span></span><span class="la-detail-score">${score(r.dimensions[k][i])}</span></div>`).join('')}</details>`
       }).join(''):'')+
       (!ratingsOnly && r.priorities.length?'<h3>Quarterly priorities</h3>'+note(r.priorities.map(k=>areas.find(a=>a.id===k).name).join(', ')):'')+
       (ratingsOnly?['direction','giving']:Object.keys(prompts)).filter(k=>r[k]?.trim()).map(k=>`<div class="la-answer-text"><strong>${prompts[k][0]}</strong><p>${esc(r[k])}</p></div>`).join('')
