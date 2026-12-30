@@ -134,7 +134,9 @@
 #le-journal .le-logo svg {
   width: 32px;
   height: 32px;
-  color: var(--status-green);
+  /* Keep the Soft Gold leaves legible on dark surfaces. */
+  background: light-dark(transparent, #faf4e8);
+  border-radius: 22%;
 }
 #le-journal nav {
   align-self: stretch;
@@ -186,14 +188,6 @@
 #le-journal .le-tools {
   gap: 14px;
 }
-#le-journal .le-tools > .le-icon {
-  color: var(--ink);
-}
-#le-journal .le-tools [data-do=tagManager] svg { color:var(--tangerine) }
-#le-journal .le-tools [data-do=people] .le-i { color:light-dark(#b3245e,#ff95bf) }
-#le-journal .le-tools [data-do=sync] .le-i { color:var(--section-heading) }
-#le-journal .le-tools [data-do=marks] .le-i { color:var(--tangerine) }
-#le-journal .le-tools [data-do=search] .le-i { color:light-dark(#135fca,#80baff) }
 #le-journal .le-go {
   background: var(--pine);
   color: var(--on-tangerine);
@@ -3159,17 +3153,17 @@ body {
   padding:0; background:var(--pine); color:var(--on-tangerine); border-radius:50%;
 }
 #le-journal .le-tools .le-add:hover { box-shadow:inset 0 0 0 2px var(--on-tangerine) }
+#le-journal .le-top .le-tools > :is(.le-icon,.le-add) {
+  color:light-dark(#53635e,#c8d6d1);
+}
+#le-journal .le-top .le-tools > :is(.le-icon,.le-add) svg { color:inherit }
+#le-journal .le-top .le-tools > .le-add { background:transparent }
+#le-journal .le-top .le-tools > :is(.le-icon,.le-add):is(:active,[aria-current="page"]),
+#le-journal[data-view=people] .le-top .le-tools > [data-do=people] {
+  background:light-dark(#ffefde,#53341d);
+  color:light-dark(#ac470c,#ffbe80);
+}
 @media (min-width:760px) {
-  #le-journal .le-top .le-tools > :is(.le-icon,.le-add) {
-    color:light-dark(#53635e,#c8d6d1);
-  }
-  #le-journal .le-top .le-tools > :is(.le-icon,.le-add) svg { color:inherit }
-  #le-journal .le-top .le-tools > .le-add { background:transparent }
-  #le-journal .le-top .le-tools > :is(.le-icon,.le-add):is(:active,[aria-current="page"]),
-  #le-journal[data-view=people] .le-top .le-tools > [data-do=people] {
-    background:light-dark(#ffefde,#53341d);
-    color:light-dark(#ac470c,#ffbe80);
-  }
   #le-journal .le-top nav button {
     align-self:center;
     min-height:38px;
