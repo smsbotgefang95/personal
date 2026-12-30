@@ -3625,10 +3625,6 @@
     return state.anchor || (state.year===now.slice(0,4)?now:
       stories.find(x=>!meta.has(x.id)&&x.period.startsWith(state.year))?.date || state.year+'-01-01')
   }
-  function reviewMenu() {
-    return '<div class="lc-directory">'+
-      alignmentReview(state.asOf)+'<div class="lc-links">'+link('rhReview','How I spent my time')+'</div></div>'
-  }
   // Keep a single readable yearly reflection compatible with earlier clients.
   const yearLabels=['Continue','Stop','Start']
   function yearParts(text){
@@ -3695,15 +3691,12 @@ ${esc(ahead[i])}</textarea></label>`).join('')}</div>
     const plans=cycles().filter(p=>cycleDate(p.start,42).startsWith(year))
       .map(p=>reviewGoals(p,1,12,true)).join('')
     const saved=stories.filter(x=>x.raw.reviewPeriod?.kind==='Yearly' && x.raw.reviewPeriod.start.startsWith(year))
-    const monthly=Object.keys(reflections).filter(k=>k.startsWith(year+'-') && reflections[k]).sort()
-    const tools=link('compare','Compare years')+
-      monthly.map(m=>link('reflect',mo(m)+' reflection',m)).join('')+reviewMenu()
     return `<div class="le-length le-review">
       ${plans||'<p class="le-mini">No goals or tactics recorded for '+esc(year)+'.</p>'}
       ${saved.map(x=>compact(x)).join('')}${reviewDrafts()}
       ${yearWriting(year)}
       ${state.view==='reviewReflection'?reviewGuide():''}
-      ${disclosureRow('yearDetails','Related tools',tools)}
+      ${alignmentReview(state.asOf)}
     </div>`
   }
   function compare() {
