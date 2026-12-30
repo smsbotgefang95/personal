@@ -264,7 +264,7 @@ window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,mapResource
       }
     }
   }
-  async function act(a,v){
+  async function act(a,v,prepare){
     if(a==='bkFilter') state.filter=v
     else if(a==='bkYear'){change('bkAnnual','');getState().bookYear=now.slice(0,4)}
     else if(a==='bkChooseYear') state.bookYear=v
@@ -318,7 +318,9 @@ window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,mapResource
       if(a==='bkSave'||a==='bkDiscard'){
         if(a==='bkSave'){
           if(!book.title.trim()) return notify('Enter a book title.')
-          if(!await savePlanEdit({type:'book',id,before:state.base,value:{...book,updated:Date.now()}})) return
+          const operation={type:'book',id,before:state.base,value:{...book,updated:Date.now()}}
+          if(prepare)return prepare(operation)
+          if(!await savePlanEdit(operation))return
         } else if(state.confirm!==a){
           state.confirm=a
           document.querySelector('[data-do=bkDiscard]').textContent='Confirm discard'
