@@ -13890,14 +13890,12 @@ window.CompassFlow = (() => {
     const nav='<div class="ws-nav">'+btn('scoreWeek',I('left',16)+'Previous','le-link',week-1,week===1?'disabled':'')+
       btn('scorePlan','This Week','le-ghost',current?.id||'',current?'':'disabled')+
       btn('scoreWeek','Next'+I('right',16),'le-link',week+1,week===12?'disabled':'')+'</div>'
-    const singleGoal=state.view==='weeklyReview'&&selected.groups.length===1?selected.groups[0]:null
     const status=week>actual?'':({good:'On track',attention:'Needs attention'})[tone(pct)]
     const summary='<section class="ws-score" data-tone="'+tone(pct)+'" aria-live="polite">'+
-      '<div class="le-split"><h2>'+(daily?'This Week’s Execution':'Weekly Execution')+'</h2><strong>'+percent(pct)+'</strong></div>'+
-      (singleGoal?'<div style="font-weight:600;overflow-wrap:anywhere">'+esc(singleGoal.title)+'</div>':'')+
+      '<div class="le-split"><h2>'+(daily?'This Week’s Execution':'Progress')+'</h2><strong>'+percent(pct)+'</strong></div>'+
       '<div class="ws-track"><span style="width:'+(pct||0)+'%"></span></div>'+
-      '<div class="le-split"><span>'+(selected.total?selected.count+' of '+selected.total+' completed':'No tactics planned')+
-      '</span>'+(status?'<b>'+status+'</b>':'')+'</div></section>'
+      (daily?'<div class="le-split"><span>'+(selected.total?selected.count+' of '+selected.total+' completed':'No tactics planned')+
+      '</span>'+(status?'<b>'+status+'</b>':'')+'</div>':'')+'</section>'
     const picker=list.length<2?'':'<details class="tw-picker"><summary>Switch plan</summary>'+
       list.slice().reverse().map(p=>link('scorePlan',cycleLabel(p.start),p.id)).join('')+'</details>'
     if(state.view==='weeklyReview'){
@@ -13925,8 +13923,7 @@ window.CompassFlow = (() => {
         (links?'<div class="td-links">'+links+'</div>':''),week,start,plan,tactics+summary)
     }
     return '<div class="le-length le-plans ws-page">'+nav+summary+goals+
-      '<div class="le-split">'+link('scoreEdit','Edit 12-Week Plan',plan.id)+picker+'</div>'+
-      '<section class="ws-history"><h2>12-Week Execution History</h2>'+executionChart(actual,weeks,average,percent,false,week)+'</section></div>'
+      '<div class="le-split">'+link('scoreEdit','Edit 12-Week Plan',plan.id)+picker+'</div></div>'
   }
   const reviewQuestions=[
     ['wins','What went well?'],
@@ -14646,7 +14643,7 @@ window.CompassFlow = (() => {
       <summary><span>${esc(title)}${hint?`<small>${esc(hint)}</small>`:''}</span>${I('down',17)}</summary>
       ${body}</details>`
   }
-  const stepTitles={finalReview:'12-Week Review',weeklyReview:'Weekly Review',weeklyScore:'Weekly Plan & Scorecard',twelveWeekPlan:'12-Week Plan',strategies:'Strategies',actionPlan:'Action Plan',reviewReflection:'Review and Reflection'}
+  const stepTitles={finalReview:'12-Week Review',weeklyReview:'Weekly Review',weeklyScore:'Weekly Plan',twelveWeekPlan:'12-Week Plan',strategies:'Strategies',actionPlan:'Action Plan',reviewReflection:'Review and Reflection'}
   const visionSteps={statement:'Life Vision',history:'Vision history',goals:'Goals',periods:'All planning periods'}
   const strategicPeriods=Journal.goalHorizons.slice(0,Journal.goalHorizons.indexOf('Annual')+1)
   const actionPeriods=Journal.goalHorizons.slice(strategicPeriods.length)
@@ -14716,7 +14713,7 @@ window.CompassFlow = (() => {
     const sections=[
       ['12-Week Plan',[
         ['twelveWeekPlan','12-Week Plan','visionTarget'],
-        ['weeklyScore','Weekly Plan & Scorecard','trend']]],
+        ['weeklyScore','Weekly Plan','trend']]],
       ['Review',[
         ['fwOpen','Daily Review','sun','fwEvening:'+now],
         ['weeklyReview','Weekly Review','calendar'],
