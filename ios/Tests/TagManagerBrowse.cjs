@@ -17,7 +17,7 @@ const manager = create({areas:['Health','Character'],replica,btn,notify:message=
 async function test() {
   render()
   assert.equal(main.querySelectorAll('section').length,3)
-  assert.ok(main.querySelector('section > [data-path="humor"]:not(.lp-parent)'))
+  assert.ok(main.querySelector('section > .tm-standalone > .tm-children > [data-path="humor"]:not(.lp-parent)'))
   assert.equal(main.querySelectorAll('.lp-parent + .tm-children [data-path$="cardio"]').length,2)
   let saved
   replica.applyReviewed = async (_,next) => { saved = next }
