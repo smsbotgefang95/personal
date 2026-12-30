@@ -358,6 +358,21 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
   font: 15px/1.4 system-ui;
 }
 .tm-browse .lp-tools { margin-block: 12px }
+.tm-popular { border-top: 1px solid var(--line); padding-bottom: 12px }
+.tm-popular > div { display: flex; flex-wrap: wrap; gap: 7px }
+#le-journal .tm-popular button {
+  display: inline-flex; align-items: center; gap: 8px; text-align: left;
+  padding: 6px 9px 6px 12px; border: 1px solid var(--line); border-radius: 12px;
+}
+#le-journal .tm-popular button:hover { border-color: var(--accent) }
+.tm-popular b {
+  flex: none; padding: 2px 7px; border-radius: 12px; background: var(--tint);
+  color: var(--accent); font-size: 13px; font-variant-numeric: tabular-nums;
+}
+@media (max-width: 759px) {
+  .tm-popular > div { flex-wrap: nowrap; overflow-x: auto }
+  .tm-popular button { flex: none; min-height: 44px }
+}
 .tm-browse .lp-body { height: max(320px,calc(100dvh - 225px)) }
 .tm-browse .lp-browser [hidden], .tm-browse .lp-branch:not(:has([data-path]:not([hidden]))) { display: none }
 .tm-browse #tm-jump { display: none }

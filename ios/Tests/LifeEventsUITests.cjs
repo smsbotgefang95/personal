@@ -3365,6 +3365,32 @@ test('Book PDF sample works without writes or journal content',async t=>{
   assert.equal(bridge.pushes.length,0)
 })
 
+for (const phone of [false,true]) test('Most Used tags rank direct visible uses by area '+phone, async t => {
+  const {remote,click,select,bridge} = await screen(t,phone)
+  await remote(d=>{
+    d.tagCatalog = [{name:'Walk',area:'Health'}, {name:'Books',area:'Intellectual'}, {name:'Unused',area:'Health'}]
+    Object.assign(d.events[0],{entryType:'journal',entryTags:'Books, Walk, A, B, C, D, E, F, G, H, I'})
+    Object.assign(d.events[1],{entryType:'journal',entryTags:'Walk'})
+    Object.assign(d.events[2],{entryType:'journal',entryTags:'Books',archived:true})
+    Object.assign(d.events[3],{entryType:'journal',entryTags:'Books'})
+  })
+  await click('tagManager')
+  const ranked=()=>Array.from(select('.tm-popular').querySelectorAll('button'),b=>[b.dataset.value,b.querySelector('b').textContent])
+  assert.equal(ranked().length,10)
+  assert.deepEqual(ranked().slice(0,2),[['Walk','2'],['A','1']])
+  await click('tmArea','Intellectual')
+  assert.deepEqual(ranked(),[['Books','1']])
+  const input=select('#tm-query')
+  for (const value of ['zzz','']) {
+    input.value=value
+    input.dispatchEvent(new input.ownerDocument.defaultView.Event('input',{bubbles:true}))
+    assert.equal(select('.tm-popular').hidden,!!value)
+  }
+  await click('tmSelect','Books')
+  assert.ok(select('#tm-name'))
+  assert.equal(bridge.pushes.length,0)
+})
+
 for (const phone of [false,true]) test('Tag Manager preview, merge, undo and stale review '+(phone?'phone':'Mac'), async t=>{
   const {remote,click,select,action,data,bridge} = await screen(t,phone)
   await remote(d=>{
