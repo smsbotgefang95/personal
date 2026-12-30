@@ -2005,7 +2005,7 @@ body {
 #le-journal:is([data-view='timeline'],[data-view='untagged']) .le-stream .le-story h3 {
   font-family: Georgia, "Life Song", "Songti SC", serif;
   font-weight: 700;
-  font-size: var(--section-size);
+  font-size: 20px;
   line-height: 1.3;
   letter-spacing: normal;
   overflow-wrap: anywhere;
