@@ -296,14 +296,21 @@ function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEn
     const title = a => esc(a==='*' ? 'All areas' : a ? areaTitle(a) : 'Unassigned')
     const art = a => a && a!=='*' ? 'data-tm-art="'+esc(a)+'"' : ''
     function branch(nodes,path=[]) {
-      return [...nodes.values()].sort((a,b)=>a.name.localeCompare(b.name)).map(({name,tag,children})=>{
+      const standalone = []
+      const groups = [...nodes.values()].sort((a,b)=>a.name.localeCompare(b.name)).map(({name,tag,children})=>{
         const route = [...path,name]
         const label = route.join(' › ')
         const chip = tag ? btn('tmSelect',esc(tag.name),children.size ? 'lp-parent' : '',tag.name,
           'data-path="'+esc(key(label))+'" title="'+esc(label)+' · '+tag.count+' direct uses"') : '<small>'+esc(name)+'</small>'
+        if (!children.size && !path.length) {
+          standalone.push(chip)
+          return ''
+        }
         if (!children.size) return chip
         return '<div class="lp-branch">'+chip+'<div class="tm-children">'+branch(children,route)+'</div></div>'
       }).join('')
+      if (!standalone.length) return groups
+      return groups + `<div class="lp-branch tm-standalone"><span>Standalone</span><div class="tm-children">${standalone.join('')}</div></div>`
     }
     const choices = ['*',...order]
     const popular = tags.filter(t => t.count && (browseArea === '*' || tagAreas.get(t) === browseArea))
