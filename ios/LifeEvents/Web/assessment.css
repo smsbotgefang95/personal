@@ -7,7 +7,7 @@
   margin-inline:auto;
   container-type:inline-size;
   scroll-margin-top:16px;
-  font-size:15px;
+  font:var(--reading-font);
   font-variant-numeric:tabular-nums;
 }
 #le-journal .la-review [hidden] {display:none}
@@ -93,7 +93,7 @@
   padding:12px;
   overflow-wrap:anywhere;
 }
-#le-journal .la-review :is(.la-field,.la-select) {font-size:15px;font-weight:400}
+#le-journal .la-review :is(.la-field,.la-select) {font:var(--reading-font)}
 #le-journal .la-review .la-select {
   display:grid;
   grid-template-columns:minmax(0,1fr) 104px;
@@ -104,8 +104,8 @@
 #le-journal .la-review .la-select select {align-self:center;min-height:44px;padding:8px}
 #le-journal .la-review .la-select:has(select[name^="progress"]) {grid-template-columns:minmax(0,1fr) 136px}
 .la-review :is(.la-field,.la-select) strong {color:var(--ink)}
-.la-review .la-detail {display:block;margin-top:4px;line-height:1.46}
-.la-review [lang=zh-Hans],.la-review small {font-size:13px;color:var(--body)}
+.la-review .la-detail {display:block;margin-top:4px;font:var(--reading-font)}
+.la-review small {font-size:13px;color:var(--body)}
 .la-review .la-picks {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
 .la-review .la-picks label {
   display:flex;
