@@ -2713,6 +2713,10 @@
     return rate+' · Week'+(t.weeks.length===1?' ':'s ')+ranges.map(r=>r.start===r.end?r.start:r.start+'–'+r.end).join(', ')
   }
   const cycleGoalTypes=['Personal','Business']
+  function todayGoalLabel(g,label) {
+    const type=cycleGoalTypes.includes(g.goalType)?g.goalType:'Unclassified'
+    return '<small data-goal-type="'+type+'">'+(label||type)+'</small>'
+  }
   function cycleGoalLabel(g,n) {
     const label=n?'Goal '+n:'Goal'
     return cycleGoalTypes.includes(g.goalType)?g.goalType+' '+label:label+' · Unclassified'
@@ -2829,7 +2833,8 @@
       return '<div class="le-length lc-page pg fw-page ws-page">'+weekNav+
         reviewGoals(plan,week,week)+reviewBody(plan,selected,start,percent,pct)+reviewDrafts()+picker+'</div>'
     }
-    const goals=selected.groups.map(g=>'<section class="ws-goal"><small>'+cycleGoalLabel(g,!daily&&selected.groups.length>1?g.number:null)+'</small>'+
+    const goals=selected.groups.map(g=>'<section class="ws-goal">'+
+      (daily?todayGoalLabel(g,cycleGoalLabel(g)):'<small>'+cycleGoalLabel(g,selected.groups.length>1?g.number:null)+'</small>')+
       (daily?'':'<h3>'+esc(g.title)+'</h3>')+
       g.tactics.map(t=>{
         const checked=t.completedWeeks?.includes(week)||false
@@ -3535,7 +3540,7 @@
     // The midpoint keeps the quarter stable when week one starts in December.
     const quarter=plan&&Math.ceil(Number(cycleDate(plan.start,42).slice(5,7))/3)
     const goals=plan?.goals.length?'<section><h2>Q'+quarter+' Goals</h2>'+
-      plan.goals.map(g=>'<div class="td-quarter-goal"><small>'+(cycleGoalTypes.includes(g.goalType)?g.goalType:'Unclassified')+'</small><p>'+esc(g.title)+'</p></div>').join('')+'</section>' :''
+      plan.goals.map(g=>'<div class="td-quarter-goal">'+todayGoalLabel(g)+'<p>'+esc(g.title)+'</p></div>').join('')+'</section>' :''
     const weekday=new Date(now+'T12:00:00').toLocaleDateString('en-US',{weekday:'long'})
     const shortDate=d=>mo(d).slice(0,3)+' '+Number(d.slice(8))
     cover('Today',weekday+', '+longdate(now))
