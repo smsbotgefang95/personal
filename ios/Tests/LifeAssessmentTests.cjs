@@ -125,7 +125,7 @@ test('in-progress Deep step 15 shows ratings first and preserves previously type
   assert.match(results,/<h2>Assessment results<\/h2>/)
   assert.match(results,/Lowest satisfaction in Career/)
   assert.match(results,/High priority — Career/)
-  assert.match(results,/<small>-3<\/small>/)
+  assert.match(results,/Career, 1, change -3/)
   assert.doesNotMatch(results,/Learn every day|Write a book|<textarea|data-la="save"/)
   assert.equal(JSON.stringify(draft),before)
   assert.match(openDraft({...draft,step:15}),/<h2>Looking ahead<\/h2>/)
@@ -137,7 +137,7 @@ test('Core values stay hidden in annual review, preview and saved assessments',(
   const root={querySelector:()=>null}
   const before=JSON.stringify(draft)
   target.window.LifeAssessment.mount(root,{today:draft.date,records:[draft],openId:draft.id})
-  assert.match(root.innerHTML,/Write a book/)
+  assert.doesNotMatch(root.innerHTML,/Write a book/)
   assert.doesNotMatch(root.innerHTML,/Core values|Learn every day/)
   assert.equal(JSON.stringify(draft),before)
   const continued=openDraft({...draft,hasResultsStep:true,step:15})
@@ -154,13 +154,14 @@ test('Full results follow applicable areas, drop hidden scores and never bypass 
   const results=openDraft(draft)
   assert.match(results,/Step 14 of 16/)
   assert.match(results,/<h2>Assessment results<\/h2>/)
-  assert.equal((results.match(/class="la-line"/g)||[]).length,65)
+  assert.equal((results.match(/class="la-row"/g)||[]).length,12)
+  assert.match(results,/name="scores:financial" value="na" checked/)
   assert.doesNotMatch(results,/Hidden note|Financial ·/)
   assert.match(openDraft({...draft,step:14}),/<h2>Review before saving<\/h2>/)
   assert.match(openDraft({...draft,step:14,hasResultsStep:true}),/<h2>Looking ahead<\/h2>/)
   draft.dimensions.career[0]=''
   const incomplete=openDraft(draft)
-  assert.match(incomplete,/<h2>Career<\/h2>/)
+  assert.match(incomplete,/<h2><span class="area-name">Career<\/span><\/h2>/)
   assert.doesNotMatch(incomplete,/Assessment results|data-la="save"/)
 })
 
@@ -175,9 +176,9 @@ test('Life wheel selects a Life Area accent by score band for every wedge',t=>{
     const draft={...completedRatings(),step:14}
     for (const id of Object.keys(draft.scores)) draft.scores[id]=value
     const html=openDraft(draft)
-    assert.equal(html.split(`<summary style="--rating:${color}">`).length-1,12)
+    assert.equal(html.split(`value="${value}" checked`).length-1,12)
     assert.ok(html.includes(`Area average</small><b style="color:${color}">${value}.0</b>`))
-    assert.ok(html.includes(`class="la-detail-score">${value}<small>/10</small>`))
+    assert.ok(html.includes(`aria-label="Career, ${value}"`))
     assert.equal(html.split(`fill="${color}">${value} / 10</text>`).length-1,12)
     assert.equal(html.split(`data-accent="${accent}" fill="var(--area-accent, var(--body))"`).length-1,12)
   }
@@ -190,28 +191,39 @@ test('Edit ratings returns to updated results and preserves reflections',async()
   target.window.LifeAssessment.mount(root,{today:draft.date,draft,records:[],openId:'draft',onDraft:r=>{saved=r}})
   const click=async la=>{
     assert.ok(root.innerHTML.includes(`data-la="${la}"`),la)
-    await root.onclick({target:{closest:()=>({dataset:{la}})}})
+    await root.onclick({target:{closest:selector=>selector===".la-slice"?null:({dataset:{la}})}})
   }
-  await click('edit-ratings')
-  assert.match(root.innerHTML,/Life satisfaction/)
-  assert.match(root.innerHTML,/data-la="rating:2"/)
-  await click('rating:1')
-  root.onchange({target:{name:'scores:career',value:'9'}})
-  await click('results')
-  assert.match(root.innerHTML,/<h2>Assessment results<\/h2>/)
-  assert.match(root.innerHTML,/Highest satisfaction in Career/)
+  assert.doesNotMatch(root.innerHTML,/data-la="edit-ratings"/)
+  for(const {id,name} of areas) {
+    assert.ok(root.innerHTML.includes(`name="scores:${id}"`))
+    assert.ok(root.innerHTML.includes(`aria-label="Details for ${name.replace('&','&amp;')}"`))
+  }
+  const change=(name,value)=>root.onchange({target:{name,value}})
+  change('scores:career','na')
+  assert.equal(saved.step,13)
+  change('scores:career','9')
+  change('overall','8')
+  change('alignment:health','8')
+  assert.equal(saved.overall,8)
+  assert.equal(saved.alignment.health,8)
+  assert.equal(saved.step,14)
+  assert.match(openDraft(saved),/Highest satisfaction in Career/)
+  await click('next')
+  assert.match(root.innerHTML,/A year ahead/)
   assert.equal(saved.values,'Keep this')
   assert.equal(saved.revising,undefined)
 })
 
-test('Health & Fitness details color the area, average, alignment and five active scores',()=>{
+test('Health & Fitness editor shows the area, alignment and five active scores',()=>{
   const draft={...completedRatings(),step:14}
   draft.scores.health=7
   draft.alignment.health=7
   draft.dimensions.health=[7,null,7,7,6,7]
-  const details=openDraft(draft).split('<summary>Health & Fitness · ')[1].split('</details>')[0]
-  const yellow=[...details.matchAll(/style="color:var\(--la-mid\)">([^<]+)<\/span>/g)]
-  assert.deepEqual(yellow.map(match=>match[1]),['7/10','6.8','7','7','7','7','6','7'])
+  const details=openDraft(draft)
+  assert.equal(details.split('name="dimensions:health:').length-1,5)
+  assert.match(details,/name="alignment:health"[^]*?value="7" selected/)
+  assert.match(details,/name="dimensions:health:4"[^]*?value="6" selected/)
+  assert.match(details,/name="scores:health" value="7" checked/)
 })
 
 test('Every rating control offers 1 through 10 and optional ratings retain N/A',()=>{
@@ -266,7 +278,7 @@ test('Saved zeros still render and count while unfinished zeros require a new ch
   target.window.LifeAssessment.mount(root,{today:record.date,records:[record],openId:record.id})
   assert.match(root.innerHTML,/Saved · Deep/)
   assert.match(root.innerHTML,/la-low\)">0 \/ 10/)
-  assert.match(root.innerHTML,/Average <span[^>]+>4.0<\/span> · Alignment <span[^>]+>0<\/span>/)
+  assert.match(root.innerHTML,/<dt>Average<\/dt><dd[^>]+>4.0<\/dd>[^]*?<dt>Alignment<\/dt><dd[^>]+>0<\/dd>/)
   const draft={...JSON.parse(before),step:14}
   assert.match(openDraft(draft),/Previous rating was 0/)
   draft.overall=1
