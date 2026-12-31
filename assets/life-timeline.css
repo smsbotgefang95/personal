@@ -5126,3 +5126,31 @@ body {
 }
 #le-journal .cp-view [data-direction]:empty {display:none;}
 #le-journal .cp-view [data-direction] dl {margin:0;overflow-wrap:anywhere;}
+
+/* Share spare height between weeks while keeping wrapped activities readable. */
+@media (min-width: 800px) {
+  #le-journal[data-view=yearCalendar]:has(.yc-weeks) #le-cover { display:none }
+  #le-journal[data-view=yearCalendar]:has(.yc-weeks) #le-content { padding-top:0 }
+  #le-journal .yc-weeks .yc-bar { margin:4px 0 6px }
+  #le-journal .yc-weeks .yc-scroll {
+    display:flex;
+    flex-direction:column;
+    height:calc(100dvh - 225px);
+    min-height:420px;
+    max-height:none;
+  }
+  #le-journal .yc-weeks .yc-head { flex:none }
+  #le-journal .yc-weeks .yc-row.yc-month {
+    flex:1 0 auto;
+    grid-template-rows:20px auto auto 1fr;
+    min-height:29px;
+  }
+  #le-journal .yc-weeks .yc-row.yc-planning { min-height:45px }
+  #le-journal .yc-weeks .yc-month .yc-day {
+    display:flex;
+    align-items:flex-start;
+    padding:0;
+    line-height:20px;
+  }
+  #le-journal .yc-weeks .yc-month strong { padding-top:1px }
+}
