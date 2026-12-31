@@ -14751,12 +14751,35 @@ window.CompassFlow = (() => {
     return cycles().filter(p=>p.start<=period.end&&cycleDate(p.start,83)>=period.start)
       .map(p=>reviewGoals(p,Math.max(1,cycleWeek(p,period.start)),Math.min(12,cycleWeek(p,period.end)))).join('')
   }
+  function cycleTimeline(now,week,start,plan) {
+    const shortDate=d=>mo(d).slice(0,3)+' '+Number(d.slice(8))
+    const dated=d=>shortDate(d)+', '+d.slice(0,4)
+    const elapsed=(Date.parse(now)-Date.parse(plan.start))/86400000
+    const remaining=83-elapsed
+    const count=n=>n+(n===1?' day':' days')
+    const weeks=Array.from({length:12},(_,w)=>{
+      const days=Array.from({length:7},(_,d)=>{
+        const index=w*7+d
+        const status=index<elapsed?'past':index===elapsed?'today':'future'
+        return '<i class="'+status+'" title="'+dated(cycleDate(plan.start,index))+'"></i>'
+      }).join('')
+      return '<span'+(w+1===week?' class="current"':'')+'>'+days+'</span>'
+    }).join('')
+    return `<div class="td-dates">
+      <div class="td-cycle-head"><strong>Week ${week} of 12</strong>
+        <span>${shortDate(start)} – ${shortDate(cycleDate(start,6))}</span>
+        <b>Day ${elapsed+1} of 84</b></div>
+      <div class="td-strip" aria-hidden="true">${weeks}</div>
+      <div class="td-cycle-foot"><b>${count(elapsed)} passed</b>
+        <span>${dated(plan.start)} – ${dated(cycleDate(plan.start,83))}</span>
+        <span>${count(remaining)} left after today</span></div>
+    </div>`
+  }
   function todayView(now,execution,week,start,plan) {
     const goals=reviewGoals(plan,week,week,false,true)
     const weekday=new Date(now+'T12:00:00').toLocaleDateString('en-US',{weekday:'long'})
-    const shortDate=d=>mo(d).slice(0,3)+' '+Number(d.slice(8))
     cover('Today',weekday+', '+longdate(now))
-    const dates=week?'<p class="td-dates">Week '+week+' of 12 · '+shortDate(start)+' – '+shortDate(cycleDate(start,6))+'</p>':''
+    const dates=plan?cycleTimeline(now,week,start,plan):''
     return '<div class="le-length ws-page td-page">'+dates+goals+lifeFocus().todayIntentions()+execution+(browser?'':'<section class="td-follow"><h2>Apple Reminders</h2><div id="lc-reminders"></div></section>')+'</div>'
   }
   function priorityLabel() {
