@@ -33,6 +33,7 @@ PROJECT = 'ios/LifeEvents.xcodeproj/project.pbxproj'
 SITE = 'https://personal.homehomehooray.com'
 TARGETS = ('web', 'mac', 'iphone')
 TICKET = None
+BATCH_WINDOW = 2.0
 
 
 def require(ok, message):
@@ -55,7 +56,7 @@ def run(*args, cwd=None, stdin=None, timeout=None):
 
 
 @contextlib.contextmanager
-def release_slot(state):
+def release_slot(state, request=None):
     """Each ticket is held by an open descriptor, never a stale PID or a timer."""
     global TICKET
     state.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -68,6 +69,9 @@ def release_slot(state):
         path = state/f'{number:020}.ticket'
         ticket = path.open('x')
         fcntl.flock(ticket, fcntl.LOCK_EX)
+        if request:
+            json.dump(request, ticket)
+            ticket.flush()
         older = sorted(p for p in state.glob('*.ticket') if p < path)
     with ticket:
         try:
@@ -85,7 +89,7 @@ def release_slot(state):
                     continue
             TICKET = ticket.fileno()
             print('Life Compass release slot reserved', flush=True)
-            yield
+            yield path
         finally:
             TICKET = None
             path.unlink(missing_ok=True)
@@ -153,21 +157,38 @@ def validate(root):
 
 
 def publish(root, sha, commit):
-    """Publish only an explicitly reviewed single commit, never the caller's branch."""
-    require(re.fullmatch('[0-9a-f]{40}', commit), 'Pass the full reviewed commit SHA')
-    if run('git', 'merge-base', sha, commit) == commit:
-        return commit
-    require(len(run('git', 'rev-list', '--parents', '-1', commit).split()) == 2,
-            'Supply a single non-merge commit')
+    """Apply the reviewed inputs in FIFO order before one generation and push."""
+    commits = [commit] if isinstance(commit, str) else list(dict.fromkeys(commit))
+    pending = []
+    native = False
+    for item in commits:
+        require(re.fullmatch('[0-9a-f]{40}', item), 'Pass the full reviewed commit SHA')
+        if run('git', 'merge-base', sha, item) == item:
+            continue
+        require(len(run('git','rev-list','--parents','-1',item).split()) == 2,
+                'Supply a single non-merge commit per request')
+        files = run('git','diff','--name-only',item+'^',item).splitlines()
+        native |= any(p.startswith(('ios/LifeEvents/', 'ios/LifeEvents.xcodeproj/')) for p in files)
+        pending.append(item)
+    if not pending:
+        return sha
     before = version(root)
-    # Observe both devices before accepting or assigning a native release version.
-    files = run('git','diff','--name-only',commit+'^',commit,cwd=root).splitlines()
-    native = any(p.startswith(('ios/LifeEvents/', 'ios/LifeEvents.xcodeproj/')) for p in files)
     installed = [device(n)[1] for n in ('mac','iphone')] if native else []
-    if run('git', 'rev-parse', commit+'^') == sha:
-        run('git', 'switch', '--detach', commit, cwd=root)
-    else:
-        run('git', 'cherry-pick', commit, cwd=root)
+    for item in pending:
+        print('Applying reviewed commit', item, flush=True)
+        if run('git','rev-parse',item+'^') == run('git','rev-parse','HEAD',cwd=root):
+            run('git','switch','--detach',item,cwd=root)
+        else:
+            run('git','-c','rerere.enabled=false','cherry-pick','-x',item,cwd=root)
+    if len(pending) > 1:
+        # A clean cherry-pick can still undo an earlier edit. Require each
+        # reviewed patch to remain independently reversible in the final tree.
+        for item in pending:
+            diff = subprocess.check_output(['git','diff','--binary','--no-ext-diff',
+                                            item+'^',item],cwd=root)
+            check = subprocess.run(['git','apply','--reverse','--check','--index','-'],
+                                   input=diff,cwd=root)
+            require(not check.returncode, 'Review overlapping changes for '+item)
     changed = run('git', 'diff', '--name-only', sha, 'HEAD', cwd=root).splitlines()
     require(changed, 'Empty publication')
     if native:
@@ -427,6 +448,8 @@ def coordinate(args, folder):
         stage = folder/str(attempt)
         stage.mkdir()
         report = dict(targets=args.targets, errors={}, status='incomplete')
+        if hasattr(args,'requests'):
+            report['requests'] = args.requests
         history.append(report)
         try:
             sha = upstream()
@@ -457,6 +480,84 @@ def coordinate(args, folder):
     return False
 
 
+def request_for(args, folder):
+    common = run('git','rev-parse','--git-common-dir')
+    return dict(protocol=1, repository=str((ROOT/common).resolve()),
+                deploy=args.deploy, targets=args.targets, publish=args.publish,
+                folder=folder.name)
+
+
+def collect(state, path, request):
+    """Snapshot consecutive compatible, live waiters. Never touch their locks."""
+    group = [request]
+    if not request['deploy']:
+        return group
+    # Allow nearly simultaneous submissions to finish registration. Do not
+    # extend the window for each new arrival or hold the registration lock.
+    time.sleep(BATCH_WINDOW)
+    with (state/'guard').open('a') as guard:
+        fcntl.flock(guard,fcntl.LOCK_EX)
+        for other in sorted(state.glob('*.ticket')):
+            if other <= path:
+                continue
+            try:
+                with other.open() as stream:
+                    try:
+                        fcntl.flock(stream,fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    except BlockingIOError:
+                        peer = json.load(stream)
+                    else:
+                        break  # abandoned ticket, let the FIFO reclaim it
+            except (FileNotFoundError, ValueError):
+                break
+            if not isinstance(peer,dict) or set(peer) != set(request):
+                break
+            if any(peer[k] != request[k] for k in ('protocol','repository','deploy','targets')):
+                break
+            name = peer['folder']
+            if not isinstance(name,str) or not re.fullmatch(r'[0-9]{8}-[0-9]{6}-[a-z0-9_]+',name):
+                break
+            folder = state/name
+            if not folder.is_dir() or folder.is_symlink() or (folder/'leader').exists():
+                break
+            group.append(peer)
+    return group
+
+
+def dispatch(args, state):
+    folder = Path(tempfile.mkdtemp(prefix=time.strftime('%Y%m%d-%H%M%S-'),dir=state))
+    request = request_for(args,folder)
+    with release_slot(state,request) as path:
+        claim = folder/'leader'
+        if claim.exists():
+            name = claim.read_text()
+            require(re.fullmatch(r'[0-9]{8}-[0-9]{6}-[a-z0-9_]+',name),
+                    'Incomplete batch claim. Inspect release records before retrying.')
+            leader = state/name
+            print('Shared Life Compass report:',leader/'report.json',flush=True)
+            # Never replay a claimed commit if the publisher exited mid-push.
+            require((leader/'result.json').exists(),
+                    'Interrupted batch. Check GitHub and the shared report before retrying.')
+            result = json.loads((leader/'result.json').read_text())
+            require(request in result['requests'], 'Missing request in batch receipt')
+            print((leader/'report.json').read_text(),flush=True)
+            return result['ok']
+        group = collect(state,path,request)
+        args.requests = group
+        if len(group) > 1:
+            print('Combining',len(group),'waiting Life Compass requests',flush=True)
+            args.publish = list(dict.fromkeys(q['publish'] for q in group if q['publish'])) or None
+        (folder/'requests.json').write_text(json.dumps(group,indent=2))
+        for peer in group[1:]:
+            with (state/peer['folder']/'leader').open('x') as marker:
+                marker.write(folder.name)
+        ok = coordinate(args,folder)
+        tmp = folder/'result.tmp'
+        tmp.write_text(json.dumps(dict(ok=ok,requests=group)))
+        tmp.replace(folder/'result.json')
+        return ok
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
@@ -472,9 +573,12 @@ def main():
     os.umask(0o077)
     require(not os.getenv('LIFE_RELEASE_ACTIVE'), 'Nested release would deadlock')
     os.environ['LIFE_RELEASE_ACTIVE'] = '1'
-    with release_slot(STATE):
-        folder = Path(tempfile.mkdtemp(prefix=time.strftime('%Y%m%d-%H%M%S-'),dir=STATE))
-        return 0 if coordinate(args,folder) else 1
+    if args.publish and not re.fullmatch('[0-9a-f]{40}',args.publish):
+        parser.error('Pass the full reviewed commit SHA')
+    STATE.mkdir(mode=0o700,parents=True,exist_ok=True)
+    require(not STATE.is_symlink() and STATE.stat().st_uid == os.getuid()
+            and not STATE.stat().st_mode & 0o077, 'Expected a private release directory')
+    return 0 if dispatch(args,STATE) else 1
 
 
 if __name__ == '__main__':

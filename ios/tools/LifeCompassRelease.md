@@ -6,6 +6,16 @@ Run the coordinator from the Personal repository on the operator’s Mac. All wo
 python3 -B ios/tools/life_release.py --check
 ```
 
+## Automatic batching across chats
+
+Use the current Personal workspace launcher for all linked worktrees, including those with an older copy. From another worktree, use the absolute path to the current launcher. Each chat still supplies exactly its own reviewed SHA and authorized targets. Never cancel, resubmit or manually combine waiting tickets. Keep the original process running to receive its result.
+
+When a deploy reaches the front it allows two seconds for simultaneous submissions, then takes one snapshot of consecutive waiting deployments from the same Git repository with identical target sets. Checks, different target sets, older clients and other repositories are FIFO boundaries. Requests arriving after the snapshot wait for the next group. Active deployments are never interrupted. A catch-up job can join a compatible group without contributing a commit.
+
+The first process applies each distinct unpublished SHA in order in an isolated checkout. Overlapping patches that cannot be independently reversed, conflicts, or failed validation stop publication for the group. The coordinator generates assets and assigns a build once, pushes once and runs a single deployment across the agreed targets. All participants receive the shared report and exit status. Each chat must still verify its own feature. Record the shared revision and any outstanding device, recording or sync checks.
+
+The private release folder contains requests.json, report.json and result.json. A follower's leader file points to the shared folder. If the publisher is interrupted, check GitHub history, the original SHAs, and the reports before recovery. Never replay an uncertain publication. Keep branches and reviewed commits until verified. If already published, use --deploy without --publish for authorized outstanding targets only.
+
 ## Publish a reviewed change
 
 Use only after the operator authorizes deployment. Prepare and test one scoped, non-merge commit in an isolated worktree based on GitHub main. Inspect the full diff. For native UI work commit the canonical source, tests and dependencies. Leave version fields and generated copies out of the commit when possible. Run the generator locally for preview. The coordinator regenerates shared copies inside the release queue for source-only native changes. If the commit includes generated files, ensure the full set passes the generator’s check. Keep private data, secrets, unrelated edits and signing files out of Git.

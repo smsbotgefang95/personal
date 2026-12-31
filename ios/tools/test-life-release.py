@@ -59,6 +59,58 @@ with r.release_slot(p):
                     job.kill()
                     job.wait()
 
+    def batch(self, mode, requests, expected):
+        script = """
+import life_release as r
+import argparse,sys,json,os
+from pathlib import Path
+state=Path(sys.argv[1])
+def stub(args,folder):
+    with (state/'calls').open('a') as f:
+        print(json.dumps([args.targets,args.publish]),file=f)
+    if sys.argv[2]=='crash': os._exit(3)
+    (folder/'report.json').write_text('[]')
+    return sys.argv[2]=='ok'
+r.coordinate=stub
+r.BATCH_WINDOW=0
+a=argparse.Namespace(deploy=sys.argv[3]!='check',targets=[sys.argv[4]],
+                     publish=None if sys.argv[3] in ('check','resume') else sys.argv[3]*40)
+sys.exit(0 if r.dispatch(a,state) else 1)
+"""
+        jobs=[]
+        try:
+            with r.release_slot(self.path):
+                for label,target in requests:
+                    jobs.append(subprocess.Popen([sys.executable,'-B','-c',script,
+                        self.path,mode,label,target],cwd=Path(__file__).parent))
+                    limit=time.monotonic()+8
+                    while len(list(self.path.glob('*.ticket'))) < len(jobs)+1:
+                        self.assertLess(time.monotonic(),limit)
+                        time.sleep(.02)
+            self.assertEqual([j.wait(timeout=12) for j in jobs],expected)
+            return [json.loads(x) for x in (self.path/'calls').read_text().splitlines()]
+        finally:
+            for j in jobs:
+                if j.poll() is None:
+                    j.kill()
+                    j.wait()
+
+    def test_one_batch_and_scope_barriers(self):
+        jobs=[('a','web'),('b','web'),('a','web'),('resume','web'),
+              ('resume','mac'),('check','mac'),('resume','mac')]
+        self.assertEqual(self.batch('ok',jobs,[0]*7),
+            [[['web'],['a'*40,'b'*40]],[['mac'],None],[['mac'],None],[['mac'],None]])
+
+    def test_resumes_share_one_install_without_publication(self):
+        self.assertEqual(self.batch('ok',[('resume','iphone')]*3,[0]*3),
+                         [[['iphone'],None]])
+
+    def test_shared_failure(self):
+        self.assertEqual(len(self.batch('fail',[('a','mac'),('b','mac')],[1,1])),1)
+
+    def test_interrupted_publisher_is_not_replayed(self):
+        self.assertEqual(len(self.batch('crash',[('a','mac'),('b','mac')],[3,1])),1)
+
     def test_acknowledgments(self):
         self.assertTrue(r.synced(self.data))
         for key in ['mac','iphone']:
@@ -183,12 +235,26 @@ with r.release_slot(p):
         git('commit','-qm','another release')
         git('push','-q','origin','main')
         sha=git('rev-parse','HEAD')
+        git('switch','-qc','second')
+        (app/'editor.js').write_text('second change')
+        git('add','.')
+        git('commit','-qm','second change')
+        second=git('rev-parse','HEAD')
+        (app/'journal.css').write_text('conflicting change')
+        git('commit','-qam','conflict')
+        conflict=git('rev-parse','HEAD')
+        git('switch','-q','main')
         (repo/'other').write_text('uncommitted')
         self.mock('device',return_value=self.expected)
         self.mock('guard_revision')
         with patch.object(r,'ROOT',repo), patch.dict('os.environ',GIT_ALLOW_PROTOCOL='file'):
             with r.checkout(sha) as tree:
-                pushed=r.publish(tree,sha,commit)
+                with self.assertRaises(RuntimeError):
+                    r.publish(tree,sha,[commit,conflict])
+            self.assertEqual(git('rev-parse','origin/main'),sha)
+            with r.checkout(sha) as tree:
+                pushed=r.publish(tree,sha,[commit,second,commit])
+                self.assertEqual((tree/'ios/LifeEvents/Web/editor.js').read_text(),'second change')
                 self.assertEqual(r.version(tree),('1.2.3',13))
         self.assertEqual(git('rev-parse','origin/main'),pushed)
         self.assertEqual(git('show','origin/main:assets/life-timeline.css'),'reviewed')
