@@ -4210,7 +4210,7 @@ body {
 #tw-form .cr-choices label + label { padding-left:24px }
 
 #le-journal .ws-page h2 { color:var(--section-heading) }
-#le-journal .td-page { padding-top:clamp(16px,2vw,24px); gap:var(--space-field) }
+#le-journal .td-page { --today-orange:#eb650c; padding-top:clamp(16px,2vw,24px); gap:var(--space-field) }
 #le-journal .td-dates {
   container-type:inline-size; font:500 13px/19px var(--sans); color:var(--sub);
   --elapsed:light-dark(#176b5d,#75ceba); --now:light-dark(#de5908,#ff994c);
@@ -4234,7 +4234,7 @@ body {
   #le-journal .td-strip i { height:17px }
 }
 
-#le-journal .td-page h2:not(.review-goals h2) { color:#eb650c; font:600 var(--section-size)/1.3 var(--title); letter-spacing:-.45px; margin:0 }
+#le-journal .td-page h2:not(.review-goals h2) { color:var(--today-orange); font:600 var(--section-size)/1.3 var(--title); letter-spacing:-.45px; margin:0 }
 #le-journal .review-goals .td-tactic {
   appearance:none; background:none; border:0; padding:0; color:inherit; font:inherit;
   text-align:left; cursor:pointer; overflow-wrap:anywhere;
@@ -4387,7 +4387,7 @@ body {
 #le-journal .td-footer #fw-draft { font-size:14px; color:var(--sub) }
 #le-journal .td-footer .le-error:not(:empty) { flex-basis:100%; order:-1 }
 #le-journal .td-footer .le-row { margin:0 0 0 auto }
-#le-journal .td-footer .le-go { background:#eb650c; color:white; border-radius:24px; padding:10px 18px }
+#le-journal .td-footer .le-go { background:var(--today-orange); color:white; border-radius:24px; padding:10px 18px }
 #le-journal .td-footer .le-go::after { content:" →"; margin-left:6px }
 #le-journal .td-intentions .le-form { margin-top:0 }
 #le-journal .td-slots {
@@ -4417,7 +4417,7 @@ body {
   mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M10 14a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2M14 10a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2'/%3E%3C/svg%3E") center/contain;
 }
 #le-journal .td-slots .td-link.linked {
-  color:light-dark(#a44818,#ffc19a); background:light-dark(#fff1e4,#50311f); border-radius:18px;
+  color:var(--today-orange); background:light-dark(#fff1e4,#50311f); border-radius:18px;
   padding:0 10px; gap:5px; min-height:28px; font-size:13px; white-space:nowrap;
 }
 #le-journal .td-link.linked::after { content:"Linked goal" }
@@ -4425,7 +4425,7 @@ body {
 #le-journal .td-link:focus-within { outline:2px solid var(--pine) }
 #le-journal .td-slots .td-tomorrow {
   grid-area:2 / 2 / 3 / 4; justify-self:start; width:auto; min-height:36px; padding:0 6px;
-  background:transparent; border:0; font-size:13px; font-weight:600; color:light-dark(#a44818,#ffc19a);
+  background:transparent; border:0; font-size:13px; font-weight:600; color:var(--today-orange);
 }
 #le-journal .td-tomorrow:hover { text-decoration:underline }
 @container (min-width:580px) {
