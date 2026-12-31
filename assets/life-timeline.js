@@ -16246,6 +16246,12 @@ ${esc(earlier)}</textarea></label>
     const svg=chart.querySelector('svg.lw-lines')
     const cells=grid.querySelectorAll('.lw-cell')
     function layout(){
+      const split=getComputedStyle(grid).getPropertyValue('--split').trim()==='1'
+      const first=split?labels.filter(label=>Number(label.dataset.value)<45*52):[]
+      const rest=split?labels.filter(label=>Number(label.dataset.value)>=45*52):labels
+      svg.innerHTML=lines(first,true)+lines(rest,false)
+    }
+    function lines(labels,left){
       const box=chart.getBoundingClientRect()
       let bottom=0
       const positions=labels.map(label=>{
@@ -16254,7 +16260,7 @@ ${esc(earlier)}</textarea></label>
         const rect=label.getBoundingClientRect()
         const top=Math.max(bottom,y-rect.height/2)
         bottom=top+rect.height+6
-        return {x,y,top,end:rect.left-box.left,mid:top+rect.height/2}
+        return {x,y,top,end:(left?rect.right:rect.left)-box.left,mid:top+rect.height/2}
       })
       const overview=chart.closest('.lw').dataset.mode==='all'
       const height=grid.getBoundingClientRect().height
@@ -16270,12 +16276,12 @@ ${esc(earlier)}</textarea></label>
         labels[i].style.visibility=pos.top<0?'hidden':''
       }
       chart.style.minHeight=overview?'':bottom+'px'
-      svg.innerHTML=positions.map(({x,y,top,end,mid},i)=>{
+      return positions.map(({x,y,top,end,mid},i)=>{
         if(top<0)return ''
         labels[i].style.top=top+'px'
         const color=['#096881','#843c91','#ac452b','#225a9e','#9c345e'][i%5]
         labels[i].style.setProperty('--ink',color)
-        const points=x+','+y+' '+(end-14)+','+mid+' '+end+','+mid
+        const points=x+','+y+' '+(end+(left?14:-14))+','+mid+' '+end+','+mid
         return '<g stroke="'+color+'" fill="none"><polyline points="'+points+'" stroke="white" stroke-width="3"/>'+
           '<polyline points="'+points+'" stroke-width="1.5"/><circle cx="'+x+'" cy="'+y+'" r="4" fill="white" stroke-width="2.5"/></g>'
       }).join('')
@@ -16301,7 +16307,10 @@ ${esc(earlier)}</textarea></label>
     }
     let grid='<b>Age</b>'
     for(let i=1;i<=52;i++)grid+='<span>'+(i===1||i%5===0||i===52?i:'')+'</span>'
+    const header=grid
+    grid='<div class="lw-half">'+header
     for(let n=0;n<4680;n++){
+      if(n===45*52)grid+='</div><div class="lw-half">'+header
       if(n%52===0)grid+='<b>'+n/52+'</b>'
       const label=esc([weekLabel(n),events[n],current===n?'This week':''].filter(Boolean).join(' · '))
       const color=colors[n]||''
@@ -16309,7 +16318,7 @@ ${esc(earlier)}</textarea></label>
         'aria-label="'+label+'" title="'+label+'" '+(current===n?'aria-current="date" ':'')+
         (/^#[0-9a-f]{6}$/i.test(color)?'style="background:'+color+'"':''))
     }
-    const labels=Object.keys(events).map(k=>btn('weekEdit',esc(events[k].replaceAll('\n',' · ')),'lw-label',k)).join('')
+    const labels=Object.keys(events).map(k=>btn('weekEdit',esc(events[k].replaceAll('\n',' · ')),Number(k)<45*52?'lw-label lw-early':'lw-label',k)).join('')
     const list=Object.keys(events).map(k=>link('weekEdit',weekLabel(+k)+' — '+events[k].replaceAll('\n',' · '),k)).join('')
     return '<section class="lw" data-mode="all">'+
       '<div class="lw-modes" role="group" aria-label="Chart scale">'+
@@ -16317,7 +16326,7 @@ ${esc(earlier)}</textarea></label>
       btn('weekScale','Zoom to edit','','edit','aria-pressed="false"')+'</div>'+
       '<div class="lw-options">'+link('weekEdit',birth?'Birthday · '+birth:'Set birthday for dates','birth')+
       (current>=0?link('weekEdit','This week · '+weekLabel(current),current):'')+'</div>'+
-      '<div class="lw-scroll"><div class="lw-chart"><div class="lw-grid">'+grid+'</div>'+
+      '<div class="lw-scroll"><div class="lw-chart"><div class="lw-grid">'+grid+'</div></div>'+
       (labels?'<svg class="lw-lines" aria-hidden="true"></svg>'+labels:'')+'</div></div>'+
       '<h2>Important events</h2>'+(list||'<p>Events you add will appear here in order.</p>')+'</section>'
   }
