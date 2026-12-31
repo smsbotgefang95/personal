@@ -246,6 +246,15 @@
   display:grid;place-items:center;width:min(100%,32px);height:32px;
   border-radius:16px;background:color-mix(in srgb,var(--mark) 32%,var(--paper));pointer-events:none;
 }
-.la-number-line input:checked + span {background:var(--mark);color:#111;font-weight:800;box-shadow:inset 0 0 0 2px var(--ink)}
+.la-number-line input:checked + span {
+  width:min(100%,38px);height:38px;border-radius:20px;
+  background:var(--mark);color:#161910;font-size:18px;font-weight:750;
+}
+@container (max-width:520px) {
+  .la-number-line span {width:min(76%,28px);height:min(7cqw,28px)}
+  .la-number-line input:checked + span {
+    width:min(94%,34px);height:min(9cqw,34px);font-size:16px;
+  }
+}
 .la-number-line input[value="na"]:checked + span {background:var(--ink);color:var(--paper)}
 .la-number-line input:focus-visible + span {outline:2px solid var(--pine);outline-offset:2px}
