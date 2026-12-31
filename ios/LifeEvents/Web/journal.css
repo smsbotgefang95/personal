@@ -4920,17 +4920,20 @@ body {
   & .tg-scroll { overflow-x:auto }
   & .tg-grid { min-width:800px; font:500 14px/1.4 var(--sans); color:var(--body) }
   & .tg-head, & .tg-line { display:grid; grid-template-columns:37% repeat(12,minmax(0,1fr)); align-items:center }
-  & .tg-head { color:var(--ink); row-gap:6px }
-  & .tg-head > div:not(.tg-weeks) { padding-inline:12px }
-  & .tg-head > div:first-child { grid-row:1 / span 2; padding-inline-start:var(--goal-inset); white-space:pre-wrap }
-  & .tg-head > div + div { box-shadow:-1px 0 var(--edge) }
-  & .tg-head > div:not(:first-child,.tg-weeks) { grid-column:span 4 }
+  & .tg-months {
+    display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); margin-bottom:12px;
+    padding-block:12px; border:1px solid var(--edge); border-radius:var(--radius);
+    text-align:center; color:var(--ink); font:500 clamp(13px,2cqw,16px)/1.4 var(--sans);
+  }
+  & .tg-months > div + div { border-left:1px solid var(--edge) }
+  & .tg-months b { font-weight:600; overflow-wrap:anywhere }
+  & .tg-months em { font-style:normal; white-space:nowrap }
+  & .tg-months span:not(:empty) { display:flex; justify-content:center; gap:4px; margin:7px 8px 0 }
+  & .tg-months i { background:var(--orange); width:18px; height:3px; border-radius:5px }
+  & .tg-head { color:var(--ink) }
+  & .tg-head > div:first-child { padding-inline:var(--goal-inset) 12px; white-space:pre-wrap }
+  & .tg-head :is(b,strong) { font:inherit; overflow-wrap:anywhere }
   & .tg-weeks { grid-column:2/-1; display:grid; grid-template-columns:repeat(12,1fr); text-align:center; font:600 14px/1.4 var(--sans) }
-  & .tg-head > div:first-child + .tg-weeks { grid-row:1 / span 2 }
-  & .tg-head :is(b,strong,em) { font:inherit; overflow-wrap:anywhere }
-  & .tg-head em { white-space:nowrap }
-  & .tg-head span { display:flex; gap:5px; margin-top:8px }
-  & .tg-head i { background:var(--orange); width:18px; height:3px; border-radius:5px }
   & .tg-line .tg-name { font-weight:400 }
   & .tg-line .tg-name small { font-weight:500 }
   & .tg-line { min-height:56px; border-bottom:1px solid var(--edge); text-align:center; font-weight:600 }
@@ -4952,6 +4955,7 @@ body {
   & .tg-foot span:first-of-type { margin-left:auto }
 }
 @container (max-width:680px) {
+  #le-journal .tg .tg-months em { display:block }
   #le-journal .tg .tg-grid { min-width:700px }
   #le-journal .tg .tg-line, #le-journal .tg .tg-head { grid-template-columns:140px repeat(12,1fr) }
   #le-journal .tg .tg-line > :first-child, #le-journal .tg .tg-head > div:first-child {

@@ -3022,12 +3022,13 @@
       const counts=[+match[4],+match[6],+match[8]]
       if(counts.reduce((a,b)=>a+b)===+match[2] && names.every((name,i)=>
         [name,name.slice(0,3)].includes(match[5+i*2]))) {
-        return '<div class="tg-head"><div><strong>'+match[3]+'</strong> <b>'+match[1]+'</b></div>'+
+        const monthly='<div class="tg-months" role="group" aria-label="Monthly goals">'+
           names.map((name,i)=>'<div><b>'+name+'</b> <em>'+counts[i]+' '+(counts[i]===1?'deal':'deals')+'</em>'+
-            '<span>'+(counts[i]<=10?'<i></i>'.repeat(counts[i]):'')+'</span></div>').join('')+weeks+'</div>'
+            '<span aria-hidden="true">'+(counts[i]<=10?'<i></i>'.repeat(counts[i]):'')+'</span></div>').join('')+'</div>'
+        return {monthly,header:'<div class="tg-head"><div><strong>'+match[3]+'</strong> <b>'+match[1]+'</b></div>'+weeks+'</div>'}
       }
     }
-    return '<div class="tg-head"><div><b>'+esc(g.title)+'</b></div>'+weeks+'</div>'
+    return {monthly:'',header:'<div class="tg-head"><div><b>'+esc(g.title)+'</b></div>'+weeks+'</div>'}
   }
   function businessPlan(g,week,rows,action) {
     const mode=state.businessViews?.[g.id]||'Timeline'
@@ -3054,8 +3055,9 @@
       weekNumbers.map(n=>t.weeks.includes(n)?
         '<div class="tg-slot">'+check(t,n)+'</div>':
         '<div class="tg-empty">·</div>').join('')+'</div>').join('')
-    return top+'<div class="tg-card"><div class="tg-scroll" tabindex="0" aria-label="12-week plan">'+
-      '<div class="tg-grid">'+businessHeader(g,week)+grid+
+    const {monthly,header}=businessHeader(g,week)
+    return top+monthly+'<div class="tg-card"><div class="tg-scroll" tabindex="0" aria-label="12-week plan">'+
+      '<div class="tg-grid">'+header+grid+
       '<div class="tg-line"><strong>Scheduled tactics per week</strong>'+counts.map(c=>'<div>'+c+'</div>').join('')+'</div></div></div>'+
       '<div class="tg-foot">'+action('twTactic','+ Add tactic',g.id)+action('twGoal','Edit goal',g.id)+
       (last<11?'<span>Weeks '+(last+1)+'–12 are open</span>':'')+'</div></div></section>'
