@@ -24,7 +24,12 @@
   --book: var(--sans);
   --sans: "Times New Roman", "Songti SC", "Life Song", serif;
   --reading-size: 17px;
-  --reading-font: 400 var(--reading-size)/1.6 var(--sans);
+  --line-body: 1.5;
+  --space-field: 8px;
+  --space-group: 16px;
+  --space-section: 20px;
+  --row-min: 40px;
+  --reading-font: 400 var(--reading-size)/var(--line-body) var(--sans);
   --page-size: 26px;
   --section-size: 24px;
   --entry-size: 18px;
@@ -740,12 +745,12 @@
 }
 #le-journal .le-form {
   display: grid;
-  gap: 18px;
+  gap: var(--space-group);
 }
 #le-journal .le-field {
   display: grid;
   align-content: start;
-  gap: 7px;
+  gap: var(--space-field);
   font-size: var(--reading-size);
   font-weight: 570;
   color: var(--body);
@@ -1550,9 +1555,6 @@
   #le-journal .le-select {
     font-size: 16px;
     min-height: 45px;
-  }
-  #le-journal .le-form {
-    gap: 15px;
   }
   #le-journal .le-choicegrid {
     gap: 7px;
@@ -2500,7 +2502,7 @@ body {
   #le-journal .lc-horizon svg { grid-column: 2; grid-row: 1 / 3 }
 }
 #le-journal .le-plans .le-row, #le-journal .le-plan-actions { flex-wrap: wrap; gap: 8px }
-#le-journal .le-plans p { line-height: 1.55; white-space: pre-wrap }
+#le-journal .le-plans p { line-height: var(--line-body); white-space: pre-wrap }
 #le-journal .le-plan {
   display: grid;
   grid-template-columns: minmax(0,1fr);
@@ -2522,7 +2524,7 @@ body {
 #le-journal #le-sources input { flex: none; width: 19px; height: 19px; accent-color: var(--pine) }
 #le-journal .le-plans .le-error:empty { display: none }
 #le-journal .le-plans :is(.le-field, .le-pair, input, select, textarea) { min-width: 0 }
-#le-journal .le-plans .le-look p { line-height: 1.55 }
+#le-journal .le-plans .le-look p { line-height: var(--line-body) }
 #le-journal .le-plans .le-link { white-space: normal; text-align: left }
 
 /* Quarterly review reuses the journal's serif, accent and reading width. */
@@ -2600,7 +2602,7 @@ body {
 #le-journal .lc-copy > :is(span:not(.lc-track),small) {
   display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
 }
-#le-journal .lc-page { display: grid; gap: 16px; overflow-wrap:anywhere }
+#le-journal .lc-page { display: grid; gap: var(--space-section); overflow-wrap:anywhere }
 #le-journal .lc-box { padding: 18px; border-radius: var(--radius); background: var(--soft) }
 #le-journal .lc-page :is(p,li,h3) { line-height: 1.5; margin-bottom:8px }
 #le-journal .lc-page .lc-prose { white-space:pre-wrap; font:var(--reading-font) }
@@ -4069,7 +4071,7 @@ body {
 
 /* 12-week planning */
 /* Weekly Plan & Scorecard */
-#le-journal .ws-page { display:grid; gap:22px; grid-template-columns:minmax(0,1fr); padding-bottom:32px }
+#le-journal .ws-page { display:grid; gap:var(--space-section); grid-template-columns:minmax(0,1fr); padding-bottom:32px }
 #le-journal .ws-page :is(.le-go, .le-ghost, .le-period-nav select) { font-size:var(--reading-size) }
 #le-journal .ws-page .le-split, #le-journal .ws-nav { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px }
 #le-journal .ws-nav button { min-height:44px; font-size:var(--reading-size); gap:3px }
@@ -4100,7 +4102,7 @@ body {
 #le-journal .ws-goal[data-area-accent] .ws-task[aria-checked] span { border-color:var(--area-accent) }
 #le-journal .ws-goal[data-area-accent] .ws-task[aria-checked=true] span { background:var(--area-accent) }
 #le-journal .ws-goal h3 { font:var(--reading-font); letter-spacing:normal; margin:0 0 12px; white-space:pre-wrap }
-#le-journal .ws-task { width:100%; padding:12px 2px; min-height:48px; display:flex; justify-content:flex-start; gap:12px; text-align:left; white-space:pre-wrap; overflow-wrap:anywhere; border-top:1px solid var(--edge); border-radius:0; font-size:var(--reading-size); line-height:1.5 }
+#le-journal .ws-task { width:100%; padding:6px 2px; min-height:var(--row-min); display:flex; justify-content:flex-start; gap:12px; text-align:left; white-space:pre-wrap; overflow-wrap:anywhere; border-top:1px solid var(--edge); border-radius:0; font-size:var(--reading-size); line-height:1.5 }
 #le-journal .ws-task span { display:grid; place-items:center; border:1.5px solid var(--pine); border-radius:6px; width:22px; height:22px; flex:none }
 #le-journal .ws-task[aria-checked=true] span { color:var(--ct); border-color:var(--pine); background:var(--pine) }
 #le-journal .ws-history p { color:var(--body); margin:4px 0 12px }
@@ -4203,17 +4205,17 @@ body {
 #tw-form .cr-choices label + label { padding-left:24px }
 
 #le-journal .ws-page h2 { color:var(--section-heading) }
-#le-journal .td-page { padding-top:clamp(16px,2vw,24px); gap:10px }
+#le-journal .td-page { padding-top:clamp(16px,2vw,24px); gap:var(--space-field) }
 #le-journal .td-page .td-dates { color:var(--sub); font:500 13px/19px var(--sans); margin:0 0 6px }
 #le-journal .td-page h2 { color:#eb650c; font:600 var(--section-size)/1.3 var(--title); letter-spacing:-.45px; margin:0 }
 #le-journal .td-page .td-quarter-goal { margin-top:10px }
 #le-journal .td-page :is(.td-quarter-goal,.ws-goal) > small { font:600 14px/1.2 var(--sans); margin-bottom:3px }
-#le-journal .td-page .td-quarter-goal p { line-height:1.3 }
+#le-journal .td-page .td-quarter-goal p { line-height:var(--line-body) }
 #le-journal .td-page > :is(h2,.ws-score,.td-intentions,.td-follow):not(:first-child) {
-  margin-top:10px; padding-top:20px; border-top:1px solid var(--edge);
+  margin-top:calc(var(--space-section) - var(--space-field)); padding-top:var(--space-section); border-top:1px solid var(--edge);
 }
-#le-journal .td-page > section + h2 { margin-top:16px }
-#le-journal .td-page .ws-task { appearance:none; background:transparent; color:var(--ink); padding:3px 0; min-height:30px; border-top:0 }
+#le-journal .td-page :is(.td-intentions,.td-follow) > h2 { margin-bottom:var(--space-field) }
+#le-journal .td-page .ws-task { appearance:none; background:transparent; color:var(--ink); padding:7px 0; border-top:0 }
 @media (pointer:coarse) {
   #le-journal .td-page .ws-task { min-height:44px }
 }
@@ -4277,9 +4279,12 @@ body {
 #le-journal .lc-year-link button { min-height:44px; font-size:var(--reading-size) }
 
 #lc-reminders { container-type:inline-size }
-.lc-rem-row { display:flex; align-items:center; gap:12px; min-height:44px; padding:2px 0 }
-.lc-rem-row + .lc-rem-row { border-top:1px solid var(--edge) }
-.lc-rem-row > div { flex:1; min-width:0; overflow-wrap:anywhere; line-height:1.35; padding:4px 0 }
+.lc-rem-row { display:flex; align-items:center; gap:12px; min-height:var(--row-min); padding:0 }
+/* Keep the divider inside each row so stacked controls retain their spacing. */
+#le-journal .td-page .ws-task + .ws-task,
+#le-journal .td-slots .fw-slot + .fw-slot,
+.lc-rem-row + .lc-rem-row { box-shadow:inset 0 1px var(--edge) }
+.lc-rem-row > div { flex:1; min-width:0; overflow-wrap:anywhere; line-height:var(--line-body); padding:4px 0 }
 .lc-rem-row strong { font-size:var(--reading-size); font-weight:400 }
 .lc-rem-row small { display:block; font-size:13px; color:var(--sub); margin-top:2px }
 .lc-rem-row > div > .le-link { flex-basis:100% }
@@ -4352,11 +4357,21 @@ body {
 #le-journal .td-slots select[name^="tacticLink"] {
   min-width:0; width:100%; box-sizing:border-box; text-overflow:ellipsis;
 }
+@media (pointer:coarse) {
+  #le-journal { --row-min:44px }
+}
 @container (min-width:540px) {
   #le-journal .td-slots .fw-slot:has(> .le-field) {
-    padding:9px 0; gap:6px 0;
+    padding:0; min-height:var(--row-min); gap:var(--space-field) 0;
     grid-template-columns:30px minmax(0,1fr) var(--moves-width,88px);
     align-items:center;
+  }
+  #le-journal .td-slots .fw-slot > .fw-complete,
+  #le-journal .td-slots .fw-moves button {
+    height:var(--row-min); min-height:var(--row-min);
+  }
+  #le-journal .td-slots .le-field :is(input[name^="title"],select[name^="tacticLink"]) {
+    padding-block:5px; min-height:var(--row-min);
   }
   #le-journal .td-slots .fw-slot > .fw-complete { position:static; width:30px; min-width:0; grid-area:1 / 1 }
   #le-journal .td-slots .fw-slot:has(> .le-field) .fw-moves { position:static; grid-area:1 / -2 }
@@ -4370,7 +4385,6 @@ body {
 }
 @container (min-width:680px) {
   #le-journal .td-slots .fw-slot:has(> .le-field select[name^="tacticLink"]) {
-    padding-block:2px;
     grid-template-columns:30px minmax(0,1.15fr) minmax(0,1fr) var(--moves-width,88px);
     column-gap:0;
   }
@@ -5089,7 +5103,7 @@ body {
 #le-journal .la-review {
   display:grid;
   grid-template-columns:minmax(0,1fr);
-  gap:14px;
+  gap:var(--space-section);
   max-width:760px;
   margin-inline:auto;
   container-type:inline-size;
@@ -5255,7 +5269,7 @@ body {
   gap:12px;
   align-items:start;
 }
-#le-journal .cp-view { gap:16px; container-type:inline-size; }
+#le-journal .cp-view { gap:var(--space-section); container-type:inline-size; }
 #le-journal .cp-view :is(.cp-line,.cp-buttons,.cp-add) {
   display:flex;
   gap:8px;
