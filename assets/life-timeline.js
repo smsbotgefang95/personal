@@ -14237,8 +14237,8 @@ window.CompassFlow = (() => {
       const counts=[+match[4],+match[6],+match[8]]
       if(counts.reduce((a,b)=>a+b)===+match[2] && names.every((name,i)=>
         [name,name.slice(0,3)].includes(match[5+i*2]))) {
-        return '<div class="tg-head"><div><strong>'+match[3]+' / BUSINESS GOAL</strong><b>'+match[1]+'</b>Monthly closing targets</div>'+
-          names.map((name,i)=>'<div><b>'+name+'</b><em>'+counts[i]+'</em> '+(counts[i]===1?'deal':'deals')+
+        return '<div class="tg-head"><div><strong>'+match[3]+'</strong> <b>'+match[1]+'</b></div>'+
+          names.map((name,i)=>'<div><b>'+name+'</b> <em>'+counts[i]+' '+(counts[i]===1?'deal':'deals')+'</em>'+
             '<span>'+(counts[i]<=10?'<i></i>'.repeat(counts[i]):'')+'</span></div>').join('')+'</div>'
       }
     }
