@@ -4914,6 +4914,8 @@ body {
   & .tg-head em { font:600 clamp(15px,1.6cqw,18px) var(--sans); white-space:nowrap; margin-left:3px }
   & .tg-head span { display:flex; gap:5px; margin-top:8px }
   & .tg-head i { background:currentColor; width:24px; height:5px; border-radius:5px }
+  & .tg-line .tg-name { font-weight:400 }
+  & .tg-line .tg-name small { font-weight:500 }
   & .tg-line { min-height:56px; border-bottom:1px solid var(--edge); text-align:center; font-weight:600 }
   & .tg-line > :first-child { text-align:left; padding:10px 14px }
   & .tg-line > b { font:700 20px Georgia,serif; color:var(--ink) }
