@@ -3694,7 +3694,7 @@
       const start = weekly ? cycleDate(begin,m*7) : year+'-'+String(m+1).padStart(2,'0')+'-01'
       const dates = Array.from({length:days},(_,i)=>cycleDate(start,i))
       const cells = dates.map((date,i)=>{
-        const label = weekly ? mo(date).slice(0,3)+' '+Number(date.slice(8)) : i+1
+        const label = weekly ? Number(date.slice(5,7))+'/'+Number(date.slice(8)) : i+1
         return btn('ycAdd',label,'yc-day'+(isWeekend(offset+i)?' yc-weekend':''),date,
           'aria-label="Add activity on '+date+'" style="grid-column:'+(offset+i+2)+'"'+
           (today()===date?' aria-current="date"':''))
