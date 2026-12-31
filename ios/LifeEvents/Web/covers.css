@@ -248,6 +248,6 @@
 @container (width > 700px) {
   #le-journal[data-view="drHome"] #le-cover {
     padding-inline: max(var(--gutter), (100cqw - 800px) / 2);
-    &::after { height: clamp(120px, 15cqw, 178px); background-position: right center }
+    &::after { background-position: right center }
   }
 }
