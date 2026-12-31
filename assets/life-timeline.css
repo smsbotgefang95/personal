@@ -4366,7 +4366,7 @@ body {
 #le-journal .yc-bar button, #le-journal .yc-key {
   border:1px solid var(--edge); padding:7px 11px; border-radius:10px; font-size:14px; background:var(--paper)
 }
-#le-journal .yc-bar .yc-primary { background:#276256; color:white; margin-left:auto }
+#le-journal .yc-bar .yc-primary { background:var(--tangerine); color:white; margin-left:auto }
 #le-journal .yc-key { display:flex; gap:6px; align-items:center; padding:5px 8px; font-size:13px }
 #le-journal .yc-key span { font-weight:400 }
 #le-journal .yc-key[aria-pressed=true] { outline:2px solid var(--pine) }
@@ -4378,22 +4378,22 @@ body {
 #le-journal .yc-row strong {
   position:sticky; left:0; background:var(--paper); padding:5px; z-index:1; font-size:13px; grid-area:1/1/3/2
 }
-#le-journal .yc-head { position:sticky; top:0; z-index:2; background:#27554f; color:white; grid-template-rows:28px; text-align:center; font:12px/28px var(--sans) }
+#le-journal .yc-head { position:sticky; top:0; z-index:2; background:var(--tangerine); color:white; grid-template-rows:28px; text-align:center; font:12px/28px var(--sans) }
 #le-journal .yc-head strong { grid-row:1; background:inherit; padding:0 }
 #le-journal .yc-day {
   grid-row:1/3; display:block; padding:0 0 21px; font:12px/23px var(--sans);
   border-radius:0; border-left:1px solid var(--edge); color:inherit; min-width:0; background:var(--paper)
 }
-#le-journal .yc-month { background:color-mix(in srgb, gray 9%, var(--paper)) }
+#le-journal .yc-month { background:var(--shade) }
 #le-journal .yc-month strong {
   justify-self:end; text-align:right; width:94px; background:inherit; padding:2px 9px 0 0; line-height:20px
 }
 #le-journal .yc-weekend {
-  background:color-mix(in srgb, #71c78a 22%, var(--paper));
+  background:color-mix(in srgb, var(--tangerine) 12%, var(--paper));
   font-weight:400
 }
 #le-journal .yc-day[aria-current] { background:color-mix(in srgb, var(--tangerine) 22%, var(--paper)); font-weight:normal; box-shadow:inset 0 0 0 1px var(--tangerine) }
-#le-journal .yc-day:hover:not([aria-current]) { background:var(--leaf); font-weight:normal; box-shadow:inset 0 0 0 1px var(--pine) }
+#le-journal .yc-day:hover:not([aria-current]) { background:var(--edge); color:var(--ink); font-weight:normal }
 #le-journal button.yc-block {
   z-index:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; border-radius:5px;
   margin:0 1px 2px; color:#fff; padding:0 3px; font:400 12px/19px var(--sans); min-width:0
@@ -4453,9 +4453,9 @@ body {
 
 #le-journal .td-page .le-go[data-value^="fwEvening:"],
 #le-journal .td-page .lc-rem-row > button.le-link { font-weight:400 }
-#le-journal .yc-mode { display:flex; padding:3px; border-radius:12px; background:color-mix(in srgb,#52897b 13%,var(--paper)) }
+#le-journal .yc-mode { display:flex; padding:3px; border-radius:12px; background:var(--shade) }
 #le-journal .yc-mode button { border:0; background:transparent; border-radius:9px; padding:7px 14px; color:inherit }
-#le-journal .yc-mode button[aria-pressed=true] { background:#27554f; color:white; font-weight:600 }
+#le-journal .yc-mode button[aria-pressed=true] { background:var(--tangerine); color:white; font-weight:600 }
 #le-journal .yc-weeks .yc-head > span { font-size:13px; font-weight:700 }
 #le-journal .yc-weeks .yc-row { grid-template-columns:78px repeat(7,minmax(0,1fr)); min-width:480px }
 #le-journal .yc-weeks .yc-month { grid-template-rows:23px 21px 21px 24px }
@@ -4464,7 +4464,7 @@ body {
 #le-journal .yc-weeks .yc-day { display:flex; align-items:flex-start; justify-content:flex-start; padding:0 0 66px 4px; text-align:left }
 #le-journal .yc-weeks .yc-planning .yc-day { padding-bottom:64px }
 #le-journal .yc-weeks .yc-month strong { width:78px; text-align:center; padding-right:0 }
-#le-journal .yc-weeks .yc-planning { border-top:2px solid #538879; background:#27554f }
+#le-journal .yc-weeks .yc-planning { border-top:2px solid var(--tangerine); background:var(--tangerine) }
 #le-journal .yc-weeks .yc-planning strong { color:white; font-size:12px; line-height:16px; padding:5px 4px }
 #le-journal .yc-weeks .yc-planning .yc-day:not(.yc-weekend):not(:hover):not([aria-current]) { background:var(--shade) }
 #le-journal .yc-weeks .yc-bar strong { font:600 14px var(--sans) }
