@@ -2200,7 +2200,7 @@
   // Keep the live controls mounted, including the caret and any composed text.
   const yearWritingSpec=['#year-writing','saveYear','form:','yearBase']
   const writingForms={
-    year:yearWritingSpec, reviewReflection:yearWritingSpec,
+    reviewReflection:yearWritingSpec,
     xpEditor:['#xp-fields','xpSave','xp:','base'],
     bkBuilder:['#bk-form','bkSave','bk:','base'],
     drEditor:['#dream-fields','drSave','dream:','base'],
@@ -3945,8 +3945,7 @@ ${esc(earlier)}</textarea></label>
     return `<div class="le-length le-review">
       ${plans||'<p class="le-mini">No goals or tactics recorded for '+esc(year)+'.</p>'}
       ${saved.map(x=>compact(x)).join('')}${reviewDrafts()}
-      ${yearWriting(year)}
-      ${state.view==='reviewReflection'?reviewGuide():''}
+      ${state.view==='reviewReflection'?yearWriting(year)+reviewGuide():''}
       <div id="year-alignment">${alignmentReview(state.asOf)}</div>
     </div>`
   }
@@ -5252,8 +5251,82 @@ ${esc(earlier)}</textarea></label>
     cover('Life in Weeks','90 years · 52 weeks per row')
     return weekChart()
   }
+  function weekIndex(birth,date) {
+    if(!birth || !Journal.validDate(date) || date<birth)return -1
+    let age=Number(date.slice(0,4))-Number(birth.slice(0,4))
+    if(age>90)return -1
+    if(date<weekDates(birth,age*52)[0])age--
+    if(age>=90)return -1
+    const days=(Date.parse(date)-Date.parse(weekDates(birth,age*52)[0]))/86400000
+    return age*52+Math.min(51,Math.floor(days/7))
+  }
+  function chartItems(settings) {
+    const items=(settings.dated||[]).map(e=>({...e,action:'datedEvent'}))
+    for(const x of stories)if(x.raw.showOnLifeChart)
+      items.push({id:x.id,title:x.title,date:x.date,action:'edit',area:x.area})
+    return items.sort((a,b)=>a.date.localeCompare(b.date)).map(e=>({...e,n:weekIndex(settings.birth,e.date)}))
+  }
+  function editDatedEvent(id) {
+    const before=weekData()
+    if(!before?.birth)return editWeek('birth')
+    const dated=before.dated||[], old=dated.find(e=>e.id===id)
+    if(id && !old)return
+    const dialog=document.createElement('dialog')
+    dialog.className='lw-dialog'
+    dialog.innerHTML='<form class="le-form"><h2>'+(old?'Edit event':'Add event')+'</h2>'+
+      '<label>Event name<input name="title" required maxlength="200"></label>'+
+      '<label>Date<input type="date" required name="date" min="'+before.birth+'" max="'+weekDates(before.birth,4679)[1]+'"></label>'+
+      '<label>Life area color<select name="area"><option value="">Default</option>'+
+      defaultAreas.map(a=>'<option>'+esc(a)+'</option>').join('')+'</select></label>'+
+      '<div role="alert"></div><footer>'+(old?'<button type="button" class="remove">Delete</button>':'')+
+      '<button type="button" class="cancel">Cancel</button><button>Save</button></footer></form>'
+    document.body.append(dialog)
+    const form=dialog.querySelector('form'), {title,date,area}=form.elements
+    title.value=old?.title||''
+    date.value=old?.date||today()
+    area.value=old?.area||''
+    dialog.onclose=()=>dialog.remove()
+    dialog.querySelector('.cancel').onclick=()=>dialog.close()
+    async function save(remove){
+      const error=form.querySelector('[role=alert]')
+      if(!remove && !title.value.trim()){error.textContent='Enter an event name.';return}
+      const next=dated.filter(e=>e!==old)
+      if(!remove)next.push({id:old?.id||planId('event'),title:title.value.trim(),date:date.value,area:area.value})
+      const top=scroller.scrollTop, mode=$('.lw').dataset.mode
+      dialog.inert=true
+      if(!await savePlanEdit({type:'dashboardSetting',id:'lifeWeeks',before,value:{...before,dated:next}})){
+        dialog.inert=false
+        error.textContent='Could not save changes. Please try again.'
+        return
+      }
+      dialog.close()
+      dialog.remove()
+      render(top)
+      weekScale(mode,false)
+    }
+    form.onsubmit=e=>{e.preventDefault();save(false)}
+    if(old){
+      const remove=dialog.querySelector('.remove')
+      remove.onclick=()=>{
+        remove.textContent='Confirm delete'
+        remove.onclick=()=>save(true)
+      }
+    }
+    dialog.showModal()
+  }
   function weekChart() {
-    const {birth='',colors=[],events={}}=weekData()||{}
+    const settings=weekData()||{}
+    const {birth='',colors=[],events:notes={}}=settings
+    const events={...notes}, markers={}, rows=[]
+    for(const [k,t] of Object.entries(notes))rows.push({n:+k,html:link('weekEdit',weekLabel(+k)+' — '+t.replaceAll('\n',' · '),k)})
+    for(const item of chartItems(settings)){
+      const {n,title,date,action,id,area}=item
+      if(n>=0){
+        events[n]=[events[n],title].filter(Boolean).join('\n')
+        markers[n] ||= defaultAreas.includes(area)?activityColor(area):''
+      }
+      rows.push({n:n<0?Infinity:n,html:link(action,date+' · '+title+' — '+(n<0?'Outside chart':weekLabel(n)),id)})
+    }
     const now=today()
     let current=-1, ageText=""
     if(birth)for(let age=0;age<90;age++){
@@ -5273,13 +5346,13 @@ ${esc(earlier)}</textarea></label>
       if(n===45*52)grid+='</div><div class="lw-half">'+header
       if(n%52===0)grid+='<b>'+n/52+'</b>'
       const label=esc([weekLabel(n),events[n],current===n?'This week':''].filter(Boolean).join(' · '))
-      const color=colors[n]||''
+      const color=markers[n]||colors[n]||(events[n]?'#f9b574':'')
       grid+=btn('weekEdit',events[n]?'●':'','lw-cell',n,
         'aria-label="'+label+'" title="'+label+'" '+(current===n?'aria-current="date" ':'')+
         (/^#[0-9a-f]{6}$/i.test(color)?'style="background:'+color+'"':''))
     }
     const labels=Object.keys(events).map(k=>btn('weekEdit',esc(events[k].replaceAll('\n',' · ')),Number(k)<45*52?'lw-label lw-early':'lw-label',k)).join('')
-    const list=Object.keys(events).map(k=>link('weekEdit',weekLabel(+k)+' — '+events[k].replaceAll('\n',' · '),k)).join('')
+    const list=rows.sort((a,b)=>a.n-b.n).map(row=>row.html).join('')
     return '<section class="lw" data-mode="all">'+
       '<div class="lw-modes" role="group" aria-label="Chart scale">'+
       btn('weekScale','Entire Life','','all','aria-pressed="true"')+
@@ -5288,7 +5361,7 @@ ${esc(earlier)}</textarea></label>
       (current>=0?link('weekEdit','This week · '+ageText,current):'')+'</div>'+
       '<div class="lw-scroll"><div class="lw-chart"><div class="lw-grid">'+grid+'</div></div>'+
       (labels?'<svg class="lw-lines" aria-hidden="true"></svg>'+labels:'')+'</div></div>'+
-      '<h2>Important events</h2>'+(list||'<p>Events you add will appear here in order.</p>')+'</section>'
+      '<div class="lw-options"><h2>Important events</h2>'+link(birth?'datedEvent':'weekEdit',birth?'+ Add Event':'Set birthday to add events',birth?'':'birth')+'</div>'+(list||'<p>Events you add will appear here in order.</p>')+'</section>'
   }
   function weekScale(mode,center=true){
     const root=$('.lw'), scroll=root.querySelector('.lw-scroll')
@@ -5316,6 +5389,7 @@ ${esc(earlier)}</textarea></label>
       '<label>Custom color <input type="color" value="'+esc(colors[n]||palette[0].color)+'"></label>'+
       '<button data-color="">Clear fill</button><p class="lw-status" role="status"></p>'+
       '<div>Fill through age <input aria-label="End age" type="number" min="0" max="89" required value="'+Math.floor(n/52)+'"> week <input aria-label="End week" type="number" min="1" max="52" required value="'+(n%52+1)+'"></div>'+
+      chartItems(before||{}).filter(e=>e.n===n).map(e=>'<p>'+esc(e.date+' · '+e.title)+'</p>').join('')+
       '<label>Important events for this week<textarea rows="3" maxlength="2000" placeholder="One event per line">'+esc(events[n])+'</textarea></label>')+
       '<div role="alert"></div><footer><button>Cancel</button><button>Save</button></footer>'
     document.body.append(dialog)
@@ -5340,7 +5414,7 @@ ${esc(earlier)}</textarea></label>
     find('footer button:last-child').onclick=async()=>{
       const error=find('[role=alert]')
       if([...dialog.querySelectorAll('input')].some(x=>!x.reportValidity()))return
-      const value={birth,colors:[...colors],events:{...events}}
+      const value={...before,birth,colors:[...colors],events:{...events}}
       if(birthday)value.birth=find('input').value
       else {
         const end=52*Number(find('[aria-label="End age"]').value)+Number(find('[aria-label="End week"]').value)-1
@@ -7333,6 +7407,7 @@ ${esc(earlier)}</textarea></label>
         }
         case 'lifeWeeks': change('lifeWeeks'); break
         case 'weekScale': return weekScale(value)
+        case 'datedEvent': return editDatedEvent(value)
         case 'weekEdit': return editWeek(value)
         case 'dashRestore':
         case 'dashDefer': {

@@ -272,6 +272,7 @@ for (const phone of [true,false]) test('Writing page keeps tools accessible and 
   assert.equal(select('[name=date]').closest('.le-pair').hidden,false)
   tool('place').click()
   field('journalPlace','Clarksburg')
+  select('[name=showOnLifeChart]').click()
   field('title','Morning')
   field('notes','A walk')
   await click('save')
@@ -325,6 +326,7 @@ for (const phone of [true,false]) test('Writing page keeps tools accessible and 
   assert.match(select('.page-summary').textContent,/Location · Clarksburg/)
   await click('save')
   const saved = data().events.at(-1)
+  assert.equal(saved.showOnLifeChart,true)
   assert.equal(saved.journalPlace,'Clarksburg')
   assert.equal(saved.entryTags,'Health Issues')
   assert.equal(saved.people,'Test person')
@@ -1955,7 +1957,7 @@ for (const phone of [true,false]) {
 for (const phone of [true,false]) {
   test('Alignment Review sync preserves the yearly draft and selection, phone='+phone,async t=>{
     const {click,remote,select,bridge}=await screen(t,phone)
-    await click('year')
+    await click('legacyTool',['reviewReflection'])
     const field=select('#year-writing [name=thoughts]')
     field.focus()
     changeControl(field,'Unfinished reflection')
@@ -6347,7 +6349,7 @@ for(const phone of [true,false]){
     await click('year')
     assert.deepEqual(current(),['reviews'])
     assert.equal(select('[data-group=periods]'),null)
-    assert.ok(select('#year-writing'))
+    assert.equal(select('#year-writing'),null)
     await click('back')
     assert.equal(root.dataset.view,'reviews')
     assert.equal(action('allTools'),null)
@@ -10419,6 +10421,13 @@ for(const phone of [true,false])test('Yearly Review preserves notes and saves op
   assert.equal(action('guide','Yearly'),null)
   assert.match(select('.review-goals').textContent,/First quarter.*Partially achieved.*Weekly walk.*1 of 2 completed/)
   assert.doesNotMatch(select('.le-review').textContent,/Future quarter goal|memories/i)
+  assert.equal(select('#year-writing'),null)
+  assert.doesNotMatch(select('.le-review').textContent,/My Reflection|What did I accomplish|Existing reflection/)
+  changeControl(select('#le-year'),'2020')
+  assert.equal(select('#year-writing'),null)
+  assert.deepEqual(copy(data()),original)
+  await click('legacyTool',['reviewReflection'])
+  changeControl(select('#le-year'),'2024')
   assert.equal(select('[name=thoughts]').value,'Existing reflection')
   assert.deepEqual(copy(data()),original)
   const prompts=()=>Array.from(select('#year-writing').querySelectorAll('.le-review-prompt'),el=>el.textContent)
@@ -10469,13 +10478,13 @@ test('Yearly Review carries older unsaved Looking Ahead answers through a draft 
   controls[3][1]='Read'
   const drafts=JSON.stringify({[id]:{id,initial,fields:{controls},areas:[],originalAreas:[]}})
   const first=await screen(t,true,drafts)
-  await first.click('year')
+  await first.click('legacyTool',['reviewReflection'])
   changeControl(first.select('#le-year'),'2024')
   assert.equal(first.select('[name=thoughts]').value,'Old draft')
   changeControl(first.select('[name=learned]'),'Small steps')
   await new Promise(resolve=>setImmediate(resolve))
   const resumed=await screen(t,true,first.bridge.drafts)
-  await resumed.click('year')
+  await resumed.click('legacyTool',['reviewReflection'])
   changeControl(resumed.select('#le-year'),'2024')
   assert.equal(resumed.select('[name=learned]').value,'Small steps')
   assert.equal(resumed.select('[name=ahead0]'),null)
@@ -10485,7 +10494,7 @@ test('Yearly Review carries older unsaved Looking Ahead answers through a draft 
 
 test('Yearly Review autosave retains a failed write for retry and protects remote edits',async t=>{
   const {select,click,bridge,data,remote}=await screen(t,false)
-  await click('year')
+  await click('legacyTool',['reviewReflection'])
   const year=select('#le-year').value
   bridge.failWrite=true
   const box=typeIn(select,'learned','First answer')
@@ -10546,7 +10555,7 @@ test('Writing autosave updates a saved wish and keeps its history',async t=>{
 
 test('Yearly Review autosave waits for composition and handles repeated edits',async t=>{
   const {click,select,data,bridge}=await screen(t,true)
-  await click('year')
+  await click('legacyTool',['reviewReflection'])
   const year=select('#le-year').value
   const box=select('[name=learned]')
   const emit=type=>box.dispatchEvent(new box.ownerDocument.defaultView.Event(type,{bubbles:true}))
@@ -10803,4 +10812,53 @@ for(const phone of [true,false])test('Browse intentions from Today '+phone,async
   assert.equal(data().focus['day:'+tomorrow].items[0].title,'Updated plan')
   assert.deepEqual(copy(data().focus['day:'+today]),current)
   assert.equal(old().title,'Final edit')
+})
+
+for(const phone of [true,false]) test('Chart links dated events and journal entries '+phone,async t=>{
+  const {select,click,data,remote,field}=await screen(t,phone)
+  await remote(d=>{
+    d.dashboardSettings={lifeWeeks:{birth:'2000-02-29',colors:[],events:{51:'Original'}}}
+    Object.assign(d.events[0],{entryType:'journal',entryTime:'10:00',date:'2001-02-27',entryTags:'Travel',title:'Trip',notes:'Walk'})
+  })
+  await click('legacyTool',['edit','first'])
+  select('[name=showOnLifeChart]').click()
+  await click('save')
+  assert.equal(data().events[0].showOnLifeChart,true)
+  await click('dashboard')
+  await click('lifeWeeks')
+  assert.equal(select('.lw-label').textContent,'Original · Trip')
+  await click('datedEvent')
+  const save=async()=>{
+    select('.lw-dialog footer button:last-child').click()
+    await new Promise(resolve=>setImmediate(resolve))
+    assert.equal(select('.lw-dialog'),null)
+  }
+  select('.lw-dialog [name=title]').value='Move'
+  select('.lw-dialog [name=date]').value='2001-02-26'
+  select('.lw-dialog select').value='Health'
+  await save()
+  assert.equal(select('.lw-label').textContent,'Original · Move · Trip')
+  const id=data().dashboardSettings.lifeWeeks.dated[0].id
+  await click('datedEvent',id)
+  select('.lw-dialog [name=date]').value='2001-02-28'
+  await save()
+  assert.equal(select('.lw-label[data-value="52"]').textContent,'Move')
+  await click('datedEvent',id)
+  select('.lw-dialog .remove').click()
+  assert.equal(select('.lw-dialog .remove').textContent,'Confirm delete')
+  select('.lw-dialog .remove').click()
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(data().dashboardSettings.lifeWeeks.dated.length,0)
+  await click('edit','first')
+  assert.equal(select('[name=showOnLifeChart]').checked,true)
+  field('date','2001-02-28')
+  field('title','Return trip')
+  await click('save')
+  if(!select('.lw'))await click('legacyTool',['lifeWeeks'])
+  assert.equal(select('.lw-label[data-value="52"]').textContent,'Return trip')
+  assert.equal(select('.lw-label[data-value="51"]').textContent,'Original')
+  await click('edit','first')
+  select('[name=showOnLifeChart]').click()
+  await click('save')
+  assert.equal(data().events[0].showOnLifeChart,false)
 })

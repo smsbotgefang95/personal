@@ -158,6 +158,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
       return `${field('title', 'Title (required)', 'Title')}
         ${guidance()}
         ${field('notes', quarterly?'Reflection (required)':'Journal', quarterly ? 'What’s on your mind?' : '', 10)}
+        <label class="le-inline"><input type="checkbox" name="showOnLifeChart" ${(draft?.showOnLifeChart ?? raw?.showOnLifeChart) ? 'checked' : ''}>Show on Life Chart</label>
         ${guided ? '' : '<div class="page-extras" hidden></div><section class="page-options le-form" hidden>'}
         ${guided ? '' : field('journalPlace','Location','Place or address')}
         ${field('entryTags', 'Tags (required)')}
@@ -436,6 +437,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
   function snapshot() {
     const controls = document.getElementById('le-editor').elements
     return {
+      ...(journal ? {showOnLifeChart:controls.namedItem('showOnLifeChart').checked} : {}),
       journalPin:location.pin,
       ...(!decision ? {noteFormat} : {}),
       ...(raw?.appleResources?.length ? {appleResources:imported.slice()} : {}),
@@ -451,6 +453,8 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
   function save() {
     const controls = document.getElementById('le-editor').elements
     const fields = {}
+    const chart = controls.namedItem('showOnLifeChart')
+    if (chart && chart.checked !== !!raw?.showOnLifeChart) fields.showOnLifeChart = chart.checked
     if (!Journal.equal(location.pin,raw?.journalPin ?? null)) fields.journalPin = location.pin
     if (!Journal.equal(imported,raw?.appleResources ?? [])) fields.appleResources = imported.slice()
     if (!Journal.equal(files,raw?.journalFiles ?? [])) fields.journalFiles = files.slice()

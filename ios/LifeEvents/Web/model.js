@@ -222,7 +222,7 @@ const Journal = (() => {
     'people',
     'lesson',
     'action',
-    'bookmarked',
+    'bookmarked', 'showOnLifeChart',
     'decision', 'reason', 'expected', 'reviewDate', 'actual', 'again', 'actionStatus', 'reviewStatus',
     'archived',
     'deletedAt',
@@ -588,6 +588,9 @@ const Journal = (() => {
           check(validDate(p.id.slice(6)) && validDate(v.date) && Array.isArray(v.history) &&
             Array.isArray(v.items) && v.items.length<=3 && v.items.every(x=>typeof x==='string'))
         } else if(p.id==='lifeWeeks'){
+          if ('dated' in v) check(Array.isArray(v.dated) && v.dated.every(e =>
+            validDate(e.date) && typeof e.title==='string' && e.title.trim() && e.title.length<=200 &&
+            typeof e.id==='string' && typeof e.area==='string'))
           check((v.birth===''||validDate(v.birth)) && Array.isArray(v.colors) && v.colors.length<=4680 &&
             v.colors.every(c=>typeof c==='string' && (c===''||/^#[0-9a-f]{6}$/i.test(c))) &&
             v.events && !Array.isArray(v.events) && typeof v.events==='object' &&
