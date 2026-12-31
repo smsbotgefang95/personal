@@ -1291,8 +1291,8 @@
     const selected = grouped.has(state.annualArea) ? state.annualArea :
       [...grouped].find(([,items]) => items.length)?.[0] || defaultAreas[0]
     const list = grouped.get(selected)
-    const menu = [...grouped.keys()].map((name,i) => btn('annualArea',
-      '<small>'+String(i+1).padStart(2,'0')+'</small>'+esc(name),'',name,
+    const menu = [...grouped.keys()].map(name => btn('annualArea',
+      esc(name),'',name,
       'aria-pressed="'+(selected===name)+'"'+areaAccent(name))).join('')
     const rows = list.map((x,i) => {
       const key = 'annual-'+x.id
