@@ -10136,6 +10136,38 @@ for(const phone of [true,false])test('Linked intentions and independent daily sc
   assert.equal(select('.ws-score strong').textContent,'100%')
 })
 
+for(const phone of [true,false])test('Move to Tomorrow from Today '+phone,async t=>{
+  const {click,select,data}=await screen(t,phone)
+  await click('today')
+  const start=balanceDate(0),next=balanceDate(-1)
+  const edit=(i,title)=>{
+    const input=select('[name=title'+i+']')
+    input.value=title
+    input.dispatchEvent(new input.ownerDocument.defaultView.Event('input',{bubbles:true}))
+  }
+  edit(0,'Review')
+  edit(1,'Payroll')
+  await click('fwBrowse',next)
+  edit(0,'Existing')
+  await click('fwBrowse',start)
+  await click('fwToggle','1')
+  const items=data().focus['day:'+start].items
+  const moves=()=>select('.td-intentions').querySelectorAll('[data-do="fwTomorrow"]')
+  assert.equal(moves().length,1)
+  await click('fwTomorrow',items[0].id)
+  assert.equal(data().focus['day:'+start].items[0].to,next)
+  assert.equal(data().focus['day:'+start].items[1].status,'Completed')
+  const [existing,moved]=data().focus['day:'+next].items
+  assert.equal(existing.title,'Existing')
+  assert.equal(moved.from,start)
+  assert.equal(moved.status,'Unfinished')
+  assert.equal(moved.id,items[0].id)
+  assert.equal(moves().length,0)
+  await click('fwBrowse',next)
+  assert.equal(select('[name=title1]').value,'Review')
+  assert.equal(moves().length,0)
+})
+
 test('Linked intentions screen saves pending typing before Daily Review',async t=>{
   const {click,select,data}=await screen(t,false)
   await click('today')
