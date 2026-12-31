@@ -14005,16 +14005,19 @@ window.CompassFlow = (() => {
     const selected=weeks[week-1]
     state.score={plan,week,tasks:selected.groups.flatMap(g=>g.tactics)}
     if(final)return finalReviewBody(plan,list,actual,average,executionChart(actual,weeks,average,percent,true),percent,tone,current)
+    if(daily){
+      const last=now===cycleDate(start,6)
+      const links=(last?link('weeklyReview','Weekly Review'):'')+(last&&week===12?link('finalReview','12-Week Review'):'')
+      return todayView(now,(selected.total?'':link('scoreEdit','Edit 12-Week Plan',plan.id))+
+        (links?'<div class="td-links">'+links+'</div>':''),week,start,plan)
+    }
     const pct=week>actual&&!selected.count?null:selected.percent
     const nav='<div class="ws-nav">'+btn('scoreWeek',I('left',16)+'Previous','le-link',week-1,week===1?'disabled':'')+
       btn('scorePlan','This Week','le-ghost',current?.id||'',current?'':'disabled')+
       btn('scoreWeek','Next'+I('right',16),'le-link',week+1,week===12?'disabled':'')+'</div>'
-    const countLabel=selected.total?selected.count+' of '+selected.total+' completed':'No tactics planned'
     const summary='<section class="ws-score" data-tone="'+tone(pct)+'" aria-live="polite">'+
-      '<div class="le-split"><h2>'+(daily?'Weekly Progress':'Progress')+'</h2>'+
-      (daily?'<span>'+countLabel+'</span>':'')+'<strong>'+percent(pct)+'</strong></div>'+
-      '<div class="ws-track"'+(daily&&selected.total>1?' style="--segments:'+selected.total+'"':'')+'>'+
-      '<span style="width:'+(pct||0)+'%"></span></div></section>'
+      '<div class="le-split"><h2>Progress</h2><strong>'+percent(pct)+'</strong></div>'+
+      '<div class="ws-track"><span style="width:'+(pct||0)+'%"></span></div></section>'
     const picker=list.length<2?'':'<details class="tw-picker"><summary>Switch plan</summary>'+
       list.slice().reverse().map(p=>link('scorePlan',cycleLabel(p.start),p.id)).join('')+'</details>'
     if(state.view==='weeklyReview'){
@@ -14028,20 +14031,13 @@ window.CompassFlow = (() => {
         reviewGoals(plan,week,week)+reviewBody(plan,selected,start,percent,pct)+reviewDrafts()+picker+'</div>'
     }
     const goals=selected.groups.map(g=>'<section class="ws-goal"'+goalAccent(g)+'>'+
-      goalLabel(g,daily?null:cycleGoalLabel(g,selected.groups.length>1?g.number:null))+
-      (daily?'':'<h3>'+esc(g.title)+'</h3>')+
+      goalLabel(g,cycleGoalLabel(g,selected.groups.length>1?g.number:null))+
+      '<h3>'+esc(g.title)+'</h3>'+
       g.tactics.map(t=>{
         const checked=t.completedWeeks?.includes(week)||false
         return btn('scoreCheck','<span>'+(checked?I('check',12):'')+'</span>'+esc(t.title),'ws-task',t.id,
           'role="checkbox" aria-checked="'+checked+'"')
       }).join('')+'</section>').join('')
-    if(daily){
-      const last=now===cycleDate(start,6)
-      const links=(last?link('weeklyReview','Weekly Review'):'')+(last&&week===12?link('finalReview','12-Week Review'):'')
-      const tactics=goals?'<h2>This Week’s Tactics</h2>'+goals:''
-      return todayView(now,(goals?'':link('scoreEdit','Edit 12-Week Plan',plan.id))+
-        (links?'<div class="td-links">'+links+'</div>':''),week,start,plan,tactics+summary)
-    }
     return '<div class="le-length le-plans ws-page">'+nav+summary+goals+
       '<div class="le-split">'+link('scoreEdit','Edit 12-Week Plan',plan.id)+picker+'</div></div>'
   }
@@ -14177,7 +14173,7 @@ window.CompassFlow = (() => {
     if(!await savePlanEdit({type:'tacticCheck',id:plan.id,start:plan.start,week,tactic:id,title:tactic.title,
       done:!tactic.completedWeeks?.includes(week)}) || state!==screen)return
     render(offset)
-    Array.from(main.querySelectorAll('.ws-task')).find(b=>b.dataset.value===id)?.focus({preventScroll:true})
+    Array.from(main.querySelectorAll('[data-do=scoreCheck]')).find(b=>b.dataset.value===id)?.focus({preventScroll:true})
   }
   function twelveWeekPlan() {
     const list=cycles(),now=today(),edit=state.cycleEdit
@@ -14690,7 +14686,7 @@ window.CompassFlow = (() => {
     dialog.showModal()
     task.focus()
   }
-  function reviewGoals(plan,first=1,last=12,annual=false) {
+  function reviewGoals(plan,first=1,last=12,annual=false,interactive=false) {
     if(!plan?.goals.length)return ''
     const mid=cycleDate(plan.start,42)
     const quarter=Math.ceil(Number(mid.slice(5,7))/3)
@@ -14721,7 +14717,9 @@ window.CompassFlow = (() => {
         const elapsed=annual?t.weeks.filter(w=>w<=actual):[]
         const count=elapsed.filter(w=>t.completedWeeks?.includes(w)).length
         const mark=annual?'<small class="le-mini"> · '+(elapsed.length?count+' of '+elapsed.length+' completed':'Upcoming')+'</small>':weekly?'<span class="review-mark" role="img" aria-label="'+(done?'Completed':'Incomplete')+'">'+(done?I('check',14):'')+'</span>':''
-        return '<li'+goalAccent(g)+(done?' class="review-done"':'')+'>'+'<b aria-label="Goal '+(i+1)+'">'+(i+1)+'</b><span>'+esc(t.title)+mark+'</span></li>'
+        const label=interactive?btn('scoreCheck',esc(t.title),'td-tactic',t.id,
+          'role="checkbox" aria-checked="'+Boolean(done)+'"'):esc(t.title)
+        return '<li'+goalAccent(g)+(done?' class="review-done"':'')+'>'+'<b aria-label="Goal '+(i+1)+'">'+(i+1)+'</b><span>'+label+mark+'</span></li>'
       }).join('')
     }).join('')
     return '<div class="review-goals"><section><h2>'+I('visionTarget',21)+'Q'+quarter+' Goals · '+mid.slice(0,4)+'</h2>'+
@@ -14732,16 +14730,13 @@ window.CompassFlow = (() => {
     return cycles().filter(p=>p.start<=period.end&&cycleDate(p.start,83)>=period.start)
       .map(p=>reviewGoals(p,Math.max(1,cycleWeek(p,period.start)),Math.min(12,cycleWeek(p,period.end)))).join('')
   }
-  function todayView(now,execution,week,start,plan,tactics='') {
-    // The midpoint keeps the quarter stable when week one starts in December.
-    const quarter=plan&&Math.ceil(Number(cycleDate(plan.start,42).slice(5,7))/3)
-    const goals=plan?.goals.length?'<section><h2>Q'+quarter+' Goals</h2>'+
-      plan.goals.map(g=>'<div class="td-quarter-goal"'+goalAccent(g)+'>'+goalLabel(g)+'<p>'+esc(g.title)+'</p></div>').join('')+'</section>' :''
+  function todayView(now,execution,week,start,plan) {
+    const goals=reviewGoals(plan,week,week,false,true)
     const weekday=new Date(now+'T12:00:00').toLocaleDateString('en-US',{weekday:'long'})
     const shortDate=d=>mo(d).slice(0,3)+' '+Number(d.slice(8))
     cover('Today',weekday+', '+longdate(now))
     const dates=week?'<p class="td-dates">Week '+week+' of 12 · '+shortDate(start)+' – '+shortDate(cycleDate(start,6))+'</p>':''
-    return '<div class="le-length ws-page td-page">'+dates+goals+tactics+lifeFocus().todayIntentions()+execution+(browser?'':'<section class="td-follow"><h2>Apple Reminders</h2><div id="lc-reminders"></div></section>')+'</div>'
+    return '<div class="le-length ws-page td-page">'+dates+goals+lifeFocus().todayIntentions()+execution+(browser?'':'<section class="td-follow"><h2>Apple Reminders</h2><div id="lc-reminders"></div></section>')+'</div>'
   }
   function priorityLabel() {
     if(drafts.lifePlan)return 'Continue plan'
