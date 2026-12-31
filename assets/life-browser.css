@@ -136,7 +136,7 @@ body [hidden],
     600 26px/1.16 "Times New Roman", "Songti SC", "Life Song", serif; letter-spacing:-.45px;
   margin: 0;
 }
-#web-conflict h2 { font-size:24px }
+#web-conflict h2 { font-size:20px }
 .web-pad p,
 #web-conflict p {
   color: var(--web-sub);
