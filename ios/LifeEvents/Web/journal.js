@@ -3805,7 +3805,9 @@
       items.map(([key,label,icon,value])=>
         btn(key,I(icon,20)+'<span>'+esc(label)+'</span>'+I('right',17),'lc-tool',value)).join('')+'</section>').join('')
     if(reviewing)return '<div class="le-length lc-directory">'+steps+'</div>'
-    return '<div class="le-length lc-directory"><section class="lc-cycle">'+dashboardSummary(now)+'</section>'+steps+'</div>'
+    return '<div class="le-length lc-directory"><section class="lc-cycle">'+dashboardSummary(now)+'</section>'+steps+
+      '<section class="lc-plan-group"><div class="le-split"><h2 class="lc-plan-heading">Life in Weeks</h2>'+
+      link('lifeWeeks','Expand')+'</div>'+weekChart()+'</section></div>'
   }
   // Use the same commitment history as Goal Health. A shared commitment
   // needs one log lookup even when it supports several goals.
@@ -5185,7 +5187,10 @@ ${esc(earlier)}</textarea></label>
     layout()
   }
   function lifeWeeks() {
-    cover('Life in weeks','90 years · 52 weeks per row')
+    cover('Life in Weeks','90 years · 52 weeks per row')
+    return weekChart()
+  }
+  function weekChart() {
     const {birth='',colors=[],events={}}=weekData()||{}
     const now=today()
     let current=-1
@@ -5329,7 +5334,7 @@ ${esc(earlier)}</textarea></label>
     if (!show.length) show.push(`<div class="le-empty">No matching entries this month. ${link('compose', 'New entry')}</div>`)
     const tools=resume.length?'<div class="lc-timeline-tools">'+disclosureRow('drafts','Continue Drafts ('+resume.length+')',resume.join(''))+'</div>':''
     const tags=browser?btn('tagManager','Tag Manager'+I('right',14),'le-tag-review')+reviewTags:''
-    return '<section aria-label="Memories" class="le-stream">'+btn('lifeWeeks','Life in weeks'+I('right',14),'le-tag-review')+tags+tools+show.join('')+'</section>'
+    return '<section aria-label="Memories" class="le-stream">'+tags+tools+show.join('')+'</section>'
   }
   function timelineReviewCard({plan,n,saved},{weeks,percent,average}){
     const w=n && weeks[n-1]
@@ -6702,7 +6707,8 @@ ${esc(earlier)}</textarea></label>
     relatedWork=null
     weekObserver?.disconnect()
     main.innerHTML = renderers[v]()
-    if(v==='lifeWeeks')mountWeekLabels(main.querySelector('.lw-chart'))
+    const chart=main.querySelector('.lw-chart')
+    if(chart)mountWeekLabels(chart)
     if (v==='twelveWeekPlan') mountCycle()
     if($('#year-writing'))$('#year-writing').originalText=reflections[state.year]??null
     mountFormDraft()
