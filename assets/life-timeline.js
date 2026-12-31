@@ -3817,7 +3817,7 @@ window.LifeFocus = function lifeFocus({
 
     return `<form id="fw-form" class="le-form">${body}${inline?'<div class="td-footer">':''}
       <p class="le-mini" id="fw-draft" role="status">${inline?(draft?'Saving…':'✓ All changes saved'):!draftsReadable?'Local drafts are unavailable. Save before leaving.':draft?'Draft restored.':'Valid entries save automatically.'}</p>
-      <p class="le-error" role="alert"></p>${row((inline?open('fwEvening','Daily Review',date,'le-go')+'<span id="fw-retry" hidden>'+button('fwSave','Retry')+'</span>':button('fwSave',label,'','le-go')+button('back','Back'))+
+      <p class="le-error" role="alert"></p>${row((inline?(date<now?button('fwBrowse','Today',now):'')+open('fwEvening','Daily Review',date,'le-go')+'<span id="fw-retry" hidden>'+button('fwSave','Retry')+'</span>':button('fwSave',label,'','le-go')+button('back','Back'))+
         (draft?button('fwDiscard',state.discarding===draftKey?'Confirm discard':'Discard draft') :''))}${inline?'</div>':''}</form>`
   }
   const answers=(questions,values=[])=>questions.map((q,i)=>text('answer'+i,q,values[i],true)).join('')
@@ -3853,9 +3853,7 @@ window.LifeFocus = function lifeFocus({
     const heading=`<div class="td-heading"><div class="td-days">${arrow(-1,'left')}
       <h2 aria-live="polite">${past?esc(longdate(date))+' · Intentions':'Today’s Intentions'}</h2>
       ${arrow(1,'right')}</div>${progress}</div>`
-    const body=past?items(intentions,describe,'No intentions saved for this day.')+
-      row(button('fwBrowse','Today',now)+open('fwEvening','Daily Review',date,'le-go')):planner(state.focusBase)
-    return '<section class="fw-page pg td-intentions">'+heading+body+'</section>'
+    return '<section class="fw-page pg td-intentions">'+heading+planner(state.focusBase)+'</section>'
   }
   // Index the original records so progress and links follow each draft move.
   const order=/^(012|021|102|120|201|210)$/.test(draft?.fields?.slotOrder)
@@ -15746,7 +15744,7 @@ ${esc(earlier)}</textarea></label>
     clearTimeout(intentionTimer)
     intentionTimer=setTimeout(async()=>{
       intentionTimer=null
-      if(state.view!=='today'||key!=='focus:fwDay:'+(state.asOf||today())||
+      if(state.view!=='today'||key!=='focus:fwDay:'+(state.intentionsDate||state.asOf||today())||
          drafts[key]!==pending||!$('#fw-form'))return
       if(saving)return scheduleIntentions(key,pending)
       const input=document.activeElement
@@ -18224,7 +18222,7 @@ ${esc(earlier)}</textarea></label>
     if(state.view==='today'&&action!=='fwMove'&&(intentionTimer||['fwOpen','fwToggle','fwBrowse'].includes(action))){
       clearTimeout(intentionTimer)
       intentionTimer=null
-      const key='focus:fwDay:'+(state.asOf||today())
+      const key='focus:fwDay:'+(state.intentionsDate||state.asOf||today())
       if(drafts[key]&&$('#fw-form')&&!['fwSave','fwDiscard'].includes(action)){
         await lifeFocus().act('fwSave')
         if(drafts[key]&&['fwOpen','fwToggle','fwBrowse'].includes(action))return
