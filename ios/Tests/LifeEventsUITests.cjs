@@ -10488,11 +10488,11 @@ for(const phone of [true,false])test('Year Calendar planning '+phone,async t=>{
     assert.equal(cell.closest('.yc-month'),select('.yc').querySelectorAll('.yc-month')[month])
   })
   const headers = [...select('.yc-head').querySelectorAll('span')]
-  assert.deepEqual(headers.slice(0,7).map(el=>el.textContent),['Mo','Tu','We','Th','Fr','Sa','Su'])
+  assert.deepEqual(headers.slice(0,7).map(el=>el.textContent),['Mon','Tue','Wed','Thu','Fri','Sat','Sun'])
   for(const el of headers)assert.equal(el.className,headers[0].className)
   for(const el of select('.yc').querySelectorAll('.yc-day')){
     const day = new Date(el.dataset.value).getUTCDay()
-    assert.equal(headers[Number(el.style.gridColumn)-2].textContent,['Su','Mo','Tu','We','Th','Fr','Sa'][day])
+    assert.equal(headers[Number(el.style.gridColumn)-2].textContent,['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][day])
   }
   assert.equal(count('.yc-weekend'),106)
   assert.ok(select('.yc-weekend[data-value="2028-01-01"]'))
@@ -10514,8 +10514,8 @@ for(const phone of [true,false])test('Year Calendar planning '+phone,async t=>{
   assert.equal(parseInt(select('.yc-block').style.gridColumn),Number(select('.yc-day[data-value="2028-02-29"]').style.gridColumn))
   const id=select('.yc-block').dataset.value
   const color=()=>select('.yc-block[data-value="'+id+'"]').style.background
-  assert.equal(color(),'rgb(0, 173, 136)')
-  assert.equal(select('.yc-key[data-value="Health"] svg').getAttribute('fill'),'#00ad88')
+  assert.equal(color(),'rgb(77, 168, 136)')
+  assert.equal(select('.yc-key[data-value="Health"] svg').getAttribute('fill'),'#4da888')
   assert.equal(data().yearActivities[id].title,'Walk <park>')
   await click('ycAdd','2028-02-29')
   await submit('Rest','2028-03-06')
@@ -10526,8 +10526,8 @@ for(const phone of [true,false])test('Year Calendar planning '+phone,async t=>{
   await click('ycFilter','Health')
   await click('ycEdit',id)
   await submit('Run','2028-02-29','Career')
-  assert.equal(color(),'rgb(24, 174, 209)')
-  assert.equal(select('.yc-key[data-value="Career"] svg').getAttribute('fill'),'#18aed1')
+  assert.equal(color(),'rgb(77, 110, 177)')
+  assert.equal(select('.yc-key[data-value="Career"] svg').getAttribute('fill'),'#4d6eb1')
   assert.equal(data().yearActivities[id].title,'Run')
   assert.equal(count('.yc-block'),3)
   await click('ycEdit',id)
@@ -10562,7 +10562,7 @@ for(const phone of [true,false]) test('Life in weeks preserves events across a r
   assert.deepEqual(swatches.map(b=>b.title),lifeAreaOrder)
   swatches[0].click()
   assert.equal(select('.lw-status').textContent,'Health')
-  assert.equal(swatches[0].dataset.color,'#00ad88')
+  assert.equal(swatches[0].dataset.color,'#4da888')
   const custom=select('.lw-dialog input[type=color]')
   custom.value='#94caff'
   custom.dispatchEvent(new custom.ownerDocument.defaultView.Event('input',{bubbles:true}))
