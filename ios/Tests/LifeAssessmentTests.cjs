@@ -225,8 +225,10 @@ test('Every rating control offers 1 through 10 and optional ratings retain N/A',
     let count=0
     for(let step=1;step<=(level==='Quick'?1:13);step++) {
       const html=openDraft({...draft,step})
-      for(const [,options] of html.matchAll(/<select name="(?:scores|dimensions|alignment):[^>]+>(.*?)<\/select>/g)) {
-        assert.deepEqual([...options.matchAll(/value="([^"]*)"/g)].map(m=>m[1]),['',...expected,'na'])
+      assert.doesNotMatch(html,/<select name="(?:scores|dimensions|alignment):/)
+      for(const [,options] of html.matchAll(/<div class="la-number-line">(.*?)<\/div>/g)) {
+        assert.deepEqual([...options.matchAll(/type="radio" name="(?:scores|dimensions|alignment):[^"]+" value="([^"]*)"/g)].map(m=>m[1]),[...expected,'na'])
+        assert.equal(options.match(/ checked/g)?.length,1)
         count++
       }
     }

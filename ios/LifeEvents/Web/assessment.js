@@ -193,9 +193,18 @@ window.LifeAssessment = (() => {
     <span>${esc(editorPrompts[key][1])}</span>
     <textarea rows="2" maxlength="1000" name="${key}">${esc(r[key])}</textarea></label>`
   const select = (key, value, values, text, detail='') => {
-    const option = (key,v) => `<option value="${key===null?'na':esc(key)}"${value===key?' selected':''}>${esc(v)}</option>`
-    return `<label class="le-field la-select"><span>${text}${detail?'<span class="la-detail">'+esc(detail)+'</span>':''}</span>
-      <select name="${esc(key)}"${values===marks?` style="color:${scoreColor(value)}"`:''}>${option('',value===0?'Choose (previously 0)':'Choose')}${values.map(v=>option(v,v)).join('')}${values===marks?option(null,'N/A'):''}</select></label>`
+    const title=text+(detail?'<span class="la-detail">'+esc(detail)+'</span>':'')
+    if(values===marks) {
+      const id='la-'+esc(key)
+      return `<div class="la-select la-rating" role="radiogroup" aria-labelledby="${id}">
+        <span id="${id}">${title}</span>
+        ${value===0?'<small>Choose (previously 0)</small>':''}
+        <div class="la-number-line">${[...marks,null].map(n=>
+          `<label style="--mark:${n===null?'var(--body)':n<4?'#f05252':n<8?'#ffcf28':'#35bd72'}"><input type="radio" name="${esc(key)}" value="${n??'na'}"${value===n?' checked':''}><span>${n??'N/A'}</span></label>`).join('')}</div></div>`
+    }
+    const option = v => `<option value="${esc(v)}"${value===v?' selected':''}>${esc(v||'Choose')}</option>`
+    return `<label class="le-field la-select"><span>${title}</span>
+      <select name="${esc(key)}">${['',...values].map(option).join('')}</select></label>`
   }
   const scaleGuide = () =>
       `<div class="la-scale la-area-guide" role="group" aria-label="Rating guide">${marks.map(n=>
@@ -487,7 +496,7 @@ window.LifeAssessment = (() => {
       } else if(['scores','dimensions','alignment'].includes(field)) {
         const n=value==='na'?null:value===''?'':Number(value)
         if(n!=='' && !answered(n)) return
-        if(el.style) el.style.color=scoreColor(n)
+        el.closest?.('.la-rating')?.querySelector('small')?.remove()
         // Dense arrays keep blank and N/A distinct through JSON serialization.
         if(field==='dimensions') (r.dimensions[k]??=Array(6).fill(''))[i]=n
         else if(n==='') delete r[field][k]
@@ -568,7 +577,7 @@ window.LifeAssessment = (() => {
       if(action!=='results' && action!=='next' && action!=='review') return
       const step=pages(r)[r.step]
       if(step.ready&&!step.ready()) {
-        const first=Array.from(root.querySelectorAll('select')).find(el=>el.value==='')
+        const first=Array.from(root.querySelectorAll('.la-rating:not(:has(:checked)) input, select')).find(el=>el.type==='radio'||el.value==='')
         if(r.step===0) return error('Choose an overall rating from 1 to 10.')
         if(!first) return error('Choose a rating for at least one area.')
         error('Choose a response for each item. Use N/A if a rating does not apply.')
