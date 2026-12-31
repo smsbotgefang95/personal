@@ -10467,9 +10467,25 @@ for(const phone of [true,false])test('Year Calendar planning '+phone,async t=>{
   await click('yearCalendar')
   const count=s=>select('.yc').querySelectorAll(s).length
   assert.equal(count('.yc-key'),12)
+  assert.equal(count('.yc-key svg.le-area-symbol'),12)
+  assert.equal(count('.yc-key > span'),12)
+  assert.equal(count('.yc-key b'),0)
   while(+select('.yc-bar strong').textContent<2028)await click('ycNext')
   while(+select('.yc-bar strong').textContent>2028)await click('ycPrev')
   assert.equal(count('.yc-day'),366)
+  assert.equal(count('.yc-day small'),12)
+  assert.equal(count('.yc-head span'),35)
+  Array.from(select('.yc').querySelectorAll('.yc-day')).forEach((cell,i)=>{
+    assert.equal(cell.dataset.value,new Date(Date.UTC(2028,0,i+1)).toISOString().slice(0,10))
+    assert.equal(Number(cell.style.gridColumn),2+(5+i)%35)
+  })
+  const headers = [...select('.yc-head').querySelectorAll('span')]
+  assert.deepEqual(headers.slice(0,7).map(el=>el.textContent),['Mo','Tu','We','Th','Fr','Sa','Su'])
+  for(const el of headers)assert.equal(el.className,headers[0].className)
+  for(const el of select('.yc').querySelectorAll('.yc-day')){
+    const day = new Date(el.dataset.value).getUTCDay()
+    assert.equal(headers[Number(el.style.gridColumn)-2].textContent,['Su','Mo','Tu','We','Th','Fr','Sa'][day])
+  }
   assert.equal(count('.yc-weekend'),106)
   assert.ok(select('.yc-weekend[data-value="2028-01-01"]'))
   assert.ok(select('.yc-weekend[data-value="2028-01-02"]'))
@@ -10484,14 +10500,16 @@ for(const phone of [true,false])test('Year Calendar planning '+phone,async t=>{
   }
   await click('ycAdd','2028-02-29')
   await submit('Walk <park>','2028-03-02')
-  assert.equal(count('.yc-block'),2)
+  assert.equal(count('.yc-block'),1)
+  assert.match(select('.yc-block').style.gridColumn,/span 3/)
+  assert.equal(parseInt(select('.yc-block').style.gridColumn),Number(select('.yc-day[data-value="2028-02-29"]').style.gridColumn))
   const id=select('.yc-block').dataset.value
   const color=()=>select('.yc-block[data-value="'+id+'"]').style.background
   assert.equal(color(),'rgb(0, 173, 136)')
-  assert.equal(color(),select('.yc-key[data-value="Health"] i').style.background)
+  assert.equal(select('.yc-key[data-value="Health"] svg').getAttribute('fill'),'#00ad88')
   assert.equal(data().yearActivities[id].title,'Walk <park>')
   await click('ycAdd','2028-02-29')
-  await submit('Rest','2028-02-29')
+  await submit('Rest','2028-03-06')
   assert.equal(count('.yc-block'),3)
   await click('ycFilter','Career')
   assert.equal(count('.yc-block'),0)
@@ -10500,15 +10518,15 @@ for(const phone of [true,false])test('Year Calendar planning '+phone,async t=>{
   await click('ycEdit',id)
   await submit('Run','2028-02-29','Career')
   assert.equal(color(),'rgb(24, 174, 209)')
-  assert.equal(color(),select('.yc-key[data-value="Career"] i').style.background)
+  assert.equal(select('.yc-key[data-value="Career"] svg').getAttribute('fill'),'#18aed1')
   assert.equal(data().yearActivities[id].title,'Run')
-  assert.equal(count('.yc-block'),2)
+  assert.equal(count('.yc-block'),3)
   await click('ycEdit',id)
   const del=select('.yc-editor[open] .yc-delete')
   del.click()
   del.click()
   await new Promise(resolve=>setImmediate(resolve))
-  assert.equal(count('.yc-block'),1)
+  assert.equal(count('.yc-block'),2)
 })
 
 for(const phone of [true,false]) test('Life in weeks preserves events across a range fill and clearing one week, phone='+phone, async t=>{
