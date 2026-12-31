@@ -229,7 +229,7 @@ test('Every rating control offers 1 through 10 and optional ratings retain N/A',
       if(step>1) {
         for(const field of ['progress','priority']) {
           const options=[...html.matchAll(new RegExp(`type="radio" name="${field}:([^"]+)" value="([^"]+)"( checked)?`, 'g'))]
-          assert.deepEqual(options.map(m=>m[2]),field==='progress'?['Improving','Stable','Declining']:['High','Medium','Low'])
+          assert.deepEqual(options.map(m=>m[2]),field==='progress'?['Declining','Stable','Improving']:['High','Medium','Low'])
           assert.deepEqual(options.filter(m=>m[3]).map(m=>m[2]),[draft[field][options[0][1]]])
         }
       }
