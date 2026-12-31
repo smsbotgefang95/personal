@@ -571,6 +571,17 @@ const Journal = (() => {
         data.focus={...data.focus,...p.value}
         continue
       }
+      if (p.type === 'yearActivity') {
+        const v=p.value, activities={...data.yearActivities}, other=activities[p.id]??null
+        check(/^activity-[a-f0-9]{32}$/.test(p.id) && (v===null || (v.id===p.id &&
+          typeof v.title==='string' && v.title.trim() && v.title.length<=120 &&
+          typeof v.area==='string' && v.area.trim() && validDate(v.start) && validDate(v.end) && v.start<=v.end)))
+        if (!equal(other,p.before) && !equal(other,v)) clash(index,p,null,other,v)
+        if (v===null) delete activities[p.id]
+        else activities[p.id]=v
+        data.yearActivities=activities
+        continue
+      }
       if (p.type === 'dashboardSetting') {
         const v = p.value
         if (p.id.startsWith('focus:')) {

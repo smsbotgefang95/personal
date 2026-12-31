@@ -10459,3 +10459,53 @@ test('Yearly Review autosave waits for composition and handles repeated edits',a
   assert.match(data().reflections[year],/学习新东西/)
   assert.doesNotMatch(data().reflections[year],/xue/)
 })
+
+for(const phone of [true,false])test('Year Calendar planning '+phone,async t=>{
+  const {click,select,data}=await screen(t,phone)
+  await click('dashboard')
+  await click('yearCalendar')
+  const count=s=>select('.yc').querySelectorAll(s).length
+  assert.equal(count('.yc-key'),12)
+  while(+select('.yc-bar strong').textContent<2028)await click('ycNext')
+  while(+select('.yc-bar strong').textContent>2028)await click('ycPrev')
+  assert.equal(count('.yc-day'),366)
+  assert.equal(count('.yc-weekend'),106)
+  assert.ok(select('.yc-weekend[data-value="2028-01-01"]'))
+  assert.ok(select('.yc-weekend[data-value="2028-01-02"]'))
+  assert.ok(!select('.yc-weekend[data-value="2028-01-03"]'))
+  const submit=async(title,end,area="Health")=>{
+    const f=select('.yc-editor[open] form')
+    f.elements.activity.value=title
+    f.elements.area.value=area
+    f.elements.end.value=end
+    f.querySelector('.yc-primary').click()
+    await new Promise(resolve=>setImmediate(resolve))
+  }
+  await click('ycAdd','2028-02-29')
+  await submit('Walk <park>','2028-03-02')
+  assert.equal(count('.yc-block'),2)
+  const id=select('.yc-block').dataset.value
+  const color=()=>select('.yc-block[data-value="'+id+'"]').style.background
+  assert.equal(color(),'rgb(0, 173, 136)')
+  assert.equal(color(),select('.yc-key[data-value="Health"] i').style.background)
+  assert.equal(data().yearActivities[id].title,'Walk <park>')
+  await click('ycAdd','2028-02-29')
+  await submit('Rest','2028-02-29')
+  assert.equal(count('.yc-block'),3)
+  await click('ycFilter','Career')
+  assert.equal(count('.yc-block'),0)
+  await click('ycFilter','Career')
+  await click('ycFilter','Health')
+  await click('ycEdit',id)
+  await submit('Run','2028-02-29','Career')
+  assert.equal(color(),'rgb(24, 174, 209)')
+  assert.equal(color(),select('.yc-key[data-value="Career"] i').style.background)
+  assert.equal(data().yearActivities[id].title,'Run')
+  assert.equal(count('.yc-block'),2)
+  await click('ycEdit',id)
+  const del=select('.yc-editor[open] .yc-delete')
+  del.click()
+  del.click()
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(count('.yc-block'),1)
+})

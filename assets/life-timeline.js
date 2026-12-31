@@ -572,6 +572,17 @@ const Journal = (() => {
         data.focus={...data.focus,...p.value}
         continue
       }
+      if (p.type === 'yearActivity') {
+        const v=p.value, activities={...data.yearActivities}, other=activities[p.id]??null
+        check(/^activity-[a-f0-9]{32}$/.test(p.id) && (v===null || (v.id===p.id &&
+          typeof v.title==='string' && v.title.trim() && v.title.length<=120 &&
+          typeof v.area==='string' && v.area.trim() && validDate(v.start) && validDate(v.end) && v.start<=v.end)))
+        if (!equal(other,p.before) && !equal(other,v)) clash(index,p,null,other,v)
+        if (v===null) delete activities[p.id]
+        else activities[p.id]=v
+        data.yearActivities=activities
+        continue
+      }
       if (p.type === 'dashboardSetting') {
         const v = p.value
         if (p.id.startsWith('focus:')) {
@@ -14636,7 +14647,7 @@ window.CompassFlow = (() => {
       <summary><span>${esc(title)}${hint?`<small>${esc(hint)}</small>`:''}</span>${I('down',17)}</summary>
       ${body}</details>`
   }
-  const stepTitles={finalReview:'12-Week Review',weeklyReview:'Weekly Review',weeklyScore:'Weekly Plan',twelveWeekPlan:'12-Week Plan',strategies:'Strategies',actionPlan:'Action Plan',reviewReflection:'Review and Reflection'}
+  const stepTitles={yearCalendar:'Year Calendar',finalReview:'12-Week Review',weeklyReview:'Weekly Review',weeklyScore:'Weekly Plan',twelveWeekPlan:'12-Week Plan',strategies:'Strategies',actionPlan:'Action Plan',reviewReflection:'Review and Reflection'}
   const visionSteps={statement:'Life Vision',history:'Vision history',goals:'Goals',periods:'All planning periods'}
   const strategicPeriods=Journal.goalHorizons.slice(0,Journal.goalHorizons.indexOf('Annual')+1)
   const actionPeriods=Journal.goalHorizons.slice(strategicPeriods.length)
@@ -14703,6 +14714,117 @@ window.CompassFlow = (() => {
       (stats.length?'<dl>'+
       stats.map(([label,value])=>'<div><dt>'+label+'</dt><dd data-tone="'+scoreTone(value)+'">'+percent(value)+'</dd></div>').join('')+'</dl>':'<p>Average execution · '+percent(average)+'</p>')+'</section>'
   }
+  const activityColor = area => areaArt.get(area)?.[0] || '#cccccc'
+  function yearCalendar() {
+    cover('Year Calendar','')
+    const year = state.calendarYear ??= Number(today().slice(0,4))
+    const all = Object.values(replica.view.data.yearActivities || {})
+      .filter(a => a.start <= year+'-12-31' && a.end >= year+'-01-01')
+      .sort((a,b)=>a.start.localeCompare(b.start)||b.end.localeCompare(a.end))
+    const visible = all.filter(a=>!state.filterArea || a.area===state.filterArea)
+    const key = defaultAreas.map(area=>{
+      const count = all.filter(a=>a.area===area).length
+      return btn('ycFilter','<i style="background:'+activityColor(area)+'"></i>'+esc(area)+' <b>'+count+'</b>',
+        'yc-key',area,'aria-pressed="'+(area===state.filterArea)+'"')
+    }).join('')
+    const pad = n=>String(n).padStart(2,'0')
+    const weekdays = ['Su','Mo','Tu','We','Th','Fr','Sa']
+    const header = '<div class="yc-row yc-head"><strong>'+year+'</strong>'+
+      Array.from({length:37},(_,i)=>'<span>'+weekdays[i%7]+'</span>').join('')+'</div>'
+    const rows = Array.from({length:12},(_,m)=>{
+      const first = new Date(year,m,1)
+      const offset = first.getDay(), days = new Date(year,m+1,0).getDate()
+      const month = first.toLocaleString('en-US',{month:'short'})
+      const prefix = year+'-'+pad(m+1)+'-'
+      const cells = Array.from({length:days},(_,i)=>{
+        const date = prefix+pad(i+1)
+        const weekend = [0,6].includes((offset+i)%7)
+        return btn('ycAdd',i+1,'yc-day'+(weekend?' yc-weekend':''),date,
+          'aria-label="Add activity on '+date+'" style="grid-column:'+(offset+i+2)+'"'+
+          (today()===date?' aria-current="date"':''))
+      }).join('')
+      const lanes = []
+      const blocks = visible.filter(a=>a.start<=prefix+days && a.end>=prefix+'01').map(a=>{
+        const from = a.start.startsWith(prefix)?Number(a.start.slice(-2)):1
+        const to = a.end.startsWith(prefix)?Number(a.end.slice(-2)):days
+        let lane = lanes.findIndex(last=>last<from)
+        if(lane<0) lane=lanes.length
+        lanes[lane]=to
+        const label=esc(a.title+' · '+a.area+' · '+a.start+' – '+a.end)
+        return btn('ycEdit',esc(a.title),'yc-block',a.id,
+          'aria-label="'+label+'" title="'+label+'" style="background:'+activityColor(a.area)+
+          ';color:'+(['Character','Emotional'].includes(a.area)?'white':'black')+';grid-column:'+(offset+from+1)+' / span '+(to-from+1)+';grid-row:'+(lane+2)+'"')
+      }).join('')
+      return '<div class="yc-row"><strong>'+month+'</strong>'+cells+blocks+'</div>'
+    }).join('')
+    const list = visible.map(a=>btn('ycEdit',
+      '<i style="background:'+activityColor(a.area)+'"></i><span>'+esc(a.title)+'</span><small>'+
+      esc(a.area)+' · '+a.start+(a.end===a.start?'':' – '+a.end)+'</small>','yc-item',a.id)).join('')
+    const date = today().startsWith(year+'-')?today():year+'-01-01'
+    return '<section class="yc"><div class="yc-bar">'+
+      btn('ycPrev','‹','','','aria-label="Previous year" '+(year<=1000?'disabled':''))+
+      '<strong>'+year+'</strong>'+btn('ycNext','›','','','aria-label="Next year" '+(year>=9999?'disabled':''))+
+      '<span>'+new Set(all.map(a=>a.area)).size+' of '+defaultAreas.length+' areas planned</span>'+
+      btn('ycAdd','+ Add activity','yc-primary',date)+'</div>'+
+      '<div class="yc-keys">'+key+'</div><p class="le-mini">Choose a date to add an activity or a colored block to edit it. '+
+      (state.filterArea?'Showing '+esc(state.filterArea)+'. '+btn('ycFilter','Show all'):'Select an area to filter.')+
+      '</p><div class="yc-scroll">'+header+rows+'</div>'+list+'</section>'
+  }
+
+  function activityDialog(before,date) {
+    const page=state
+    const dialog=document.createElement('dialog')
+    dialog.className='yc-editor'
+    dialog.setAttribute('aria-labelledby','yc-title')
+    const area=before?.area||state.filterArea
+    dialog.innerHTML='<form><h2 id="yc-title">'+(before?'Edit':'Add')+' activity</h2>'+
+      '<label>Activity<input name="activity" autofocus required maxlength="120" value="'+esc(before?.title||'')+'"></label>'+
+      '<label>Life area<select required name="area"><option value="">Choose an area</option>'+
+      defaultAreas.map(a=>'<option '+(a===area?'selected':'')+'>'+esc(a)+'</option>').join('')+'</select></label>'+
+      '<label>Start<input type="date" name="start" required min="1000-01-01" max="9999-12-31" value="'+(before?.start||date)+'"></label>'+
+      '<label>End (inclusive)<input type="date" name="end" required max="9999-12-31" value="'+(before?.end||date)+'"></label>'+
+      '<div class="yc-bar">'+(before?'<button type="button" class="yc-delete">Delete</button>':'')+
+      '<button type="button" class="yc-cancel">Cancel</button><button class="yc-primary">Save</button></div></form>'
+    app.append(dialog)
+    dialog.onclose=()=>dialog.remove()
+    const form=dialog.querySelector('form')
+    const {start,end,activity}=form.elements
+    end.min=start.value
+    start.onchange=()=>{
+      if(end.value===end.min||end.value<start.value)end.value=start.value
+      end.min=start.value
+    }
+    dialog.querySelector('.yc-cancel').onclick=()=>dialog.close()
+    async function save(value){
+      if(dialog.inert)return
+      dialog.inert=true
+      const ok=await savePlanEdit({type:'yearActivity',id:before?.id||value.id,before,value})
+      dialog.inert=false
+      if(!ok)return
+      dialog.close()
+      if(state!==page)return
+      if(value){
+        if(value.area!==state.filterArea)state.filterArea=''
+        if(value.start>state.calendarYear+'-12-31'||value.end<state.calendarYear+'-01-01')
+          state.calendarYear=Number(value.start.slice(0,4))
+      }
+      const left=$('.yc-scroll')?.scrollLeft||0
+      render(scroller.scrollTop)
+      $('.yc-scroll').scrollLeft=left
+      if(value) $('.yc-block[data-value="'+value.id+'"]')?.scrollIntoView?.({block:'nearest',inline:'nearest'})
+    }
+    if(before)dialog.querySelector('.yc-delete').onclick=event=>{
+      if(event.target.textContent==='Confirm delete')return save(null)
+      event.target.textContent='Confirm delete'
+    }
+    form.onsubmit=event=>{
+      event.preventDefault()
+      if(!activity.value.trim()){activity.value='';activity.reportValidity();return}
+      save({...before,id:before?.id||planId('activity'),title:activity.value.trim(),
+        area:form.elements.area.value,start:start.value,end:end.value})
+    }
+    dialog.showModal()
+  }
   function dashboardTools(now) {
     const reviewing=state.view==='reviews'
     const sections=reviewing?[
@@ -14712,7 +14834,8 @@ window.CompassFlow = (() => {
         ['finalReview','12-Week Review','finishFlag'],
         ['year','Yearly Review','clock']]],
     ]:[
-      ['12-Week Plan',[
+      ['Planning',[
+        ['yearCalendar','Year Calendar','calendar'],
         ['twelveWeekPlan','12-Week Plan','visionTarget'],
         ['weeklyScore','Weekly Plan','trend']]],
       ['Life Foundation',[
@@ -15514,7 +15637,7 @@ ${esc(earlier)}</textarea></label>
   let tagManager
   const manager = () => tagManager ??= createTagManager({areaIcon,badgePaint,reviewEntry,timelineTags,areaTitle:tagAreaTitle,areas,replica,btn,esc,cover,render,notify,main})
   const renderers = {
-    twelveWeekPlan,weeklyScore,weeklyReview:weeklyScore,finalReview:weeklyScore,
+    yearCalendar,twelveWeekPlan,weeklyScore,weeklyReview:weeklyScore,finalReview:weeklyScore,
     lifeAssessment:compassPage,lifePlan:compassPage,
     tagManager: () => manager().show(),
     bkPrivacy:()=>bookshelf().printBook().page(),bkLayout:()=>bookshelf().printBook().page(),bkConfirm:()=>bookshelf().printBook().page(),
@@ -18304,6 +18427,15 @@ ${esc(earlier)}</textarea></label>
         case 'year':
           change(action,value)
           break
+        case 'ycPrev': case 'ycNext':
+          state.calendarYear+=action==='ycPrev'?-1:1
+          break
+        case 'ycFilter':
+          state.filterArea=state.filterArea===value?'':value
+          break
+        case 'ycAdd':return activityDialog(null,value)
+        case 'ycEdit':return activityDialog(replica.view.data.yearActivities[value])
+        case 'yearCalendar':
         case 'weeklyReview':
         case 'weeklyScore':
         case 'twelveWeekPlan':
