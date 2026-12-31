@@ -4258,7 +4258,7 @@ body {
   #le-journal .lc-weeks span::before { content:attr(data-number) }
 }
 
-#le-journal .le-stream .tl-day { margin:22px 0 16px; color:var(--pine); font-size:19px; line-height:1.35 }
+#le-journal .le-stream .tl-day { margin:22px 0 16px; color:var(--pine); font-size:var(--section-size); line-height:1.35 }
 #le-journal .le-stream .tl-day:first-child { margin-top:0 }
 #le-journal .tl-review { background:var(--soft); border-radius:var(--radius); padding:16px; margin:0 0 18px; overflow-wrap:anywhere }
 #le-journal .tl-review h3 { margin:0; font-size:18px; line-height:1.35 }
@@ -4715,8 +4715,8 @@ body {
 }
 #le-journal h1 { font-size:var(--page-size) !important }
 #le-journal h2 { font-size:var(--section-size) !important }
-/* Keep date markers and headings inside authored notes at their previous size. */
-#le-journal :is(h2.tl-day, .le-rich h2) { font-size:24px !important }
+/* Keep headings inside authored notes at their previous size. */
+#le-journal .le-rich h2 { font-size:24px !important }
 #le-journal :is(h3,.lc-copy strong,.le-detail > h2,.le-detail > .le-entry-text > h2) {
   font-size:var(--entry-size) !important;
 }
