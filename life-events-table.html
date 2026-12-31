@@ -47,7 +47,7 @@
 
   body {
     margin: 0;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-family: "Times New Roman", "Songti SC", "Life Song", serif;
     background: var(--bg);
     color: var(--text);
     line-height: 1.45;
@@ -597,7 +597,7 @@
   #entryMenu { position: fixed; width: 135px; }
   #entryMenu button { width: 100%; }
   #entryMenu [data-delete] { color: var(--danger); }
-  .cell-content { font-size: .95rem; line-height: 1.7; white-space: pre-wrap; color: #dce5ee; }
+  .cell-content { font-size: 17px; line-height: 1.7; white-space: pre-wrap; color: #dce5ee; }
   .cell-content > * + * { margin-top: 6px; }
   .note-heading { margin-right: 9px; color: var(--muted); }
   .note-list { padding-left: 1em; }
@@ -763,8 +763,14 @@
     .entry-more, summary, .tool-button, .popup button, #modeSwitch button { min-height: 42px; }
     .entry-more { min-width: 42px; }
   }
-  body { font-size:16px }
-  body :is(h1,h2,h3) { font-family:Baskerville, Georgia, "Songti SC", "Life Song", serif; letter-spacing:-.45px }
+  body { font-size:17px }
+  .guidance-item > span:first-of-type, .panel-head p, body .empty-text,
+  body .comparison-hint, body .comparison-table td,
+  body .field textarea, body textarea, body input:is([type=text],[type=search],:not([type])) {
+    font-size:17px;
+    font-family:"Times New Roman", "Songti SC", "Life Song", serif;
+  }
+  body :is(h1,h2,h3) { font-family:"Times New Roman", "Songti SC", "Life Song", serif; letter-spacing:-.45px }
   body h1 { font-size:26px; font-weight:600 }
   body h2, body .panel-head h2 { font-size:24px; font-weight:600 }
   body h3, body .guidance h3, body .manage-picker h3 { font-size:18px; font-weight:600 }
@@ -772,8 +778,8 @@
   body :is(small,time), #timelineSummary { font-size:13px; font-weight:400 }
 </style>
 <link rel="stylesheet" href="assets/site-nav.css?v=20261217-nav">
-<link rel="stylesheet" href="assets/life-people.css?v=c4db14ba0dbb">
-<link rel="stylesheet" href="assets/life-privacy.css?v=b94a7ce28b62">
+<link rel="stylesheet" href="assets/life-people.css?v=442f29786108">
+<link rel="stylesheet" href="assets/life-privacy.css?v=0a52ffa5300a">
 <script defer src="assets/site-update.js?v=1"></script>
 </head>
 <body>
