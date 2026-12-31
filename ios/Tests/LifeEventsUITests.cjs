@@ -9050,6 +9050,7 @@ for (const phone of [false, true]) test('Timeline hashtag search saves the origi
   const dialog = select('dialog.lp-browser[open]')
   const search = dialog.querySelector('input[type=search]')
   const heading = dialog.querySelector('.lp-groups h2')
+  assert.equal(dialog.querySelector('nav button:nth-child(2)').textContent, 'Intellectual')
   assert.equal(heading.textContent, '02 · Intellectual')
   assert.equal(heading.style.getPropertyValue('--area'), heading.querySelector('svg').getAttribute('fill'))
   function results(term) {

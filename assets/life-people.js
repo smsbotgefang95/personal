@@ -315,7 +315,7 @@ window.JournalPeople = (() => {
           tagAreas.get(row.name.toLowerCase())).filter(Boolean))])]
         if (rows.some(row => !tagAreas.get(row.name.toLowerCase()))) filters.push('')
         filters.forEach((area,index) => {
-          const title = area === null ? 'All areas' : area ? areaTitle(area) : 'Unassigned'
+          const title = area === null ? 'All areas' : area || 'Unassigned'
           const option = element(nav,'button',title)
           if (area) paintFilter?.(option,area)
           option.onclick = () => filter(index)
