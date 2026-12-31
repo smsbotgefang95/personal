@@ -11100,6 +11100,7 @@ window.CompassFlow = (() => {
     sync: 'M3 10a9 9 0 0 1 16-4l2 3m0-6v6h-6M21 14a9 9 0 0 1-16 4l-2-3m0 6v-6h6',
     finishFlag: 'M5 22V3m0 1c5-5 9 4 16 0v10c-7 4-11-5-16 0',
     trend: 'M3 4v16h18M6 15l5-6 4 3 6-8m-6 0h6v6',
+    weekDots: 'M3 5h.1M9 5h.1M15 5h.1M21 5h.1M3 12h.1M9 12h.1M15 12h.1M21 12h.1M3 19h.1M9 19h.1',
     grid: 'M4 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM15 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM4 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1ZM15 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1Z',
     journal:
       'M5.5 3H19q1 0 1 1v16q0 1-1 1H5.5Q3 21 3 18.5v-13Q3 3 5.5 3ZM8 3v18M3 7H1.8M3 12H1.8M3 17H1.8M12 7.5h4',
@@ -11135,7 +11136,7 @@ window.CompassFlow = (() => {
     merge: 'M5 20v-3q0-3 3-5l4-3V3m7 17v-3q0-3-3-5l-4-3M7 8l5-5 5 5',
   }
   const I = (key, size = 17) =>
-    `<svg class="le-i" style="--isz:${size}px" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[key]}"/></svg>`
+    `<svg class="le-i" style="--isz:${size}px" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="${key === 'weekDots' ? 4 : 1.8}" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[key]}"/></svg>`
   const esc = (x) =>
     String(x ?? '')
       .replaceAll('&', '&amp;')
@@ -14900,7 +14901,7 @@ window.CompassFlow = (() => {
         ['twelveWeekPlan','12-Week Plan','visionTarget'],
         ['weeklyScore','Weekly Plan','trend']]],
       ['Life Foundation',[
-        ['lifeWeeks','Life in Weeks','grid'],
+        ['lifeWeeks','Life in Weeks','weekDots'],
         ['vision','Life Vision','compass','statement'],
         ['values','My Core Values','heart','core'],['values','My Life Principles','star','rules'],
         ['lifeAssessment',drafts.lifeAssessment?'Continue assessment':'Life Assessment','pen',drafts.lifeAssessment?'draft':''],
