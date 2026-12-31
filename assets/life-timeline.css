@@ -4256,6 +4256,7 @@ body {
 #le-journal .td-page > :is(.ws-score,.td-intentions,.td-follow):not(:first-child) {
   margin-top:calc(var(--space-section) - var(--space-field)); padding-top:var(--space-section); border-top:1px solid var(--edge);
 }
+#le-journal .td-page > .td-intentions:not(:first-child) { border-top-color:transparent }
 #le-journal .td-page :is(.td-intentions,.td-follow) > h2 { margin-bottom:var(--space-field) }
 #le-journal .td-page .ws-task { appearance:none; background:transparent; color:var(--ink); padding:7px 0; border-top:0 }
 @media (pointer:coarse) {
