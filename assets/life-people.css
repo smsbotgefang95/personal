@@ -455,7 +455,6 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
 #le-journal .tm-areas button[aria-pressed=true]::after { content: '✓'; margin-left: auto }
 #le-journal .tm-browse section[data-section]:not([data-section=""]) {
   --tag-fill: color-mix(in srgb,var(--tag-area) 14%,transparent);
-  --tag-hover: color-mix(in srgb,var(--tag-area) 24%,transparent);
 }
 #le-journal .tm-browse .tm-popular button { background: transparent }
 #le-journal .tm-browse .lp-groups button {
@@ -482,9 +481,11 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
   border-radius: 3px;
 }
 #le-journal .tm-browse .lp-groups button:is(:hover,:focus-visible) {
-  background: var(--tag-hover,var(--tint));
+  color: #fff;
+  background: color-mix(in srgb,var(--tag-area,#526660) 55%,#101b19);
   box-shadow: inset 0 0 0 1px color-mix(in srgb,var(--tag-area,var(--accent)) 30%,transparent);
 }
+#le-journal .tm-browse .lp-groups button:is(:hover,:focus-visible) mark { background: transparent; text-decoration: underline }
 #le-journal .tm-browse .lp-groups button:active {
   background: var(--leaf);
   box-shadow: inset 0 0 0 1px var(--accent);
