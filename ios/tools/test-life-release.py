@@ -111,6 +111,56 @@ sys.exit(0 if r.dispatch(a,state) else 1)
     def test_interrupted_publisher_is_not_replayed(self):
         self.assertEqual(len(self.batch('crash',[('a','mac'),('b','mac')],[3,1])),1)
 
+    def prior(self,ok=False):
+        group=[dict(task=i,deploy=True,repository='repo',targets=['mac','iphone'],
+                    publish=str(i)*40) for i in (1,2,3)]
+        folder=self.path/'earlier'
+        folder.mkdir(exist_ok=True)
+        (folder/'result.json').write_text(json.dumps(dict(ok=ok,requests=group)))
+        return group
+
+    def test_revised_commits_rejoin_without_new_window(self):
+        a,b,c=[dict(q,publish=letter*40) for q,letter in zip(self.prior(),'abc')]
+        clock=[0]
+        self.mock('active_tasks',return_value=(1,{2,3}))
+        self.mock('collect',side_effect=lambda *args:[a]+[q for t,q in [(8,b),(19,c)] if clock[0]>=t])
+        with patch.object(r.time,'sleep',side_effect=lambda n:clock.__setitem__(0,clock[0]+n)), \
+             patch.object(r.time,'monotonic',side_effect=lambda:clock[0]):
+            group,timing=r.collect_deployment(self.path,None,a)
+        self.assertEqual(group,[a,b,c])
+        self.assertEqual(timing,dict(seconds=0,retry_of='earlier',rejoin_seconds=19))
+
+    def test_missing_peer_is_never_replayed(self):
+        a=self.prior()[0]
+        self.mock('collect',return_value=[a])
+        self.mock('active_tasks',return_value=(1,{2,3}))
+        with patch.object(r.time,'monotonic',side_effect=[0,0,20,20]),patch.object(r.time,'sleep') as wait:
+            group,timing=r.collect_deployment(self.path,None,a)
+        wait.assert_called_once_with(0.5)
+        self.assertEqual(group,[a])
+        self.assertEqual(timing['rejoin_seconds'],20)
+
+    def test_ready_retries_and_narrow_catchup_start_immediately(self):
+        group=self.prior()
+        self.mock('collect',return_value=group)
+        with patch.object(r.time,'sleep',side_effect=AssertionError('unexpected wait')):
+            self.assertEqual(r.collect_deployment(self.path,None,group[0])[0],group)
+            phone=dict(group[0],publish=None,targets=['iphone'])
+            r.collect.return_value=[phone]
+            self.assertEqual(r.collect_deployment(self.path,None,phone)[0],[phone])
+
+    def test_retry_boundaries(self):
+        a=self.prior()[0]
+        self.assertTrue(r.retry_batch(self.path,dict(a,task=None)))
+        for kw in [dict(task=9,publish='b'*40),dict(repository='other'),dict(targets=['web']),
+                   dict(publish=None,targets=['mac','iphone','web'])]:
+            self.assertIsNone(r.retry_batch(self.path,dict(a,**kw)))
+        self.prior(ok=True)
+        self.assertIsNone(r.retry_batch(self.path,a))
+        self.prior()
+        with patch.object(r.time,'time',return_value=time.time()+3601):
+            self.assertIsNone(r.retry_batch(self.path,a))
+
     def test_active_life_tickets_only(self):
         dbfile = self.path/'tasks.sqlite'
         with r.sqlite3.connect(dbfile) as db:

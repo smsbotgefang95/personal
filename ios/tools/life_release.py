@@ -36,6 +36,7 @@ SITE = 'https://personal.homehomehooray.com'
 TARGETS = ('web', 'mac', 'iphone')
 TICKET = None
 BATCH_WINDOW = 120
+RETRY_GRACE = 20
 TASK_DB = Path('/private/tmp') / ('codex-task-queue-%d' % os.getuid()) / 'tasks.sqlite'
 
 
@@ -485,33 +486,94 @@ def coordinate(args, folder):
 
 def request_for(args, folder):
     common = run('git','rev-parse','--git-common-dir')
-    return dict(protocol=1, repository=str((ROOT/common).resolve()),
+    return dict(protocol=2, task=active_tasks()[0] if args.deploy else None,
+                repository=str((ROOT/common).resolve()),
                 deploy=args.deploy, targets=args.targets, publish=args.publish,
                 folder=folder.name)
 
 
-def active_peers():
-    """The caller itself is a Life Compass task. Count only other live slots."""
+def active_tasks():
+    """Return our ticket and other running Life Compass tickets, never chat text."""
     thread = os.getenv('CODEX_THREAD_ID')
     if not thread or not TASK_DB.is_file():
-        return 0
+        return None, set()
     owner = hashlib.sha256(thread.encode()).hexdigest()
-    with contextlib.closing(sqlite3.connect(TASK_DB.as_uri()+'?mode=ro', uri=True, timeout=2)) as db:
-        return db.execute("""SELECT count(*) FROM jobs JOIN life_tasks USING(ticket)
-            WHERE running=1 AND expires>? AND owner<>?""",(time.time(),owner)).fetchone()[0]
+    try:
+        with contextlib.closing(sqlite3.connect(TASK_DB.as_uri()+'?mode=ro', uri=True, timeout=2)) as db:
+            rows = dict(db.execute("""SELECT owner,ticket FROM jobs JOIN life_tasks USING(ticket)
+                WHERE running=1 AND expires>?""",(time.time(),)))
+        return rows.pop(owner,None), set(rows.values())
+    except (OSError,sqlite3.Error) as exc:
+        print('Task activity unavailable; collecting ready requests only:',exc,flush=True)
+        return None, set()
 
 
 def collection_window():
-    try:
-        peers = active_peers()
-    except (OSError,sqlite3.Error) as exc:
-        print('Task activity unavailable; collecting ready requests only:',exc,flush=True)
-        peers = 0
+    peers = len(active_tasks()[1])
     seconds = BATCH_WINDOW if peers else 0
     print('Other active Life Compass tasks:',peers,'collection seconds:',seconds,flush=True)
     if seconds:
         time.sleep(seconds)
     return dict(other_active=peers,seconds=seconds)
+
+
+def retry_batch(state, request):
+    """Use completed receipts for timing only. Never recover input from a receipt."""
+    task = request.get('task')
+    sha = request['publish']
+    if not task and not sha:
+        return None
+    cutoff = time.time()-3600
+    results = []
+    for path in state.glob('*/result.json'):
+        try:
+            stamp = path.stat().st_mtime
+        except OSError:
+            continue
+        if stamp >= cutoff:
+            results.append((stamp,path))
+    for _,path in sorted(results,reverse=True):
+        try:
+            result = json.loads(path.read_text())
+            previous = result['requests']
+            if not previous or any(not q['deploy'] or q['repository']!=request['repository']
+                                   for q in previous):
+                continue
+            if not any((task and q.get('task')==task) or (sha and q['publish']==sha)
+                       for q in previous):
+                continue
+            if result['ok'] is not False or len(previous)<2:
+                return None
+            targets = previous[0]['targets']
+            if targets!=request['targets'] and (sha or not set(request['targets']) <= set(targets)):
+                return None
+            return path.parent.name, previous
+        except (OSError,ValueError,KeyError,TypeError,AttributeError):
+            continue
+    return None
+
+
+def collect_deployment(state, path, request):
+    retry = retry_batch(state,request)
+    if not retry:
+        timing = collection_window()
+        return collect(state,path,request), timing
+    name, previous = retry
+    started = time.monotonic()
+    expected = {q.get('task') for q in previous} - {None}
+    # A catch-up or narrower install has no outstanding source patches to wait for.
+    if not request['publish']:
+        expected.clear()
+    print('Retry of',name,'skipping 120-second collection',flush=True)
+    while True:
+        group = collect(state,path,request)
+        pending = expected - {q['task'] for q in group}
+        remaining = RETRY_GRACE - (time.monotonic()-started)
+        if not pending or remaining <= 0 or not (pending & active_tasks()[1]):
+            break
+        time.sleep(min(0.5,remaining))
+    return group, dict(retry_of=name,seconds=0,
+                       rejoin_seconds=round(time.monotonic()-started,2))
 
 
 def collect(state, path, request):
@@ -567,9 +629,10 @@ def dispatch(args, state):
             print((leader/'report.json').read_text(),flush=True)
             return result['ok']
         if args.deploy:
-            timing = collection_window()
+            group,timing = collect_deployment(state,path,request)
             (folder/'collection.json').write_text(json.dumps(timing))
-        group = collect(state,path,request)
+        else:
+            group = [request]
         args.requests = group
         if len(group) > 1:
             print('Combining',len(group),'waiting Life Compass requests',flush=True)
