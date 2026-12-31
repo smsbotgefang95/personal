@@ -3053,7 +3053,6 @@ body {
 #le-journal[data-view="drHome"] { font-weight:400 }
 #le-journal .dr-wishes { list-style:none; padding:0; margin:0 }
 #le-journal .dr-wish { display:grid; grid-template-columns:18px minmax(0,1fr) auto; align-items:center; gap:8px; padding:12px 0; border-bottom:1px solid var(--edge) }
-#le-journal .dr-wish strong { font-family:var(--title); font-weight:600 }
 #le-journal .dr-wish-heading { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:baseline; gap:8px; overflow-wrap:anywhere }
 #le-journal .dr-wish p { margin:4px 0 0; white-space:pre-wrap }
 #le-journal .dr-check { max-width:none; margin-inline-start:-14px; position:relative; display:grid; place-items:center; width:44px; height:44px; padding:0; color:#909090; font-size:12px; background:transparent }
@@ -4507,8 +4506,6 @@ body {
     padding: 14px 20px;
     background: var(--soft);
     border-radius: 15px 15px 0 0;
-    color: var(--ink);
-    font-size: 21px;
   }
   & section > p { margin: 0; padding: 16px 20px; color: var(--sub); font-size: var(--reading-size) }
   & .dr-wish { margin: 0 14px; padding: 10px 0; overflow-wrap: anywhere }
@@ -4527,7 +4524,7 @@ body {
     gap: 14px;
     & .dr-wish { margin: 0 8px; gap: 4px; grid-template-columns:22px minmax(0,1fr) auto }
     & .dr-wish-heading { grid-template-columns: 1fr; justify-items: start; gap: 5px }
-    & .lc-plan-heading { font-size: 19px; padding: 12px 16px }
+    & .lc-plan-heading { padding: 12px 16px }
     & .le-go, & #dr-year { padding-inline: 12px; min-height: 44px }
   }
 }
@@ -4828,6 +4825,7 @@ body {
 #le-journal .review-goals li > span:last-child,
 #le-journal .le-look > .le-mini:first-child + h3:has(~ [data-do="goalEdit"]),
 #le-journal .tw-goal .le-look > h3,
+#le-journal .dr-wish strong,
 #le-journal .ws-goal h3 {
   font-family:var(--goal-face) !important;
   font-size:var(--reading-size) !important;
