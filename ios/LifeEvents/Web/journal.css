@@ -4360,6 +4360,7 @@ body {
 #le-journal .yc-bar { margin:12px 0; gap:10px; font-size:14px }
 #le-journal .yc-bar small { font-size:inherit }
 #le-journal .yc-keys { gap:10px; margin-bottom:12px }
+#le-journal .yc-planned { font-size:14px; white-space:nowrap }
 #le-journal .yc-bar strong { font: bold 14px var(--book) }
 #le-journal .yc-bar button, #le-journal .yc-key {
   border:1px solid var(--edge); padding:7px 11px; border-radius:10px; font-size:14px; background:var(--paper)
@@ -4403,7 +4404,6 @@ body {
 #le-journal .yc-editor .yc-delete { color:#c34c42 }
 @media(max-width:700px) {
   #le-journal .yc-row { min-width:1312px }
-  #le-journal .yc-bar span { order:4; width:100% }
 }
 #le-journal .yc-item { display:flex; width:100%; align-items:center; flex-wrap:wrap; gap:8px; text-align:left; padding:10px 4px; border-bottom:1px solid var(--edge); font-size:15px }
 #le-journal .yc-item i { width:12px; height:12px; border-radius:4px }

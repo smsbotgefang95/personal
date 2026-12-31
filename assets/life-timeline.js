@@ -14803,9 +14803,9 @@ window.CompassFlow = (() => {
       '<strong>'+(weekly?cycleLabel(begin,cycleDays):year)+'</strong>'+
       btn('ycNext','›','','','aria-label="Next '+unit+'" '+(end>'9999-10-01'?'disabled':''))+
       (saved?'<small>12-Week Plan</small>':'')+
-      '<span>'+new Set(all.map(a=>a.area)).size+' of '+defaultAreas.length+' areas planned</span>'+
       btn('ycAdd','+ Add activity','yc-primary',date)+'</div>'+
-      '<div class="yc-keys">'+key+'</div>'+
+      '<div class="yc-keys">'+key+
+      '<span class="yc-planned">'+new Set(all.map(a=>a.area)).size+' of '+defaultAreas.length+' areas planned</span></div>'+
       (state.filterArea?'<p class="le-mini">Showing '+esc(state.filterArea)+'. '+btn('ycFilter','Show all')+'</p>':'')+
       '<div class="yc-scroll">'+header+rows+'</div>'+list+'</section>'
   }
