@@ -4213,7 +4213,14 @@ body {
 #le-journal .td-page .td-quarter-goal { margin-top:10px }
 #le-journal .td-page :is(.td-quarter-goal,.ws-goal) > small { font:600 14px/1.2 var(--sans); margin-bottom:3px }
 #le-journal .td-page .td-quarter-goal p { line-height:var(--line-body) }
-#le-journal .td-page > :is(h2,.ws-score,.td-intentions,.td-follow):not(:first-child) {
+#le-journal .td-page > h2 {
+  display:flex; align-items:center; gap:12px;
+  margin-block:calc(var(--space-section) - var(--space-field)) 4px;
+}
+#le-journal .td-page > h2::after {
+  content:""; flex:1; height:1px; background:var(--edge);
+}
+#le-journal .td-page > :is(.ws-score,.td-intentions,.td-follow):not(:first-child) {
   margin-top:calc(var(--space-section) - var(--space-field)); padding-top:var(--space-section); border-top:1px solid var(--edge);
 }
 #le-journal .td-page :is(.td-intentions,.td-follow) > h2 { margin-bottom:var(--space-field) }
