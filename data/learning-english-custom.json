@@ -1360,10 +1360,18 @@
       "title": "节日用语",
       "updatedAt": "2026-12-23T20:49:20.497Z",
       "week": 52
+    },
+    {
+      "content": "It&#039;s for you.<div>Cheers!</div><div>You look great!</div>",
+      "date": "2026-12-31",
+      "id": "5a11e461-b96d-415a-b18c-c4de0396bf8e",
+      "title": "复习节日用语",
+      "updatedAt": "2026-12-31T19:42:39.281Z",
+      "week": 53
     }
   ],
   "dialogues": [],
   "sentences": [],
-  "updatedAt": "2026-12-23T20:49:20Z",
+  "updatedAt": "2026-12-31T19:42:39Z",
   "vocabulary": []
 }
