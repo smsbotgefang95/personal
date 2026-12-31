@@ -221,7 +221,7 @@
 }
 body:has(.lp-browser[open]) { overflow: hidden }
 dialog.lp-browser {
-  --accent: var(--pine, #e56712);
+  --accent: var(--pine, #EB650C);
   --tint: var(--shade, light-dark(#fdefe7,#242421));
   --line: light-dark(#dce6e0,#41514c);
   color-scheme: light dark;
@@ -277,7 +277,7 @@ dialog.lp-browser {
 .lp-browser .lp-branch button { margin: 0; max-width: 100%; overflow-wrap: anywhere; text-align: left; justify-self: start }
 .lp-browser small { display: block; opacity: .8; overflow-wrap: anywhere }
 .lp-browser button.lp-parent { display: block; font-weight: 700; border-color: transparent; padding-inline: 6px }
-.lp-browser :is(.lp-top button,button[aria-pressed=true]) { color: var(--on-tangerine, #fff); background: var(--solid-accent, #e56712); border-color: var(--solid-accent, #e56712) }
+.lp-browser :is(.lp-top button,button[aria-pressed=true]) { color: var(--on-tangerine, #fff); background: var(--solid-accent, #EB650C); border-color: var(--solid-accent, #EB650C) }
 .lp-browser button[aria-pressed=true]::before { content: '✓ ' }
 @media (max-width: 760px), (pointer: coarse) {
   dialog.lp-browser {
@@ -332,7 +332,7 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
 .lp-people-only .lp-find > svg { top: 22px }
 #le-journal .lp-people-only .lp-find .lp-clear { top: 22px }
 #le-journal .lp-people-only #le-person-query { height: 44px; font-size: 16px }
-#le-journal .lp-people-only .lp-top button { background: var(--solid-accent, #e56712); color: var(--on-tangerine, #fff) }
+#le-journal .lp-people-only .lp-top button { background: var(--solid-accent, #EB650C); color: var(--on-tangerine, #fff) }
 .lp-people-only #le-people .lp-picker,
 .lp-people-only #le-people .lp-find {
   display: flex;
@@ -346,7 +346,7 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
 #le-journal:has(.tm-browse) #le-content { padding: 14px 24px }
 .tm-browse > .le-row, .tm-browse > .le-row > .le-row { display: flex; flex-wrap: wrap; gap: 8px }
 .tm-browse .lp-browser {
-  --accent: var(--pine, #e56712);
+  --accent: var(--pine, #EB650C);
   --tint: var(--shade, light-dark(#fdefe7,#242421));
   --line: light-dark(#dce6e0,#41514c);
   font: var(--reading-font, 400 17px/1.6 system-ui, sans-serif);
