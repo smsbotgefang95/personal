@@ -10162,7 +10162,7 @@ window.LifeAssessment = (() => {
       const k = a.id, value = r.scores[k], mean = avg(dimensionScores(r,a))
       return `<details class="la-key">
         <summary style="--rating:${scoreColor(value)}">
-          ${areaName(a)}
+          <span class="la-detail-name">${window.lifeAreaIcon?.(a.journal) || ''}${areaName(a)}</span>
           <span class="la-meter" aria-hidden="true"><span style="width:${value*10}%"></span></span>
           <span class="la-detail-score">${score(value)}<small>/10</small></span>
         </summary>
@@ -11279,6 +11279,7 @@ window.CompassFlow = (() => {
     return paint ? ' data-area-accent style="--area-accent:'+paint[0]+';--area-ink:light-dark('+paint[1]+','+paint[2]+');--area-text:light-dark('+paint[0]+','+paint[2]+')"' : ''
   }
   window.lifeAreaAccent = areaAccent
+  window.lifeAreaIcon = name => areaArt.has(name) ? areaSymbol(areaArt.get(name), 17) : ''
   const areaLabel = name => areaArt.has(name)
     ? `<span class="area-name"${areaAccent(name)}>${esc(name)}</span>` : esc(name)
   window.lifeAreaLabel = areaLabel

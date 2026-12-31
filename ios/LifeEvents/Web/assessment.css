@@ -84,6 +84,8 @@
   display:grid;grid-template-columns:minmax(0,1fr) 34% 48px 14px;align-items:center;
   gap:clamp(8px,2cqw,16px);padding:12px 4px;list-style:none;line-height:1.35
 }
+.la-dimensions .la-detail-name {display:flex;align-items:center;gap:7px;min-width:0}
+.la-detail-name .le-area-symbol {flex:none}
 .la-dimensions summary::-webkit-details-marker {display:none}
 .la-dimensions summary::after {
   content:"";width:7px;height:7px;border:solid var(--sub);border-width:0 1.6px 1.6px 0;
