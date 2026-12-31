@@ -14745,7 +14745,6 @@ window.CompassFlow = (() => {
     }
     const begin = weekly ? state.calendarStart : year+'-01-01'
     const end = weekly ? cycleDate(begin,cycleDays-1) : year+'-12-31'
-    const saved = weekly && cycles().some(plan=>plan.start===begin)
     const all = Object.values(replica.view.data.yearActivities || {})
       .filter(a => a.start <= end && a.end >= begin)
       .sort((a,b)=>a.start.localeCompare(b.start)||b.end.localeCompare(a.end))
@@ -14802,7 +14801,6 @@ window.CompassFlow = (() => {
       btn('ycPrev','‹','','','aria-label="Previous '+unit+'" '+(begin<'1000-04-02'?'disabled':''))+
       '<strong>'+(weekly?cycleLabel(begin,cycleDays):year)+'</strong>'+
       btn('ycNext','›','','','aria-label="Next '+unit+'" '+(end>'9999-10-01'?'disabled':''))+
-      (saved?'<small>12-Week Plan</small>':'')+
       btn('ycAdd','+ Add activity','yc-primary',date)+'</div>'+
       '<div class="yc-keys">'+key+
       '<span class="yc-planned">'+new Set(all.map(a=>a.area)).size+' of '+defaultAreas.length+' areas planned</span></div>'+
