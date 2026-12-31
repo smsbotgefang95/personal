@@ -2165,7 +2165,11 @@ body {
     place-items: center;
     padding: 0;
     color: var(--body);
-    font-size: 14px;
+  }
+  #le-journal .le-stats button:is(.le-area-name, .le-calendar-cell) {
+    font-family: var(--sans);
+    font-size: 16px;
+    font-weight: 600;
   }
   #le-journal .le-stats button { border-radius: 0; background: transparent }
   #le-journal .le-stats button.le-zero { color: color-mix(in srgb, var(--body) 40%, transparent) }
