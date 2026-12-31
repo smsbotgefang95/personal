@@ -454,7 +454,7 @@ window.LifeFocus = function lifeFocus({
           (next?open('fwDay',date===now?'Plan tomorrow':'Plan for '+longdate(next),next):'')))
   }
   function reflect() {
-    if(saved) return open('fwAlign','Evening alignment summary')+box('Saved to your journal',eveningSummary()+link('edit','Edit journal entry',saved.id))
+    if(saved) return box('Saved to your journal',eveningSummary()+link('edit','Edit journal entry',saved.id))
     if(date>now) return note('Come back on this date to reflect.')
     if(data.events.some(e=>e.id==='daily-'+date)) return note('An entry already exists for this date. Check archived or hidden entries.')
     // Keep each prompt at its original index so drafts, lessons and next steps still round-trip.
