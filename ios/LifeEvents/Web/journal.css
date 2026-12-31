@@ -2473,6 +2473,7 @@ body {
   font: var(--reading-font);
 }
 #le-journal .lc-life-vision .lc-vision-question { color:var(--body) }
+#le-journal .lc-life-vision :is(#lc-vision, #lc-vision36) { color:var(--section-heading) }
 #le-journal .lc-life-vision summary { font-weight:580; line-height:1.55 }
 #le-journal .lc-life-vision ul { margin:0; padding-inline-start:20px; line-height:1.8 }
 #le-journal .lc-life-vision input { max-width:15em }
