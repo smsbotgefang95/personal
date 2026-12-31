@@ -4415,6 +4415,8 @@ body {
 .lw-grid :is(span,b) {position:sticky;top:0;background:Canvas;color:CanvasText;z-index:1}
 .lw-grid b {left:0;top:auto}
 .lw-grid b:first-child {top:0;z-index:2}
+.lw-half {display:contents}
+.lw-half + .lw-half > :nth-child(-n+53) {display:none}
 #le-journal .lw-grid .lw-cell {display:grid;place-items:center;aspect-ratio:1;width:100%;height:auto;min-width:0;min-height:0;padding:0;border:1px solid #8886;border-radius:3px;background:#9991;color:#302241;text-shadow:0 0 2px white;font:10px/1 system-ui}
 .lw-cell:is(:hover,:focus-visible,[aria-current]) {outline:2px solid #9461ca;outline-offset:-1px}
 .lw-dialog {width:min(390px,92vw);box-sizing:border-box;padding:22px;background:Canvas;color:CanvasText;border:0;border-radius:20px;font:16px/1.5 system-ui}
@@ -4483,4 +4485,22 @@ body {
   .lw {padding:4px}
   #le-journal .lw-options .le-link {font-size:12px}
   .lw[data-mode=all] .lw-chart:has(.lw-label) {--rail:96px}
+}
+
+
+/* On wide screens, use the space beside the chart for the second 45 years. */
+@media(min-width:900px){
+  #le-journal .lc-directory:has(.lw) {max-width:1280px}
+  #le-journal .lc-directory:has(.lw) > :not(:has(.lw)) {max-width:710px;margin-inline:auto}
+  .lw[data-mode=all] {--life-height:clamp(55dvh,100dvh - 220px,720px)}
+  .lw[data-mode=all] :is(.lw-options,.lw-scroll) {max-width:calc(var(--life-height) * 2.3 + 60px)}
+  .lw[data-mode=all] .lw-chart:has(.lw-label) {--rail:clamp(105px,13%,164px);padding-right:0}
+  .lw[data-mode=all] .lw-chart:has(.lw-early) {padding-left:var(--rail)}
+  .lw[data-mode=all] .lw-chart:has(.lw-label:not(.lw-early)) {padding-right:var(--rail)}
+  #le-journal .lw[data-mode=all] .lw-chart .lw-early {left:0;right:auto;text-align:right;border-left:0;border-right:3px solid var(--ink)}
+  .lw[data-mode=all] .lw-scroll .lw-grid {--split:1;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:100%;gap:16px;font-size:11px}
+  .lw[data-mode=all] .lw-half {display:grid;grid-template-columns:26px repeat(52,minmax(0,1fr));grid-template-rows:18px repeat(45,minmax(0,1fr));gap:1px}
+  .lw[data-mode=all] .lw-half + .lw-half > :nth-child(-n+53) {display:block}
+  .lw[data-mode=all] .lw-half + .lw-half {border-left:1px solid #8885;padding-left:6px}
+  #le-journal .lw[data-mode=all] .lw-scroll .lw-cell {border-radius:2px}
 }
