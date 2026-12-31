@@ -4443,6 +4443,9 @@ body {
 #lw-fit:checked ~ .lw-scroll .lw-grid span {white-space:nowrap;width:max-content;justify-self:center;overflow:visible;line-height:14px}
 #lw-fit:checked ~ .lw-scroll .lw-grid b:not(:first-child) {height:0;line-height:0;align-self:center}
 
+#le-journal .td-page .le-go[data-value^="fwEvening:"],
+#le-journal .td-page .lc-rem-row > button.le-link { font-weight:400 }
+
 #le-journal .lm-tools {
   display: flex;
   align-items: center;
