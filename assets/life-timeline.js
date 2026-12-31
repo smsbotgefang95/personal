@@ -16461,7 +16461,7 @@ ${esc(earlier)}</textarea></label>
       let previous
       for(const x of rows){
         if(!annual && previous!==x.date){
-          const label=new Date(x.date+'T12:00:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})
+          const label=new Date(x.date+'T12:00:00').toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric',year:'numeric'})
           show.push('<h2 class="tl-day">'+esc(label)+'</h2>')
           previous=x.date
         }
