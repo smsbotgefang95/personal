@@ -467,7 +467,7 @@
   const journalPerson = name => personWithLabels(name, relationshipsFor(name))
   const peerRow = (x, showIcon = true, selected) =>
     x.people.length
-      ? `<div class="le-peers">${showIcon ? I('people', 16) : ''}<span class="le-names">${sortedLabels(x.people).map((p) => btn('person', selected?.has(p) ? '<strong>'+esc(p)+'</strong>' : esc(p), 'le-person', p)).join('')}</span></div>`
+      ? `<div class="le-peers">${showIcon ? I('people', 16) : ''}<span class="le-names"${x.tags?.length === 1 ? ` style="${ac(x.tags[0])};--person-color:var(--tint)"` : ''}>${sortedLabels(x.people).map((p) => btn('person', selected?.has(p) ? '<strong>'+esc(p)+'</strong>' : esc(p), 'le-person', p)).join('')}</span></div>`
       : ''
   const bulletNotes = Journal.bulletNotes
   const noteHTML = (text) =>
@@ -5876,8 +5876,12 @@ ${esc(earlier)}</textarea></label>
         item.onclick = () => openTool(name)
         summary.append(item)
       }
+      const selectedLabels = group => [...group.querySelectorAll('[role=group] > span > span:first-child')]
+      let personAreas = areaPanel
+        ? uniq(selectedLabels(areaPanel).map(el => areas.indexOf(el.textContent)).filter(id => id >= 0))
+        : []
       for (const [name,group] of Object.entries(groups)) {
-        const labels = [...group.querySelectorAll('[role=group] > span > span:first-child')]
+        const labels = selectedLabels(group)
         if (name === 'areas') {
           chip(name, button(name).title, labels.map(el => el.textContent).join(', '))
           continue
@@ -5891,11 +5895,12 @@ ${esc(earlier)}</textarea></label>
         if (labels.length && name === 'tags') {
           const entryTags = labels.map(el => el.dataset.tagName || el.textContent)
           const ids = uniq(entryTags.map(t => areas.indexOf(tagAreas.get(t.toLowerCase()))).filter(id => id >= 0))
+          if (!areaPanel) personAreas = ids
           if (newRow) newRow.style.cssText = ac(ids[0] ?? 0)
           row.insertAdjacentHTML('beforeend', '<div class="le-link-values">' +
             cardPaths({entryTags}, sortedAreaIds(ids)) + '</div>')
         } else if (labels.length) {
-          row.insertAdjacentHTML('beforeend', peerRow({people: labels.map(el => el.textContent)}, false))
+          row.insertAdjacentHTML('beforeend', peerRow({tags: personAreas, people: labels.map(el => el.textContent)}, false))
         }
         // Timeline buttons edit the draft here instead of navigating to filters.
         for (const item of row.querySelectorAll('button')) {

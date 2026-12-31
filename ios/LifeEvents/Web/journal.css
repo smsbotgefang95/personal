@@ -493,7 +493,7 @@
   color: var(--sub);
 }
 #le-journal .le-person {
-  color: light-dark(#606060, #bdbdbd);
+  color: var(--person-color, light-dark(#606060, #bdbdbd));
   font-size: 13px;
   font-weight: 510;
 }
