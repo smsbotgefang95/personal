@@ -15758,7 +15758,7 @@ ${esc(earlier)}</textarea></label>
       const input=document.activeElement
       const editing=input?.closest('#fw-form')&&input.name
       const caret=editing&&input.selectionStart
-      const offset=main.scrollTop
+      const offset=scroller.scrollTop
       await run('fwSave')
       if(state.view!=='today')return
       const next=editing&&$('#fw-form')?.elements.namedItem(editing)
@@ -15766,14 +15766,16 @@ ${esc(earlier)}</textarea></label>
         next.value=input.value
         next.focus({preventScroll:true})
         if(caret!=null)next.setSelectionRange(caret,caret)
-        main.scrollTop=offset
+        scroller.scrollTop=offset
       }
     },800)
   }
   function lifeFocus() {
     return window.LifeFocus({areaAccent,goalAccent,reviewGoals,cycles,activeCycle,cycleWeek,compassLinks,disclosureRow,fromToday:history.at(-1)?.view==='today',showIdeal:d=>{change('rhIdeal');state.rhDate=d;render()},defaultAreas,timeSnapshot,timeStats,timeBusy,timeFailure,duration,connections:valueLinks,state,now:today(),data:replica.view.data,stories,areas,plans:plans(),goals:goals(),goalIds:goalIds(),
       meta,reviewPeriod,adjacentReview,quarterPlan,quarterRate,progress,planId,esc,btn,link,I,cover,longdate,compact,
-      drafts,draftsReadable,persistDrafts,run,scheduleIntentions,failedIntentions,change,undo,render,savePlanEdit,notify})
+      drafts,draftsReadable,persistDrafts,run,scheduleIntentions,failedIntentions,change,undo,
+      // Inline intention updates stay on Today. Opening a different page starts at the top.
+      render:()=>render(state.view==='today'?scroller.scrollTop:0),savePlanEdit,notify})
   }
   const focusPage=()=>lifeFocus().page()
   function lifeDashboard() {
