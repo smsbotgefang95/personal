@@ -2718,6 +2718,8 @@ for(const phone of [true,false]) test('Values opens separate lists without chang
   const before=copy(data())
   await click('dashboard')
   await click('values','core')
+  assert.equal(select('.pv-list h2'),null)
+  assert.ok(select('.pv-list [data-do=pvNew]'))
   const items=()=>Array.from(select('.pv-page').querySelectorAll('.pv-item > div > span'),el=>el.textContent)
   assert.deepEqual(items(),['First','Second'])
   await click('back')
