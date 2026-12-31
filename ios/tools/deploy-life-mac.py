@@ -118,6 +118,15 @@ def shot(region, path):
     require(path.is_file(), 'Screen recording permission required')
 
 
+def dock_region(width, height, center):
+    # The initial position may itself be magnified. Allow for displacement
+    # to either side of the resting position plus the launch bounce.
+    span = min(width, 800)
+    depth = min(height, 192)
+    left = max(0, min(width - span, center - span // 2))
+    return f'{left},{height-depth},{span},{depth}'
+
+
 def detect_region(folder):
     """Find the approved tile on a bottom Dock, keeping only the cropped evidence."""
     screen = run('osascript', '-l', 'JavaScript', '-e',
@@ -126,14 +135,13 @@ def detect_region(folder):
     width, height = map(int, screen.split(','))
     strip = folder / 'locate.png'
     try:
-        shot(f'0,{height-100},{width},100', strip)
+        shot(f'0,{height-192},{width},192', strip)
         with Image.open(strip) as image:
             scale = image.width / width
             score, box = locate(image)
             require(score <= 29, 'Cannot locate Pink Bow. Check Dock visibility or pass --region.')
             center = round((box[0] + box[2]) / (2 * scale))
-            left = max(0, min(width - 160, center - 80))
-            return f'{left},{height-128},160,128'
+            return dock_region(width, height, center)
     finally:
         strip.unlink(missing_ok=True)
 
@@ -201,7 +209,7 @@ def main():
     if args.region:
         require(re.fullmatch(r'-?\d+,-?\d+,\d+,\d+', args.region), 'Invalid Dock region')
         w, h = map(int, args.region.split(',')[2:])
-        require(32 <= w <= 320 and 32 <= h <= 240, 'Limit recording to the Dock tile')
+        require(32 <= w <= 800 and 32 <= h <= 240, 'Limit recording to the Dock tile')
     if not os.getenv('CODEX_QUEUE_JOB'):
         os.execv(QUEUE, [str(QUEUE), 'visual-run', 'Life Compass Dock verification',
                          sys.executable, '-B', *sys.argv])

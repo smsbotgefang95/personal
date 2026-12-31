@@ -9,7 +9,9 @@ let output = AVAssetReaderTrackOutput(track: video, outputSettings: [
 ])
 reader.add(output)
 guard reader.startReading() else { fatalError("Cannot read Dock video") }
-let data = try FileHandle(forWritingTo: URL(fileURLWithPath: "pixels"))
+// Interleave a newline-delimited header and the corresponding BGRA bytes.
+// Streaming keeps the wider Dock capture from producing gigabytes of raw files.
+let data = FileHandle.standardOutput
 var index = 0
 while let sample = output.copyNextSampleBuffer() {
     guard let buffer = CMSampleBufferGetImageBuffer(sample) else { fatalError("Missing frame") }
@@ -17,8 +19,10 @@ while let sample = output.copyNextSampleBuffer() {
     defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
     let height = CVPixelBufferGetHeight(buffer)
     let stride = CVPixelBufferGetBytesPerRow(buffer)
-    print(index, CMSampleBufferGetPresentationTimeStamp(sample).seconds,
-          CVPixelBufferGetWidth(buffer), height, stride)
+    let timestamp = CMSampleBufferGetPresentationTimeStamp(sample).seconds
+    let width = CVPixelBufferGetWidth(buffer)
+    let header = "\(index) \(timestamp) \(width) \(height) \(stride)\n"
+    try data.write(contentsOf: Data(header.utf8))
     try data.write(contentsOf: Data(bytes: CVPixelBufferGetBaseAddress(buffer)!, count: stride * height))
     index += 1
 }
