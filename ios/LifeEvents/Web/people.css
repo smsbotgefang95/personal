@@ -378,9 +378,9 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
   display: inline-flex; align-items: center; gap: 6px; text-align: left;
   padding: 3px 6px; font-size: 14px; border: none; border-radius: 7px;
 }
-#le-journal .tm-popular button:hover { background: var(--tint) }
+#le-journal .tm-popular button:hover span { text-decoration: underline }
 .tm-popular b {
-  flex: none; padding: 1px 6px; border-radius: 12px; background: var(--tint);
+  flex: none; padding: 1px 0;
   color: light-dark(#885026,#ffc69a); font-size: 12px; font-variant-numeric: tabular-nums;
 }
 @media (max-width: 759px) {
@@ -452,11 +452,11 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
 }
 #le-journal .tm-areas button[aria-pressed=true]::before { content: none }
 #le-journal .tm-areas button[aria-pressed=true]::after { content: '✓'; margin-left: auto }
-#le-journal .tm-browse :is(section[data-section]:not([data-section=""]), button[data-tm-tint]:not([data-tm-tint=""])) {
+#le-journal .tm-browse section[data-section]:not([data-section=""]) {
   --tag-fill: color-mix(in srgb,var(--tag-area) 14%,transparent);
   --tag-hover: color-mix(in srgb,var(--tag-area) 24%,transparent);
 }
-#le-journal .tm-browse .tm-popular button:not(:hover) { background: var(--tag-fill,transparent) }
+#le-journal .tm-browse .tm-popular button { background: transparent }
 #le-journal .tm-browse .lp-groups button {
   text-align: left;
   max-width: 100%;
@@ -484,7 +484,7 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
   background: var(--tag-hover,var(--tint));
   box-shadow: inset 0 0 0 1px color-mix(in srgb,var(--tag-area,var(--accent)) 30%,transparent);
 }
-#le-journal .tm-browse :is(.lp-groups,.tm-popular) button:active {
+#le-journal .tm-browse .lp-groups button:active {
   background: var(--leaf);
   box-shadow: inset 0 0 0 1px var(--accent);
 }
