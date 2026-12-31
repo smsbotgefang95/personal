@@ -3625,6 +3625,7 @@ window.LifeFocus = function lifeFocus({
   const store=data.focus||{}
   const dayKey=d=>'day:'+d
   const weekKey=d=>'week:'+weekly(d).start
+  const tomorrow=adjacentReview({end:now},1)
   const inline=state.view==='today'
   const view=inline?'fwDay':state.view
   const date=inline?(state.intentionsDate||state.asOf||now):labels[view] && Journal.validDate(state.ref)?state.ref:now
@@ -3703,7 +3704,6 @@ window.LifeFocus = function lifeFocus({
   function today() {
     state.asOf=now
     state.focusBase=day||null
-    const tomorrow=adjacentReview({end:now},1)
     const morningDraft=drafts['focus:fwDay:'+now]
     const eveningDraft=drafts['focus:fwEvening:'+now]
     const checklist=intentions.map((x,i)=>{
@@ -3817,7 +3817,10 @@ window.LifeFocus = function lifeFocus({
 
     return `<form id="fw-form" class="le-form">${body}${inline?'<div class="td-footer">':''}
       <p class="le-mini" id="fw-draft" role="status">${inline?(draft?'Saving…':'✓ All changes saved'):!draftsReadable?'Local drafts are unavailable. Save before leaving.':draft?'Draft restored.':'Valid entries save automatically.'}</p>
-      <p class="le-error" role="alert"></p>${row((inline?(date<now?button('fwBrowse','Today',now):'')+open('fwEvening','Daily Review',date,'le-go')+'<span id="fw-retry" hidden>'+button('fwSave','Retry')+'</span>':button('fwSave',label,'','le-go')+button('back','Back'))+
+      <p class="le-error" role="alert"></p>${row((inline?
+        (date!==now?button('fwBrowse','Today',now):'')+
+        (date<=now?open('fwEvening','Daily Review',date,'le-go'):'')+
+        '<span id="fw-retry" hidden>'+button('fwSave','Retry')+'</span>':button('fwSave',label,'','le-go')+button('back','Back'))+
         (draft?button('fwDiscard',state.discarding===draftKey?'Confirm discard':'Discard draft') :''))}${inline?'</div>':''}</form>`
   }
   const answers=(questions,values=[])=>questions.map((q,i)=>text('answer'+i,q,values[i],true)).join('')
@@ -3843,15 +3846,15 @@ window.LifeFocus = function lifeFocus({
     state.focusBase=draft?draft.base:store[key]||null
     const active=(state.focusBase?.items||[]).filter(x=>x.status!=='Rescheduled')
     const done=active.filter(x=>x.status==='Completed').length
-    const progress=active.length?`<span class="td-count">${done} of ${active.length} complete${active.map((_,i)=>'<i class="'+(i<done?'filled':'')+'"></i>').join('')}</span>`:''
-    const past=date<now
+    const progress=date<=now&&active.length?`<span class="td-count">${done} of ${active.length} complete${active.map((_,i)=>'<i class="'+(i<done?'filled':'')+'"></i>').join('')}</span>`:''
+    const title=date===tomorrow?'Tomorrow’s Intentions':date===now?'Today’s Intentions':esc(longdate(date))+' · Intentions'
     const arrow=(dir,icon)=>{
       const target=adjacentReview({start:date,end:date},dir)
       return btn('fwBrowse',I(icon,18),'le-icon',target||'',
-        `aria-label="${dir<0?'Previous':'Next'} day’s intentions" ${!target||target>now?'disabled':''}`)
+        `aria-label="${dir<0?'Previous':'Next'} day’s intentions" ${!target||target>tomorrow?'disabled':''}`)
     }
     const heading=`<div class="td-heading"><div class="td-days">${arrow(-1,'left')}
-      <h2 aria-live="polite">${past?esc(longdate(date))+' · Intentions':'Today’s Intentions'}</h2>
+      <h2 aria-live="polite">${title}</h2>
       ${arrow(1,'right')}</div>${progress}</div>`
     return '<section class="fw-page pg td-intentions">'+heading+planner(state.focusBase)+'</section>'
   }
@@ -3919,7 +3922,7 @@ window.LifeFocus = function lifeFocus({
       return `<div class="fw-slot"${accent}>${moves}${text('title'+i,name,x.title||(isWeek&&i===list.length?state.rhPriority:''))}
         ${isWeek?`<div class="le-pair">${pick('area'+i,'Life area',window.orderLifeAreas(areas).map(a=>[a,a]),x.area,'Optional')}${pick('status'+i,'Progress',statuses.filter(s=>s!=='Rescheduled').map(s=>[s,s]),x.status||'Unfinished','')}</div>`:''}
         ${isWeek?'':pick('tacticLink'+i,'Source',options.map(o=>[o.key,o.label]),x.tacticLink,'Independent',inline)}
-        ${inline&&x.id&&canToggle(x)&&!draft?btn('fwToggle',
+        ${inline&&date<=now&&x.id&&canToggle(x)&&!draft?btn('fwToggle',
           '<span class="fw-today-mark" aria-hidden="true">'+(x.status==='Completed'?I('check',12):'')+'</span>',
           'fw-complete',order[i],'role="checkbox" aria-checked="'+(x.status==='Completed')+'" aria-label="Complete '+esc(x.title||name)+'"'):''}
         ${hiddenLinks}
@@ -4396,7 +4399,7 @@ window.LifeFocus = function lifeFocus({
         else state.dailyCustomize=true
       } catch {return notify('Could not save dashboard layout.')}
     } else if(action==='fwBrowse'&&inline) {
-      if(!Journal.validDate(value)||value<'0001-01-08'||value>now)return
+      if(!Journal.validDate(value)||value<'0001-01-08'||value>tomorrow)return
       state.intentionsDate=value===now?'':value
     } else if(action==='fwOpen') {
       state.dailyCustomize=false
