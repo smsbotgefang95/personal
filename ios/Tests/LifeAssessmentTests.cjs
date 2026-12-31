@@ -234,6 +234,17 @@ test('Every rating control offers 1 through 10 and optional ratings retain N/A',
   }
 })
 
+test('Saved assessment hides quarterly reflections without deleting them',()=>{
+  const record={...completedRatings(),preserve:'Keep reading',improve:'Sleep more',release:'Less clutter'}
+  delete record.step
+  const before=JSON.stringify(record)
+  const root={querySelector:()=>null}
+  target.window.LifeAssessment.mount(root,{today:record.date,records:[record],openId:record.id})
+  assert.match(root.innerHTML,/Saved · Deep/)
+  assert.doesNotMatch(root.innerHTML,/Keep reading|Sleep more|Less clutter|<strong>(Preserve|Improve|Release)<\/strong>/)
+  assert.equal(JSON.stringify(record),before)
+})
+
 test('Saved zeros still render and count while unfinished zeros require a new choice',()=>{
   const record=completedRatings()
   delete record.step
