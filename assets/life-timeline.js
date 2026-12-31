@@ -10207,7 +10207,7 @@ window.LifeAssessment = (() => {
       return edit ? `<div class="la-edit-row">${details}<button type="button" class="le-ghost" data-la="edit:${i+2}" aria-label="Edit ${esc(a.name)} dimensions">Edit</button></div>` : details
     }).join('')}</section>`
   }
-  function summary(r,previous,ratingsOnly=false,steps) {
+  function summary(r,previous,ratingsOnly=false,steps,chartOnly=false) {
     const values=applicable(r).flatMap(a=>dimensionScores(r,a))
     const insights = []
     const ranked = applicable(r).sort((a,b)=>r.scores[b.id]-r.scores[a.id])
@@ -10226,6 +10226,7 @@ window.LifeAssessment = (() => {
     }
     const focus = ranked.filter(a=>r.priority[a.id]==='High' && (ratingsOnly || !r.priorities.includes(a.id)))
     if(focus.length) insights.push((ratingsOnly?'High priority — ':'High priority outside your current focus — ')+focus.map(a=>a.name).join(', ')+'.')
+    if(chartOnly) return wheel(r,previous)+insights.map(note).join('')
     return `<div class="la-metrics">${metric('Overall',r.overall,' / 10')}${metric('Area average',avg(Object.values(r.scores)))}
        ${full(r)?metric('Dimension avg.',avg(values)):''}</div>`+
       note('Your own satisfaction ratings stand alone. Averages exclude N/A.')+
@@ -10269,8 +10270,44 @@ window.LifeAssessment = (() => {
       picker+`<section class="la-history">${history(records)}</section>`+nav(btn('close','Done'))
   }
 
+  function dropdown(name,text,value,options) {
+    return `<label>${esc(text)}<select name="${name}">
+      ${value===undefined||value===''?'<option value="" disabled selected>Choose</option>':''}
+      ${options.map(v=>`<option value="${v??'na'}"${v===value?' selected':''}>${v??'N/A'}</option>`).join('')}
+    </select></label>`
+  }
+  const symbol=a=>window.lifeAreaIcon?.(a.journal)||''
+  const averages=r=>metric('Area average',avg(Object.values(r.scores)))+
+    metric('Dimension avg.',avg(applicable(r).flatMap(a=>dimensionScores(r,a))))
+  function areaEditor(r,index) {
+    const a=areas[index], k=a.id, choices=[...marks,null]
+    return `<small>AREA ${index+1} OF ${areas.length}</small><h3 tabindex="-1">${symbol(a)}${esc(a.name)}</h3>`+
+      note(a.question)+(scored(r.scores[k])?
+        a.dims.map((d,i)=>d?dropdown('dimensions:'+k+':'+i,d.name,r.dimensions[k]?.[i],choices):'').join('')+
+        dropdown('alignment:'+k,'Alignment',r.alignment[k],choices)+
+        dropdown('progress:'+k,'Progress',r.progress[k],progress)+
+        dropdown('priority:'+k,'Priority',r.priority[k],priorities)+
+        (k==='financial'?comment(r,'giving'):'')
+        :note('Choose a score for this area to rate its details.'))+
+      nav(index?btn('area:'+(index-1),'‹ Previous area'):'',index<areas.length-1?btn('area:'+(index+1),'Next area ›'):'')
+  }
+  function dashboard(r,previous,index) {
+    return `<div class="la-overview">${title('Assessment results')}
+      ${dropdown('overall','Overall',r.overall,marks)}<div class="la-averages">${averages(r)}</div></div>
+      <div class="la-board">
+      <div class="la-list"><h3>My 12 life areas</h3>${note('Choose a score, or select Details to review an area.')}
+      ${areas.map((a,i)=>`<div class="la-row" data-index="${i}">
+        <button type="button" data-la="area:${i}">${symbol(a)}${esc(a.name)}</button>
+        <div role="radiogroup" aria-label="${esc(a.name)}">${[...marks,null].map(v=>
+          `<label><input type="radio" name="scores:${a.id}" value="${v??'na'}"${v===r.scores[a.id]?' checked':''}><span>${v??'N/A'}</span></label>`).join('')}</div>
+        <button type="button" class="la-open" aria-label="Details for ${esc(a.name)}" data-la="area:${i}" aria-pressed="${index===i}">${index===i?'Viewing ✓':'Details ›'}</button>
+      </div>`).join('')}</div>
+      <div class="la-side"><div class="la-tabs">${btn('details','Area details')}${btn('chart','Life wheel')}</div>
+      <div class="la-editor">${areaEditor(r,index)}</div>
+      <div class="la-chart" hidden>${summary(r,previous,true,null,true)}</div></div></div>`
+  }
   // Screens are derived from the saved answers. N/A removes that area's follow-up page.
-  function pages(r,previous,showRatings=false) {
+  function pages(r,previous,index=0) {
     const result=[
       {name:'Life satisfaction', draw:()=>overall(r), ready:()=>rating(r.overall)},
       {name:'Life areas', draw:()=>rateAreas(r), ready:()=>areas.every(a=>answered(r.scores[a.id])) && applicable(r).length>0}
@@ -10282,9 +10319,8 @@ window.LifeAssessment = (() => {
         <summary>View assessment results <span style="color:${scoreColor(r.overall)}">${r.overall} / 10 overall</span></summary>
         <div class="la-reference-body" role="region" aria-label="Assessment results" tabindex="0">${ratings()}</div>
       </details>`
-      result.push({name:'Assessment results',draw:()=>title('Assessment results',
-        'Review your ratings before you reflect. Open any area under Dimension details to see its scores.')+btn('edit-ratings','Edit ratings')+
-        (showRatings?`<div class="la-bar" style="flex-wrap:wrap">${result.slice(0,2+applicable(r).length).map((section,i)=>btn('rating:'+i,section.name)).join('')}</div>`:'')+ratings(),
+      result.push({name:'Assessment results',draw:()=>dashboard(r,previous,index),
+        ready:()=>applicable(r).length>0 && applicable(r).every(a=>areaReady(r,a)),
         next:r.level==='Deep'?'Continue to reflection':'Continue to priorities'})
       if(r.level==='Deep') result.push({name:'Annual review',draw:()=>title('A year ahead')+reference()+['vision','goals'].map(k=>comment(r,k)).join('')})
       result.push({name:'Quarterly priorities',draw:()=>prioritiesPage(r,reference)})
@@ -10314,9 +10350,29 @@ window.LifeAssessment = (() => {
       target.textContent=message
       if(message) target.scrollIntoView?.({block:'nearest'})
     }
-    let showRatings=false
+    let index=0, onResults=false
+    const previous=()=>records.find(x=>x.date<=r.date)
+    function displayArea(i,chart=false) {
+      index=i
+      const side=find('.la-side')
+      if(!side) return
+      const rows=root.querySelectorAll('.la-row')
+      rows.forEach((row,j)=>{
+        const button=row.querySelector('.la-open'), active=!chart && j===i
+        button.setAttribute('aria-pressed',String(active))
+        button.textContent=active?'Viewing ✓':'Details ›'
+      })
+      find('.la-editor').hidden=chart
+      find('.la-chart').hidden=!chart
+      if(chart) find('.la-chart').innerHTML=summary(r,previous(),true,null,true)
+      else find('.la-editor').innerHTML=areaEditor(r,i)
+      rows[i].after(side)
+      const target=chart?find('.la-tabs'):find('.la-editor h3')
+      target.focus({preventScroll:true})
+      if(getComputedStyle(find('.la-list')).display!=='contents') rows[i].scrollIntoView({block:'start'})
+    }
     function form() {
-      const steps=pages(r,records.find(x=>x.date<=r.date),showRatings)
+      const steps=pages(r,previous(),index)
       if(full(r)) r.hasResultsStep=true
       const limit=steps.findIndex(s=>s.ready&&!s.ready())
       const max=limit<0?steps.length-1:limit
@@ -10324,6 +10380,7 @@ window.LifeAssessment = (() => {
       const step=steps[r.step]
       const resultsIndex=steps.findIndex(s=>s.name==='Assessment results')
       if(r.step>=resultsIndex && r.revising==='ratings') delete r.revising
+      onResults=r.step===resultsIndex
       const last=r.step===steps.length-1
       const status=full(r)&&r.step<2?step.name:'Step '+(r.step+1)+' of '+steps.length
       return `<div class="la-bar">${tag(r.level+' · '+status)}${btn('pause','Save for later')}</div>
@@ -10340,6 +10397,10 @@ window.LifeAssessment = (() => {
     function render(scroll=true) {
       const html=editing?form():current?result():home(opts.today,r,records)
       root.innerHTML=`<section class="la-review" aria-label="Life assessment">${html}<p role="alert" class="la-error"></p></section>`
+      if(editing && onResults) {
+        const side=find('.la-side')
+        if(side) find(`[data-index="${index}"]`).after(side)
+      }
       if(scroll) {
         const heading=find('h2')
         heading?.setAttribute('tabindex','-1')
@@ -10356,7 +10417,6 @@ window.LifeAssessment = (() => {
     }
     function remember() {return writing=write()}
     function move(to) {
-      showRatings=false
       r.step=to
       render()
       remember()
@@ -10374,7 +10434,8 @@ window.LifeAssessment = (() => {
       const [field,k,i]=el.name.split(':')
       const value=el.value
       error('')
-      if(field==='priorities'){
+      if(field==='overall' && rating(Number(value))) r.overall=Number(value)
+      else if(field==='priorities'){
         if(el.checked && r.priorities.length>=3) {
           el.checked=false
           return error('Choose up to three areas. Uncheck one to make room.')
@@ -10391,6 +10452,21 @@ window.LifeAssessment = (() => {
       } else if(field==='progress'||field==='priority') r[field][k]=value
       else if(Object.hasOwn(editorPrompts,field)) r[field]=value.slice(0,1000)
       else return
+      if(onResults && ['scores','dimensions','priority'].includes(field)) {
+        if(field==='scores') {
+          r.step=2+applicable(r).length
+          find('progress')?.setAttribute('max',pages(r).length)
+          const bar=find('.la-bar .la-tag')
+          if(bar) bar.textContent=r.level+' · Step '+(r.step+1)+' of '+pages(r).length
+          const meter=find('progress')
+          if(meter) meter.value=r.step+1
+          if(areas[index].id===k && find('.la-editor')) find('.la-editor').innerHTML=areaEditor(r,index)
+        }
+        const stats=find('.la-averages')
+        if(stats) stats.innerHTML=averages(r)
+        const chart=find('.la-chart')
+        if(chart && !chart.hidden) chart.innerHTML=summary(r,previous(),true,null,true)
+      }
       remember()
     }
     async function click(e) {
@@ -10446,19 +10522,21 @@ window.LifeAssessment = (() => {
         error('')
         return remember()
       }
-      if(action==='edit-ratings') {
-        showRatings=!showRatings
-        render(false)
-        find(showRatings?'[data-la="rating:0"]':'[data-la="edit-ratings"]')?.focus()
-        return
-      }
+      if(action==='area') return displayArea(Number(arg))
+      if(action==='details'||action==='chart') return displayArea(index,action==='chart')
       if(action==='edit') {
         r.revising=true
         return move(Number(arg))
       }
-      if(action==='rating') {
-        r.revising='ratings'
-        return move(Number(arg))
+      if(onResults && ['next','review','back'].includes(action)) {
+        if(!applicable(r).length) return error('Choose a score for at least one area.')
+        const missing=areas.findIndex(a=>scored(r.scores[a.id])&&!areaReady(r,a))
+        if(missing>=0) {
+          displayArea(missing)
+          find('.la-editor select:has(option:checked[value=""])')?.focus()
+          return error('Complete the ratings for '+areas[missing].name+'.')
+        }
+        r.priorities=r.priorities.filter(id=>scored(r.scores[id]))
       }
       if(action==='back') return move(r.step-1)
       if(action!=='results' && action!=='next' && action!=='review') return
@@ -10475,8 +10553,15 @@ window.LifeAssessment = (() => {
       if(action==='results') return move(pages(r).findIndex(s=>s.name==='Assessment results'))
       move(action==='review'?pages(r).length-1:r.step+1)
     }
-    root.onclick=e=>e.target.closest(".la-slice") ? wheelInteraction(e) : click(e)
-    root.onkeydown=wheelInteraction
+    function interact(e) {
+      const slice=e.target.closest('.la-slice')
+      if(!slice) return e.type==='keydown'?undefined:click(e)
+      if(!editing || !onResults || e.key==='Escape') return wheelInteraction(e)
+      if(e.type==='keydown' && !['Enter',' '].includes(e.key)) return
+      e.preventDefault()
+      displayArea(Array.from(root.querySelectorAll('.la-chart .la-slice')).indexOf(slice))
+    }
+    root.onclick=root.onkeydown=interact
     root.oninput=onChange
     root.onchange=onChange
     render(false)
