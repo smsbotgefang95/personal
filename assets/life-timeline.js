@@ -13400,7 +13400,7 @@ window.CompassFlow = (() => {
   // Keep the live controls mounted, including the caret and any composed text.
   const yearWritingSpec=['#year-writing','saveYear','form:','yearBase']
   const writingForms={
-    reviewReflection:yearWritingSpec,
+    year:yearWritingSpec, reviewReflection:yearWritingSpec,
     xpEditor:['#xp-fields','xpSave','xp:','base'],
     bkBuilder:['#bk-form','bkSave','bk:','base'],
     drEditor:['#dream-fields','drSave','dream:','base'],
@@ -15104,8 +15104,7 @@ window.CompassFlow = (() => {
     const [accomplished,learned,next,earlier]=yearAnswers(note)
     const priorDraft=drafts['form:year:'+year]?.fields?.controls?.some(([name,value])=>name==='thoughts' && value)
     return `<form id="year-writing" class="le-form">
-      <h3>My Reflection</h3>
-      ${reflectionFields('My Reflection',yearQuestions,{accomplished,learned,next})}
+      ${reflectionFields('Yearly review questions',yearQuestions,{accomplished,learned,next})}
       <label ${earlier||priorDraft?'class="le-field"':'hidden'}>Earlier reflection
         <textarea name="thoughts" rows="3">
 ${esc(earlier)}</textarea></label>
@@ -15145,7 +15144,8 @@ ${esc(earlier)}</textarea></label>
     return `<div class="le-length le-review">
       ${plans||'<p class="le-mini">No goals or tactics recorded for '+esc(year)+'.</p>'}
       ${saved.map(x=>compact(x)).join('')}${reviewDrafts()}
-      ${state.view==='reviewReflection'?yearWriting(year)+reviewGuide():''}
+      ${yearWriting(year)}
+      ${state.view==='reviewReflection'?reviewGuide():''}
       <div id="year-alignment">${alignmentReview(state.asOf)}</div>
     </div>`
   }
