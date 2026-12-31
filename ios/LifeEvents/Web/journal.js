@@ -3676,8 +3676,8 @@
     const visible = all.filter(a=>!state.filterArea || a.area===state.filterArea)
     const key = defaultAreas.map(area=>{
       const count = all.filter(a=>a.area===area).length
-      return btn('ycFilter',areaSymbol(areaArt.get(area),16)+esc(area)+' <span>'+count+'</span>',
-        'yc-key',area,'aria-pressed="'+(area===state.filterArea)+'"')
+      return btn('ycFilter',areaSymbol(areaArt.get(area),16)+'<span>'+count+'</span>',
+        'yc-key',area,`title="${esc(area)}" aria-label="${esc(area)}, ${count}" aria-pressed="${area===state.filterArea}"`)
     }).join('')
     const rowDays = weekly ? 7 : 37
     const shift = weekly ? (new Date(begin).getUTCDay()+6)%7 : 0
