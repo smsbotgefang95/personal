@@ -250,13 +250,86 @@ sys.exit(0 if r.dispatch(a,state) else 1)
 
     def test_iphone_install_and_readback(self):
         self.mock('guard_revision')
-        run=self.mock('run')
+        self.mock('run')
+        command=self.mock('phone_command')
         self.mock('validate',return_value=self.expected)
         self.mock('build',return_value='signed.app')
         self.mock('device',side_effect=[('1.2.2',11),('1.2.2',11),self.expected])
-        r.update('iphone',self.path,'sha',self.expected,self.path,{})
-        run.assert_called_with('xcrun','devicectl','device','install','app','--device',
-                               r.phone(),'signed.app',timeout=300)
+        self.assertEqual(r.update('iphone',self.path,'sha',self.expected,self.path,{}),self.expected)
+        command.assert_called_once_with('install','signed.app')
+
+    def test_temporary_xpc_loss_and_timeout(self):
+        ok=subprocess.CompletedProcess([],0,'Life Compass   '+r.BUNDLE+'   1.2.3   12\n','')
+        fail=subprocess.CompletedProcess([],1,'','A required XPC connection to remoteService was unavailable.')
+        with patch.object(r.subprocess,'run',side_effect=[fail,subprocess.TimeoutExpired('device',12),ok]) as call, \
+                patch.object(r.time,'sleep') as sleep:
+            self.assertEqual(r.device('iphone'),self.expected)
+            self.assertEqual([c.args[0] for c in sleep.call_args_list],[1,2])
+            for c in call.call_args_list:
+                self.assertIn('--bundle-id',c.args[0])
+                self.assertIn(r.BUNDLE,c.args[0])
+                self.assertIn('fixture-device',c.args[0])
+
+    def test_bounded_icon_retries(self):
+        fail=subprocess.CompletedProcess([],1,'','CoreDeviceError error 4000')
+        with patch.object(r.subprocess,'run',return_value=fail) as call,patch.object(r.time,'sleep'):
+            with self.assertRaises(r.PhoneConnectionError):
+                r.phone_command('appIcon')
+            self.assertEqual(call.call_count,3)
+
+    def test_failed_icon_file_cannot_pass_next_read(self):
+        evidence=self.path/'iphone.png'
+        evidence.write_bytes(b'prior evidence')
+        def incomplete(cmd,**kwargs):
+            dest=Path(cmd[cmd.index('--destination')+1])
+            self.assertFalse(dest.exists())
+            if attempt.call_count == 1:
+                dest.write_bytes(b'partial bytes')
+                return subprocess.CompletedProcess(cmd,1,'','connection reset')
+            return subprocess.CompletedProcess(cmd,0,'','')
+        with patch.object(r.subprocess,'run',side_effect=incomplete) as attempt,patch.object(r.time,'sleep'):
+            with self.assertRaisesRegex(r.PhoneConnectionError,'no data'):
+                r.phone_icon(self.path,self.path)
+            self.assertEqual(attempt.call_count,3)
+        self.assertEqual(evidence.read_bytes(),b'prior evidence')
+
+    def test_no_retry_on_nontransport_error(self):
+        for why in ['reason: Locked','Not paired','Invalid code signature','Unknown failure']:
+            fail=subprocess.CompletedProcess([],1,'',why)
+            with patch.object(r.subprocess,'run',return_value=fail) as call:
+                with self.assertRaises(RuntimeError) as error:
+                    r.device('iphone')
+                self.assertNotIsInstance(error.exception,r.PhoneConnectionError)
+                self.assertEqual(call.call_count,1)
+
+    def test_install_timeout_does_not_repeat_install(self):
+        before=('1.2.2',11)
+        report={}
+        self.mock('device',side_effect=[before,self.expected])
+        with patch.object(r.subprocess,'run',side_effect=subprocess.TimeoutExpired('install',300)) as call, \
+                patch.object(r.time,'sleep'):
+            self.assertEqual(r.install_iphone('app',before,self.expected,report),self.expected)
+            self.assertEqual(call.call_count,1)
+            self.assertTrue(report['iphone_install_recovered'])
+
+    def test_unconfirmed_or_newer_install_never_replays(self):
+        before=('1.2.2',11)
+        for version,count in [(before,3),(('1.2.4',13),1)]:
+            with patch.object(r,'phone_command',side_effect=r.PhoneConnectionError('disconnected')) as install, \
+                    patch.object(r,'device',return_value=version) as device,patch.object(r.time,'sleep'):
+                with self.assertRaises(RuntimeError):
+                    r.install_iphone('app',before,self.expected,{})
+                self.assertEqual(device.call_count,count)
+                install.assert_called_once()
+
+    def test_recovered_version_still_checks_icon_and_final_version(self):
+        self.rehearsal()
+        self.args.targets=['iphone']
+        r.update.return_value=self.expected
+        report={'errors':{}}
+        r.release(self.path,'sha',self.args,self.path,report)
+        r.verify_device.assert_called_once_with('iphone',self.path,self.expected,self.path,self.expected)
+        r.device.assert_called_once_with('iphone')
 
     def test_only_retry_identical_dock_build(self):
         self.mock('guard_revision')

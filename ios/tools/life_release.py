@@ -133,11 +133,81 @@ def identity(path):
     return info['CFBundleShortVersionString'], int(info['CFBundleVersion'])
 
 
+class PhoneConnectionError(RuntimeError):
+    """An interrupted transport says nothing about whether a write succeeded."""
+
+
+def phone_command(operation, *extra):
+    """Only retry read-only operations. Keep one paired device for all attempts."""
+    identifier = phone()
+    install = operation == 'install'
+    require(operation in ('apps', 'appIcon', 'install'), 'Unexpected device operation')
+    action = ('install','app') if install else ('info',operation)
+    args = ['xcrun','devicectl','device',*action,'--device',identifier,*extra]
+    if not install:
+        args.extend(['--timeout','12'])
+    for attempt, delay in enumerate((0,) if install else (0,1,2),1):
+        if delay:
+            print(f'iPhone {operation}: retry {attempt}/3 after connection failure',flush=True)
+            time.sleep(delay)
+        if operation == 'appIcon' and '--destination' in extra:
+            # Only phone_icon's private scratch file, never prior verified evidence.
+            destination = Path(extra[extra.index('--destination')+1])
+            if attempt > 1:
+                destination.unlink(missing_ok=True)
+        try:
+            result = subprocess.run(args,cwd=ROOT,text=True,capture_output=True,
+                                    timeout=300 if install else 15,
+                                    pass_fds=(() if TICKET is None else (TICKET,)))
+        except subprocess.TimeoutExpired:
+            reason = 'command timed out'
+            continue
+        if not result.returncode:
+            if operation == 'appIcon' and '--destination' in extra and (
+                    not destination.is_file() or not destination.stat().st_size):
+                reason = 'icon transfer returned no data'
+                continue
+            return result.stdout.strip()
+        detail = (result.stderr+'\n'+result.stdout).lower()
+        if any(s in detail for s in ('device is locked','device was locked','device is passcode locked',
+                                     'could not be, unlocked','reason: locked','device is not unlocked')):
+            raise RuntimeError(f'iPhone {operation}: unlock the paired phone and retry')
+        if any(s in detail for s in ('not paired','untrusted','trust this computer','provisioning profile',
+                                     'code signature','signature verification','permission denied')):
+            raise RuntimeError(f'iPhone {operation}: pairing, signing or permission failure')
+        if not any(s in detail for s in ('coredeviceerror error 4000','connection to a remote process',
+                'xpc connection','connection lost','connection was interrupted','connection invalidated',
+                'connection reset','device disconnected','device is disconnected','lost connection',
+                'tunnel connection','timed out','timeout expired','due to a timeout',
+                'connection was invalidated','connection to the device was lost')):
+            raise RuntimeError(f'iPhone {operation}: devicectl failed ({result.returncode})')
+        reason = 'device connection interrupted'
+    raise PhoneConnectionError(f'iPhone {operation}: {reason} after {attempt} attempt(s)')
+
+
+def install_iphone(app, before, expected, report):
+    """Recover a lost acknowledgement by reading the phone, never replaying a write."""
+    try:
+        phone_command('install',app)
+    except PhoneConnectionError as exc:
+        report['iphone_install_notice'] = str(exc)
+        print(exc,'Checking installed version before taking further action.',flush=True)
+    for delay in (0,1,2):
+        if delay:
+            time.sleep(delay)
+        current = device('iphone')
+        if current == expected:
+            if 'iphone_install_notice' in report:
+                report['iphone_install_recovered'] = True
+            return current
+        require(current == before,'Concurrent iPhone change, refusing another installation')
+    raise RuntimeError(f'iPhone still reports {before}, expected {expected}. Recheck before retrying.')
+
+
 def device(name):
     if name == 'mac':
         return identity(MAC/'Contents/Info.plist')
-    output = run('xcrun', 'devicectl', 'device', 'info', 'apps', '--device', phone(),
-                 '--timeout', '30', timeout=45)
+    output = phone_command('apps','--bundle-id',BUNDLE)
     hits = re.findall(r'\s'+re.escape(BUNDLE)+r'\s+([\d.]+)\s+(\d+)\s*$', output, re.M)
     require(len(hits) == 1, 'Cannot identify Life Compass on the paired iPhone')
     return hits[0][0], int(hits[0][1])
@@ -297,8 +367,11 @@ def journal(wait):
 def phone_icon(root, folder):
     from PIL import Image, ImageChops, ImageStat
     path = folder/'iphone.png'
-    run('xcrun','devicectl','device','info','appIcon','--device',phone(),
-        '--app-bundle-id',BUNDLE,'--allow-placeholder','false','--destination',path, timeout=45)
+    with tempfile.TemporaryDirectory(dir=folder) as tmp:
+        fresh = Path(tmp)/'icon.png'
+        phone_command('appIcon','--app-bundle-id',BUNDLE,'--allow-placeholder','false',
+                      '--destination',fresh)
+        fresh.replace(path)
     source = root/'ios/LifeEvents/Assets.xcassets/PinkBow.appiconset/LifeEvents.png'
     images = [Image.open(p).convert('RGB').resize((96,96)) for p in (source,path)]
     diff = ImageChops.difference(*images)
@@ -308,8 +381,9 @@ def phone_icon(root, folder):
     return str(path)
 
 
-def verify_device(name, root, expected, folder):
-    current = device(name)
+def verify_device(name, root, expected, folder, current=None):
+    if current is None:
+        current = device(name)
     require(current == expected, f'{name} has {current}, expected {expected}')
     result = dict(bundle=BUNDLE, version=current[0], build=current[1])
     if name == 'mac':
@@ -370,7 +444,7 @@ def mac_install(root, app, folder, expected):
 def update(name, root, sha, expected, folder, report):
     before = device(name)
     if before == expected:
-        return
+        return before
     require(before[1] < expected[1], f'Refusing downgrade or build number collision on {name}')
     guard_revision(sha)
     run(ROOT/'ios/tools/check-life-events-icon.sh', root)
@@ -379,12 +453,12 @@ def update(name, root, sha, expected, folder, report):
     require(validate(root) == expected, 'Build changed the release checkout')
     now = device(name)
     if now == expected:
-        return
+        return now
     require(now == before, f'Concurrent {name} update, recheck the device')
     if name == 'mac':
         report['dock'] = mac_install(root,app,folder,expected)
     else:
-        run('xcrun','devicectl','device','install','app','--device',phone(),app,timeout=300)
+        return install_iphone(app,before,expected,report)
     require(device(name) == expected, name+' installation did not verify')
 
 
@@ -401,9 +475,13 @@ def release(root, sha, args, folder, report):
                     run('ssh','personal-prod','cd /home/dev1/personal && ./deploy.sh')
                 report['web'] = verify_web(root,sha)
             else:
+                observed = None
                 if args.deploy:
-                    update(target,root,sha,expected,folder,report)
-                report[target] = verify_device(target,root,expected,folder)
+                    observed = update(target,root,sha,expected,folder,report)
+                # The immediate physical readback already provides the version.
+                # Keep the independent final check after icon and journal checks.
+                report[target] = verify_device(target,root,expected,folder,
+                    observed if target=='iphone' else None)
                 if target == 'mac':
                     pending = STATE/'dock-pending.json'
                     if pending.exists() and json.loads(pending.read_text())['build'] == expected[1]:

@@ -52,6 +52,12 @@ A release ticket spans publication, the production deploy script, signed builds,
 
 The coordinator fetches main during deployment, rebuilds from a clean checkout if upstream advances, skips devices already at the exact version, and refuses a downgrade. After five unstable passes it exits incomplete. A publication already on main remains there if a later step fails. It never rolls back other releases.
 
+## Paired iPhone connection recovery
+
+The coordinator queries only the configured iPhone and the Life Compass bundle ID. Version and icon reads retry transient connection failures up to twice, after one and two seconds. Each read allows 12 seconds in devicectl with a 15-second process limit. Locked, unpaired, signing and unknown failures stop immediately. The final device check remains independent.
+
+An install command runs once per update. After a transport error, read the actual installed version before deciding whether the install succeeded. A delayed version change gets up to two additional observations while the previous version is still present. The report records a lost acknowledgement and whether the expected build was confirmed. Never replay an uncertain installation. A mismatched build, missing icon or stale journal confirmation remains incomplete. Recheck the shared receipt and current device state before a scoped recovery.
+
 ## Verification and recovery
 
 Each run prints its private report location under `~/Library/Application Support/LifeCompassReleases/`. Each pass records the commit, target results, and any errors. Build logs, iPhone icon and Mac installer logs are kept privately. The installer log identifies its separate private Dock evidence folder. Never commit those files.
