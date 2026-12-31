@@ -5339,6 +5339,7 @@ body {
 .la-dimensions dt {color:var(--sub);font-size:13px}
 .la-dimensions dd {font-size:15px;font-weight:550;margin:0;overflow-wrap:anywhere}
 .la-review .la-dimensions .la-line {display:grid;grid-template-columns:1fr auto;padding:7px 6px;font-size:15px}
+.la-review .la-dimensions .la-line .la-detail-score {font-weight:400}
 .la-dimensions [lang=zh-Hans] {color:var(--sub);font-size:.9em;margin-left:4px}
 @container (max-width:440px) {
   .la-review .la-dimensions summary {grid-template-columns:minmax(0,1fr) 22% 44px 12px;padding-inline:0}
