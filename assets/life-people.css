@@ -270,7 +270,7 @@ dialog.lp-browser {
 .lp-browser .lp-body { display: grid; grid-template-columns: 200px minmax(0,1fr); border-top: 1px solid var(--line); min-height: 0 }
 .lp-browser :is(nav,.lp-groups) { overflow: auto; overscroll-behavior: contain }
 .lp-browser nav { padding: 12px 8px 0 0; border-right: 1px solid var(--line) }
-.lp-browser nav button { display: block; width: 100%; text-align: left; border: none; padding: 9px; color: var(--accent) }
+.lp-browser nav button { font-size:17px !important; font-weight:400 !important; display: block; width: 100%; text-align: left; border: none; padding: 9px; color: var(--accent) }
 .lp-browser .lp-groups { padding-inline: 18px 8px }
 .lp-browser section { padding-bottom: 10px }
 .lp-browser h2 { column-span: all; color: var(--accent); font-size: 17px; margin: 0 0 8px; padding: 12px 0 5px }
