@@ -3650,7 +3650,7 @@ window.LifeFocus = function lifeFocus({
   const open=(name,text,d=date,style)=>button('fwOpen',text,name+':'+d,style)
   const box=(title,html)=>`<article class="lc-box"><h3>${esc(title)}</h3>${html}</article>`
   const row=html=>`<div class="le-row">${html}</div>`
-  const fold=(label,body,expanded=false)=>`<details class="pg-fold"${expanded?' open':''}><summary>${esc(label)}</summary>${body}</details>`
+  const fold=(label,body,expanded=false,area)=>`<details class="pg-fold"${expanded?' open':''}><summary${areaAccent(area)}>${esc(label)}</summary>${body}</details>`
   const items=(xs,fn,empty)=>xs.length?xs.map(fn).join(''):note(empty)
   const pick=(name,title,list,value='',placeholder='Independent',hideTitle=false)=>{
     const choices=placeholder?[[ '',placeholder ],...list]:[...list]
@@ -3921,15 +3921,15 @@ window.LifeFocus = function lifeFocus({
     if(date<timeSnapshot.from||date>timeSnapshot.through)return source+stamp+note('This date is outside the available report.')
     const {total,byArea,byCategory}=timeStats({start:date,end:date})
     if(!total)return source+stamp+note('No time recorded for this date.')
-    const line=(name,ms)=>'<div class="fw-line"><span>'+esc(name)+'</span><strong>'+duration(ms)+'</strong></div>'+
-      '<meter style="width:100%" aria-label="'+esc(name)+'" max="'+total+'" value="'+ms+'"></meter>'
+    const line=(name,ms,isArea=false)=>'<div class="fw-line"><span>'+(isArea?window.lifeAreaLabel(name):esc(name))+'</span><strong>'+duration(ms)+'</strong></div>'+
+      '<meter class="fw-time"'+(isArea?areaAccent(name):'')+' aria-label="'+esc(name)+'" max="'+total+'" value="'+ms+'"></meter>'
     const categories=[...byCategory].sort((a,b)=>b[1]-a[1]).map(([k,n])=>line(k||'Uncategorized',n)).join('')
     const names=[...new Set([...defaultAreas,...byArea.keys()])].filter(Boolean)
     const missing=names.filter(k=>!byArea.has(k))
     return source+stamp+'<h4>Tracked · '+duration(total)+'</h4>'+categories+
-      '<h4>Time by life area</h4>'+names.filter(k=>byArea.has(k)).map(k=>line(k,byArea.get(k))).join('')+
+      '<h4>Time by life area</h4>'+names.filter(k=>byArea.has(k)).map(k=>line(k,byArea.get(k),true)).join('')+
       (byArea.has('')?line('Unmapped',byArea.get('')):'')+
-      (missing.length?fold('No mapped time · '+missing.length,note(missing.join(' · '))+note('These activities may simply be untracked.')):'')
+      (missing.length?fold('No mapped time · '+missing.length,'<p>'+missing.map(window.lifeAreaLabel).join(' · ')+'</p>'+note('These activities may simply be untracked.')):'')
   }
   const dated=['fwPage','fwPatterns','fwOrdinary'].includes(view)?stories.filter(x=>!meta.has(x.id)&&x.date<=date):[]
   const onDay=dated.filter(x=>x.date===date)
@@ -3987,7 +3987,7 @@ window.LifeFocus = function lifeFocus({
     const start=new Date(Date.parse(date)-(span-1)*86400000).toISOString().slice(0,10)
     const records=dated.filter(x=>x.date>=start)
     const days=new Set(records.map(x=>x.date))
-    function series(title,keys){
+    function series(title,keys,isArea=false){
       const groups=new Map()
       for(const x of records)for(const k of keys(x).filter(Boolean)){
         if(!groups.has(k))groups.set(k,new Set())
@@ -3995,13 +3995,13 @@ window.LifeFocus = function lifeFocus({
       }
       const repeated=[...groups].filter(([,ds])=>ds.size>1).sort((a,b)=>b[1].size-a[1].size)
       return box(title,items(repeated,([k,ds])=>fold(k+' · '+ds.size+' days',
-        row([...ds].sort().reverse().map(d=>open('fwPage',longdate(d),d)).join(''))),'No repeats across recorded days yet.'))
+        row([...ds].sort().reverse().map(d=>open('fwPage',longdate(d),d)).join('')),false,isArea?k:null),'No repeats across recorded days yet.'))
     }
     return row([7,30,90].map(n=>button('fwSpan',n+' days',n,n===span?'le-go':'le-ghost')).join(''))+
       note(longdate(start)+' – '+longdate(date)+' · '+days.size+' days with entries. Each day counts once per group. Select a pattern to revisit its days.')+
       '<div class="fw-columns">'+series('People in my memories',x=>x.people)+series('Recurring journal tags',x=>x.entryTags)+
-      series('Life areas in my memories',x=>x.tags.map(i=>areas[i]))+
-      series('Moments I bookmarked',x=>x.fav?x.tags.map(i=>areas[i]):[])+'</div>'
+      series('Life areas in my memories',x=>x.tags.map(i=>areas[i]),true)+
+      series('Moments I bookmarked',x=>x.fav?x.tags.map(i=>areas[i]):[],true)+'</div>'
   }
   function alignment(){
     const ideal=data.lifeRhythm?.['use:'+week.start]
@@ -4501,7 +4501,7 @@ window.LifeValues=function({state,getState,data,stories,areas,plans,goals,livePl
     const select=(name,label,options)=>`<label class="le-field">${esc(label)}<select name="${name}">${options.map(([id,t])=>
       `<option value="${esc(id)}" ${x[name]===id?'selected':''}>${esc(t)}</option>`).join('')}</select></label>`
     const choices=options=>options.map(t=>[t,t])
-    const check=(name,t,id,on)=>`<label class="fw-choice"><input type="checkbox" name="${name}" value="${esc(id)}" ${on?'checked':''}>${esc(t)}</label>`
+    const check=(name,t,id,on)=>`<label class="fw-choice"><input type="checkbox" name="${name}" value="${esc(id)}" ${on?'checked':''}>${name==='areas'?window.lifeAreaLabel(t):esc(t)}</label>`
     const tags=xs=>xs.map(v=>check('refs',v.title,v.id,refs(x).includes(v.id))).join('')
     const decision=target?.story?.raw.decision
     const fields=fieldsFor(kind,target)
@@ -4583,7 +4583,7 @@ window.LifeValues=function({state,getState,data,stories,areas,plans,goals,livePl
   function snapshot(x) {
     const s=sources.get(x.id)
     return note(x.date+' · '+x.title)+
-      (x.kind==='value'?note((x.core?'Core':'Additional')+' · Priority '+x.rank+' · '+window.orderLifeAreas(x.areas).join(', ')):'')+
+      (x.kind==='value'?'<p class="le-mini">'+(x.core?'Core':'Additional')+' · Priority '+esc(x.rank)+' · '+window.orderLifeAreas(x.areas).map(window.lifeAreaLabel).join(', ')+'</p>':'')+
       (x.status?note(x.status):'')+(x.origin?source(sources.get(x.origin)):'')+
       (x.score?note('My rating · '+x.score+'/10'):'')+
       (x.independent?note('Intentionally independent'):'')+(x.moment?note(x.moment):'')+
@@ -5880,7 +5880,7 @@ window.LifeLegacy=function({learningAreas=[],adjacentReview,reviewPeriod,rhythms
     if(memory)return link('read','Linked memory · '+memory.date,memory.id)
     const m=newMemory(x)
     if(!m)return ''
-    if(state.preview)return box('Preview new memory',[m.title,m.date,m.area,m.notes].filter(Boolean).map(note).join('')+
+    if(state.preview)return box('Preview new memory',[m.title,m.date].filter(Boolean).map(note).join('')+window.lifeAreaLabel(m.area||'')+(m.notes?note(m.notes):'')+
       row(button('lsCreate','Create linked memory',id)+button('lsCancel','Cancel')))
     const related=x.refs.map(k=>k.startsWith('dream:')?data.dreams?.[k.slice(6)]:
       k.startsWith('shared:')?data.relationships?.[k.slice(7)]:null).filter(Boolean)
@@ -7185,7 +7185,7 @@ function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEn
           ${preview.deletion.untagged ? '<p>'+preview.deletion.untagged+(preview.deletion.untagged===1?' entry':' entries')+(undo?' will regain tags.':' will become untagged. Add a tag the next time you edit them.')+'</p>' : ''}
           ${preview.deletion.links.length ? '<p>Parent links to '+(undo?'restore':'remove')+' · '+preview.deletion.links.map(esc).join(', ')+'</p>' : ''}</div>` : ''}
         ${preview.mergeInfo ? `<div class="le-block"><strong>${undo?'Merged tag being undone':'Merged tag'}</strong>
-          <p>Life Area · ${esc(preview.mergeInfo.area)}</p><p>Parents · ${esc(preview.mergeInfo.parents)}</p>
+          <p>Life Area · ${window.lifeAreaLabel(preview.mergeInfo.area)}</p><p>Parents · ${esc(preview.mergeInfo.parents)}</p>
           <p>Children · ${esc(preview.mergeInfo.children)}</p>
           ${preview.mergeInfo.internal?'<p>Links between merged tags collapse into the same tag.</p>':''}
           <p>Each journal entry stays separate. Hidden and archived entries stay unchanged.</p></div>` : ''}
@@ -7233,7 +7233,7 @@ function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEn
           <p>Children · ${children(list,source).map(n=>'#'+esc(n)).join(', ') || 'None'}</p>
           <div class="le-row">${btn('tmParents','Edit parents','le-ghost')}${btn('tmChildren','Edit children','le-ghost')}</div></section>
         <div class="le-block">${resolveTagAreas(window.relationshipCatalog(replica.view.data)).inherited.has(key(source))
-          ? '<p>Life Area · '+esc(entry.area)+' · Inherited from parent tags. Edit the parent area or change the links.</p>'
+          ? '<p>Life Area · '+window.lifeAreaLabel(entry.area)+' · Inherited from parent tags. Edit the parent area or change the links.</p>'
           : areaPicker()+btn('tmSave','Preview area change','le-go')}</div>
         ${entry.count ? btn('tmConvert','Convert to People','le-ghost') : ''}
         <label>Rename or merge into<input id="tm-name" maxlength="100" value="${esc(target)}"
@@ -7310,7 +7310,7 @@ function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEn
             <path d="M2 5V4Q2 2 4 2H8L10 4H16Q18 4 18 6V14Q18 16 16 16H4Q2 16 2 14Z M2 7H18"/>
           </svg><span><span class="tm-sr">Parent tags: </span>${t.parents.map(esc).join(', ')}</span></small>` : ''
         const caption = `<span class="tm-caption"><b><span>#</span>${esc(t.name)}</b>${t.isParent?'<small>Parent tag</small>':''}${parents}</span>
-          <span class="tm-area">${esc(t.area || 'Unassigned')}</span>`
+          <span class="tm-area"${window.lifeAreaAccent?.(t.area)||''}>${esc(t.area || 'Unassigned')}</span>`
         if (!group || t.managedRelationship) return btn('tmSelect',caption+'<strong>'+t.count+' ›</strong>','tm-item',t.name,attrs)
         return `<label class="tm-item" data-value="${esc(t.name)}" ${attrs}><input type="checkbox" data-tag-choice ${group.ids.has(key(t.name))?'checked':''}>${caption}<strong>${t.count}</strong></label>`
       }).join('')}</div>`)
@@ -9025,7 +9025,7 @@ window.LifeExperiments=function({reviewPeriod,adjacentReview,state,getState,data
     return wrap(row(button('xpEdit','Edit '+books[x.kind][1],id)+
       (x.kind==='discovery'?button('xpKeep','Make a practice',id):x.kind==='practice'?button('xpCheck','Review practice',id):'')+
       (x.kind==='milestone'?'':button('xpMark','Add milestone',id)))+
-      note([x.group,x.area,x.kind==='practice'?decision(x):''].filter(Boolean).join(' · '))+
+      '<p class="le-mini">'+[esc(x.group||''),window.lifeAreaLabel(x.area||''),x.kind==='practice'?esc(decision(x)):''].filter(Boolean).join(' · ')+'</p>'+
       answers(x,fields[x.kind],index)+related(id)+reviews.map(r=>box(r.date+' · '+r.decision,answers(r,fields.checkin,index))).join(''))
   }
   const reviewTitle='Personal Transformation Review', boardTitle='Learning About Myself'
@@ -9136,7 +9136,7 @@ window.LifeExperiments=function({reviewPeriod,adjacentReview,state,getState,data
     return wrap(row(button('xpTransform',reviewTitle)+button('xpBoard',boardTitle))+row(button('xpNew','New experiment','',true)+button('xpDetail','Sample experiment','sample'))+nav('')+
       row(button('xpWorks',books.discovery[0])+button('xpHabits',books.practice[0])+button('xpPath',books.milestone[0]))+
       Object.entries(drafts).filter(([k])=>k.startsWith('xp:')).map(([k,d])=>link('xpEdit','Continue draft · '+(d.fields.title||d.fields.date||'Experiment'),k.slice(3))).join('')+
-      (trials.map(x=>box(x.title,note(summary(x))+link('xpDetail','View experiment',x.id))).join('')||
+      (trials.map(x=>box(x.title,'<p class="le-mini">'+[esc(x.stage),window.lifeAreaLabel(x.area||''),esc(x.start),x.end?'through '+esc(x.end):''].filter(Boolean).join(' · ')+'</p>'+link('xpDetail','View experiment',x.id))).join('')||
       box('What would you like to try?',note('A walk after dinner, morning reading or a different work schedule. No ratings required.'))))
   }
   function detail(){
@@ -9496,7 +9496,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     const x=db[id]
     if(!mayCreate(x))return wrap(note('Return to your dream to review its links.'))
     const m=memoryFields(x)
-    return wrap(box(m.title,[m.date,m.area,m.people,m.notes,m.lesson].filter(Boolean).map(note).join(''))+
+    return wrap(box(m.title,note(m.date)+window.lifeAreaLabel(m.area||'')+[m.people,m.notes,m.lesson].filter(Boolean).map(note).join(''))+
       note('This creates one life event. Future edits to your dream will not change this memory.')+row(button('drCreate','Create linked memory',id,true)+button('back','Cancel')))
   }
   const finishedOn=x=>x.experienced||x.history.findLast(h=>h.stage==='Experienced')?.date||x.history.at(-1)?.date||x.updated
@@ -9630,7 +9630,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
   function choices(q=''){
     const index=sources(), refs=state.work.refs, selected=new Set(refs)
     const matches=[...index].filter(([k,s])=>!selected.has(k)&&(s.group===state.group||(state.group==='Memories and journal'&&k.startsWith('m:')))&&s.name.toLowerCase().includes(q.trim().toLowerCase()))
-    const option=(k,name,on)=>'<label class="fw-choice"><input type="checkbox" name="drLink" value="'+esc(k)+'" '+(on?'checked':'')+'>'+esc(name)+'</label>'
+    const option=(k,name,on)=>'<label class="fw-choice"><input type="checkbox" name="drLink" value="'+esc(k)+'" '+(on?'checked':'')+'>'+(k.startsWith('a:')?window.lifeAreaLabel(name):esc(name))+'</label>'
     return refs.map(k=>option(k,index.get(k)?.name||'Unavailable link',true)).join('')+
       matches.slice(0,state.limit||15).map(([k,s])=>option(k,s.name,false)).join('')+
       (matches.length>(state.limit||15)?button('drMore','More results'):'')+(!matches.length?note('No more matching links.'):'')
@@ -9986,7 +9986,7 @@ window.LifeAssessment = (() => {
   const avg = values => average(values)?.toFixed(1) ?? 'N/A'
   const marks = Array.from({length:10},(_,i)=>i+1)
   const anchor = [null,'Completely dissatisfied','Very dissatisfied','Dissatisfied','Somewhat dissatisfied','Mixed','Somewhat satisfied','Satisfied','Very satisfied','Extremely satisfied','Completely satisfied']
-  const title = (main, sub='') => '<h2>'+esc(main)+'</h2>' + (sub ? note(sub) : '')
+  const title = (main, sub='',a) => '<h2>'+(a?areaName(a):esc(main))+'</h2>' + (sub ? note(sub) : '')
   const nav = (...items) => '<div class="la-nav">'+items.join('')+'</div>'
   const btn = (action,label,primary=false) =>
     `<button type="button" data-la="${esc(action)}" class="${primary?'le-go':'le-ghost'}">${esc(label)}</button>`
@@ -10020,7 +10020,7 @@ window.LifeAssessment = (() => {
   }
   function dimensions(r, a) {
     const k = a.id
-    return title(a.name,'These ratings help explain your score. Your own rating stays independent.')+
+    return title(a.name,'These ratings help explain your score. Your own rating stays independent.',a)+
       scaleGuide()+note('Choose N/A if a rating doesn’t apply.')+
       a.dims.map((d,i)=>!d?'':select('dimensions:'+k+':'+i,r.dimensions[k]?.[i],marks,label(d.name,d.zh),d.question)).join('')+
       select('alignment:'+k,r.alignment[k],marks,label('Alignment'),'How satisfied am I with how closely this area reflects my vision for my life?')+
@@ -10045,13 +10045,13 @@ window.LifeAssessment = (() => {
       const angle = n*Math.PI/6
       return [(109+radius*Math.sin(angle)).toFixed(2),(109-radius*Math.cos(angle)).toFixed(2)].join(' ')
     }
-    const sectors = areas.map(({id},i)=>{
+    const sectors = areas.map(({id,journal},i)=>{
       const v = r.scores[id]
       const arc = radius => `M 109 109 L ${point(i-.475,radius)} A ${radius} ${radius} 0 0 1 ${point(i+.475,radius)} Z`
       const [x,y] = point(i,99).split(' ')
       return `<path d="${arc(86)}" fill="var(--soft)"/>
         ${scored(v)&&v>0?`<path d="${arc(v*8.6)}" fill="${scoreColor(v)}"/>`:''}
-        <text x="${x}" y="${y}" text-anchor="middle" dy=".34em" font-size="11" fill="var(--body)">${i+1}</text>`
+        <text x="${x}" y="${y}" text-anchor="middle" dy=".34em" font-size="11" fill="var(--area-text,var(--body))"${window.lifeAreaAccent?.(journal)||''}>${i+1}</text>`
     }).join('')
     return `<svg viewBox="0 0 218 218" aria-hidden="true">${sectors}
       <circle cx="109" cy="109" r="43" fill="none" stroke="var(--edge)"/></svg>`
@@ -10098,7 +10098,7 @@ window.LifeAssessment = (() => {
           <p class="la-note">Average <span style="color:${scoreColor(Number(mean))}">${mean}</span> · Alignment <span style="color:${scoreColor(r.alignment[k])}">${score(r.alignment[k])}</span> · ${esc(r.progress[k])} · ${esc(r.priority[k])} priority</p>
           ${a.dims.map((d,i)=>!d?'':`<div class="la-line"><span>${d.name} <span lang="zh-Hans">${d.zh}</span></span><span class="la-detail-score" style="color:${scoreColor(r.dimensions[k][i])}">${score(r.dimensions[k][i])}</span></div>`).join('')}</details>`
       }).join(''):'')+
-      (!ratingsOnly && r.priorities.length?'<h3>Quarterly priorities</h3>'+note(r.priorities.map(k=>areas.find(a=>a.id===k).name).join(', ')):'')+
+      (!ratingsOnly && r.priorities.length?'<h3>Quarterly priorities</h3>'+'<p class="la-note">'+r.priorities.map(k=>areaName(areas.find(a=>a.id===k))).join(', ')+'</p>':'')+
       (ratingsOnly?['direction','giving']:Object.keys(prompts)).filter(k=>r[k]?.trim()).map(k=>`<div class="la-answer-text"><strong>${prompts[k][0]}</strong><p>${esc(r[k])}</p></div>`).join('')
   }
   function history(records,trend='overall') {
@@ -10106,7 +10106,7 @@ window.LifeAssessment = (() => {
     const trendValue = r => trend==='overall'?r.overall:r.scores[trend]
     const key = areas.find(a=>a.id===trend)?.name || 'Life satisfaction'
     return '<h3>History & trends</h3>'+
-      `<label class="le-field">Compare scores over time<select name="trend">
+      `<label class="le-field">Compare scores over time<select name="trend"${window.lifeAreaAccent?.(areas.find(a=>a.id===trend)?.journal)||''}>
        ${[{id:'overall',name:'Life satisfaction'},...areas].map(a=>`<option value="${a.id}" ${a.id===trend?'selected':''}>${a.name}</option>`).join('')}</select></label>
        <div class="la-trend" aria-label="${key} over time">${records.map(r=>{
          const v=trendValue(r)
@@ -10507,7 +10507,7 @@ window.CompassPlan = (() => {
     const options = list.map(x => [x.id, x.title])
     if (empty) options.unshift(['', empty])
     if (value && !options.some(([id]) => id === value)) options.push([value, 'Previous selection unavailable'])
-    return `<label class="le-field">${title}<select name="${key}">${options.map(([id, text]) =>
+    return `<label class="le-field">${title}<select name="${key}"${key==='area' ? window.lifeAreaAccent?.(window.LifeAssessment?.areas.find(a=>a.id===value)?.journal)||'' : ''}>${options.map(([id, text]) =>
       `<option value="${esc(id)}"${id === value ? ' selected' : ''}>${esc(text)}</option>`).join('')}</select></label>`
   }
   const currentDate = p => isoDate(p.scheduledDate) ? p.scheduledDate : p.date
@@ -10617,7 +10617,7 @@ window.CompassPlan = (() => {
           ${key==='month' ? dateField('due','Milestone due') : key==='task' ? dateField('date','Action date') + habit : ''}
         </div></div>`).join('')
       const saved = original(plan.id)
-      return `<div class="cp-line"><h2>${esc(area.name)}</h2>${button('back', 'All priorities')}</div>
+      return `<div class="cp-line"><h2><span class="area-name"${window.lifeAreaAccent?.(area.journal)||''}>${esc(area.name)}</span></h2>${button('back', 'All priorities')}</div>
         ${source ? `<details class="cp-review"><summary>${esc(source.level)} assessment · ${showDate(source.date)}</summary>
           <p>${priorityText(plan.area)}</p>
           ${['goals','preserve','improve','release'].filter(k=>source[k]).map(k =>
@@ -11171,9 +11171,12 @@ window.CompassFlow = (() => {
   // End Life Area artwork
   function areaAccent(name) {
     const paint = areaArt.get(name)
-    return paint ? ' data-area-accent style="--area-accent:'+paint[0]+';--area-text:light-dark('+paint[0]+','+paint[2]+')"' : ''
+    return paint ? ' data-area-accent style="--area-accent:'+paint[0]+';--area-ink:light-dark('+paint[1]+','+paint[2]+');--area-text:light-dark('+paint[0]+','+paint[2]+')"' : ''
   }
   window.lifeAreaAccent = areaAccent
+  const areaLabel = name => areaArt.has(name)
+    ? `<span class="area-name"${areaAccent(name)}>${esc(name)}</span>` : esc(name)
+  window.lifeAreaLabel = areaLabel
   const paintKey = [...areaArt.values()]
   function areaPaint(i) {
     const known = areaArt.get(areas[i])
@@ -11969,7 +11972,7 @@ window.CompassFlow = (() => {
           (topic
             ? ' across ' + num(uniq(list.map((x) => x.date.slice(0, 4))).length, 'year')
             : ' in ' + (state.areaMonth ? monthLabel(state.year + '-' + state.areaMonth) : state.year))
-    cover(head, sub)
+    cover(view==='area'?'<h1>'+areaLabel(head)+'</h1>':head, sub, view==='area')
     return `<div class="le-length">${mode ? relationships().profile(ref) : ''}<div class="le-split le-headrow"><h2>${mode ? 'Shared memories' : topic ? 'Over the years' : 'Recorded memories'}${state.areaMonth ? ' · ' + monthLabel(state.year + '-' + state.areaMonth) : ''}</h2>${mode ? `<div class="lm-tools">${btn('rename', I('pen', 15) + 'Edit name', 'le-ghost', ref)}${btn('merge', I('merge', 15) + 'Merge people', 'le-ghost', ref)}</div>` : topic ? btn('compare', I('compare', 15) + 'Compare years', 'le-ghost', ref) : yearSelect()}</div>${mode?'<div class="le-row lc-area-links">'+workLinks('person:'+ref)+'</div>':!browser && view==='area'?areaTools(head):''}${list.length ? list.map((x) => compact(x, true)).join('') : `<div class="le-empty"><div class="le-mini">No memories recorded for ${esc(head)} in ${state.areaMonth ? monthLabel(state.year + '-' + state.areaMonth) : state.year}.</div>${link('new', 'Add a memory', view === 'area' ? ref : '')}</div>`}</div>`
   }
   const reviewKinds = ['Weekly', 'Monthly', 'Quarterly', 'Yearly']
@@ -12047,7 +12050,7 @@ window.CompassFlow = (() => {
       weeks.get(start).push(x)
     }
     const table = (label,rows) => `<table><thead><tr><th scope="col">${label}</th><th scope="col">Memories</th></tr></thead>
-      <tbody>${rows.map(([key,items]) => `<tr><th scope="row">${esc(key)}</th>
+      <tbody>${rows.map(([key,items]) => `<tr><th scope="row">${label==='Area'?areaLabel(key):esc(key)}</th>
         <td>${items.length}</td></tr>`).join('')}</tbody></table>`
     const byArea = orderAreas(mentions(list,x=>x.tags), ([i])=>areas[i]).map(([i])=>[areas[i],list.filter(x=>x.tags.includes(i))])
     return `<details class="le-revisit le-history"><summary>Memories by week and life area</summary>
@@ -12064,8 +12067,9 @@ window.CompassFlow = (() => {
     const legacy = legacyKey && reflections[legacyKey]
     const ranked = (names, isArea=false) => {
       const top = mentions(list, names).slice(0, 3)
-      return (isArea ? orderAreas(top, ([name])=>name) : top).map(([name,n]) => name + ' (' + n + ')').join(' · ') || '—'
+      return (isArea ? orderAreas(top, ([name])=>name) : top).map(([name,n]) => (isArea?areaLabel(name):esc(name)) + ' (' + n + ')').join(' · ') || '—'
     }
+    // Review statistics contain escaped label markup.
     const stats = {
       Memories: String(list.length),
       'Top areas': ranked(x => x.tags.map(i => areas[i]), true),
@@ -12092,7 +12096,7 @@ window.CompassFlow = (() => {
         <input type="date" id="le-other-date" value="${anchor}"></label>
       ${same ? '<p>Choose a different period.</p>' : `
         <table><thead><tr><th scope="col">Recorded</th>${pairs.map(s => `<th scope="col">${esc(s.period.label)}</th>`).join('')}</tr></thead>
-        <tbody>${Object.keys(current.stats).map(key => `<tr><th scope="row">${key}</th>${pairs.map(s => `<td>${esc(s.stats[key])}</td>`).join('')}</tr>`).join('')}</tbody></table>
+        <tbody>${Object.keys(current.stats).map(key => `<tr><th scope="row">${key}</th>${pairs.map(s => `<td>${s.stats[key]}</td>`).join('')}</tr>`).join('')}</tbody></table>
         <p class="le-mini">Counts show entries per tag. Periods may be incomplete.</p>
         <h3>Reflections over time</h3>
         <div class="le-review-pair">${pairs.map(s => `<section><strong>${esc(s.period.label)}</strong>
@@ -12237,7 +12241,7 @@ window.CompassFlow = (() => {
   function quarterGoals(q,live) {
     return `<p class="le-mini">Quarterly consistency uses complete tracking periods within the quarter while the goal and link were active. We skip partial periods, pauses and mid-period target changes. At least 80% met is On track, 50–79% Needs attention and under 50% At risk. Fewer than two periods means Building history. You decide when a goal is achieved.</p>`+
       q.objectives.map(g=>`<article><h4 class="area-heading"${areaAccent(g.area)}>${esc(g.title)}</h4>
-        <p class="le-mini">${esc([g.area,g.horizon,g.deadline,g.status].filter(Boolean).join(' · '))}</p>
+        <p class="le-mini">${[areaLabel(g.area),...[g.horizon,g.deadline,g.status].map(esc)].filter(Boolean).join(' · ')}</p>
         <strong>${esc(g.health)}</strong> · ${esc(g.consistency)}
         ${g.milestones.map(m=>`<p>${m.date?'✓ '+esc(m.date):'○'} · ${esc(m.text)}</p>`).join('')}
         ${g.support.map(key=>{
@@ -12327,7 +12331,7 @@ window.CompassFlow = (() => {
   function annualCard(year, notes) {
     const names = orderAreas(uniq(notes.flatMap(x => x.tags.map(i => areas[i]))))
     return btn('annual', `<span><span class="le-name">${esc(year)} Annual Review</span>
-      <span class="le-mini">${notes.length} yearly note${notes.length===1?'':'s'} · ${names.map(esc).join(' · ')}</span>
+      <span class="le-mini">${notes.length} yearly note${notes.length===1?'':'s'} · ${names.map(areaLabel).join(' · ')}</span>
       </span>${I('right',16)}`, 'le-compact', year)
   }
 
@@ -12360,7 +12364,7 @@ window.CompassFlow = (() => {
     const list = grouped.get(selected)
     const menu = [...grouped.keys()].map((name,i) => btn('annualArea',
       '<small>'+String(i+1).padStart(2,'0')+'</small>'+esc(name),'',name,
-      'aria-pressed="'+(selected===name)+'"')).join('')
+      'aria-pressed="'+(selected===name)+'"'+areaAccent(name))).join('')
     const rows = list.map((x,i) => {
       const key = 'annual-'+x.id
       const open = state.groups?.[key] ?? (i===0)
@@ -12371,7 +12375,7 @@ window.CompassFlow = (() => {
     }).join('')
     return `<section class="annual-review"><div class="annual-areas" role="group" aria-label="Life areas">${menu}</div>
       <div><h2>${esc(year)} Annual Review</h2>${annualStats(list)}
-      <div class="le-split"><h3>${esc(selected)} · ${list.length}</h3>
+      <div class="le-split"><h3>${areaLabel(selected)} · ${list.length}</h3>
       ${list.length>1?btn('annualToggle','Expand all','le-ghost'):''}</div>
       ${rows || '<p class="le-mini">No yearly notes in this area.</p>'}</div></section>`
   }
@@ -12404,7 +12408,7 @@ window.CompassFlow = (() => {
         ${disclosureRow('questions','Questions to explore','<div class="le-questions">'+
           reflectionQuestions(period,list).map(([label,q],i) => btn('begin', `<span><strong>${label}</strong>${Journal.periodPrompt(period.kind,label,q,esc)}</span>${I('pen')}`, 'le-question', String(i))).join('')+'</div>')}
         ${list.length ? disclosureRow('recorded','Recorded this period',`<section class="le-recap">
-          ${Object.entries(stats).slice(1).map(([key,v]) => `<p><strong>${key}</strong> · ${esc(v)}</p>`).join('')}
+          ${Object.entries(stats).slice(1).map(([key,v]) => `<p><strong>${key}</strong> · ${v}</p>`).join('')}
           <p class="le-mini">Area and people counts use tagged entries.</p>
           ${monthlyPatterns(period,list)}${reviewSources(list)}</section>`) : ''}
         ${saved.length || summary.legacy ? '<h3>Saved reflections</h3>' + reviewNotes(summary) : ''}
@@ -12434,7 +12438,7 @@ window.CompassFlow = (() => {
     const rank=(list,keys,min=1)=>{
       const rows=group(list,keys).filter(([,a])=>a.length>=min)
       .sort((a,b)=>b[1].length-a[1].length)
-      return (keys===areaNames ? orderAreas(rows,([name])=>name) : rows).map(([k,a])=>detail(esc(k),a)).join('')
+      return (keys===areaNames ? orderAreas(rows,([name])=>name) : rows).map(([k,a])=>detail(keys===areaNames?areaLabel(k):esc(k),a)).join('')
     }
     const areaNames=x=>x.tags.map(i=>areas[i])
     const normalize=s=>s.trim().toLowerCase().replace(/\s+/g,' ').replace(/[.!。]+$/,'')
@@ -12700,7 +12704,7 @@ window.CompassFlow = (() => {
       ' Only saved preferences sync with Life Compass. Time Tracker stays unchanged.</p>'+
       '<form id="tt-editor">'+state.names.map((name,i)=>{
         const old=prior.find(m=>(mapping?m.name:m.area)===name)
-        return '<article class="lc-box"><h3>'+esc(name)+'</h3>'+(mapping?
+        return '<article class="lc-box"><h3>'+(mapping?esc(name):areaLabel(name))+'</h3>'+(mapping?
           pick('Life area',state.options,old?.area)+pick('Time type',timeTypes,old?.type)+pick('Focus',timeFocus,old?.focus):
           '<label class="le-field">Planned hours<input inputmode="decimal" type="number" min="0" step="any" value="'+esc(old?.hours??'')+'"></label>')+'</article>'
       }).join('')+'</form>'+wellRow(wellBtn('ttSave','Done','',true)+wellBtn('back','Back')))
@@ -12940,7 +12944,7 @@ window.CompassFlow = (() => {
   function balanceAreaView() {
     const report = balanceData(state.days,state.anchor)
     state.asOf = today()
-    cover(state.ref,report.range)
+    cover('<h1>'+areaLabel(state.ref)+'</h1>',report.range,true)
     const row = report.rows.find(r => r.name === state.ref)
     if (!row) return '<p>This area is no longer visible.</p>'
     const period = (label,range,items,share) => `<section class="le-block">
@@ -13151,7 +13155,7 @@ window.CompassFlow = (() => {
       ${p.purpose ? `<p>${esc(p.purpose)}</p>` : ''}
       ${supportingGoals(id,p)}
       <div class="le-plan-count"><strong>${count} / ${p.target}</strong> done</div>
-      <div class="le-track"><span style="width:${Math.min(100,100*count/p.target)}%"></span></div>
+      <div class="le-track"${areaAccent(p.area)}><span style="width:${Math.min(100,100*count/p.target)}%"></span></div>
       <p class="le-mini">${span}</p>
       <div class="le-row">
         ${active && now >= p.start ? btn('planLog',phase === 'Ended' ? 'Log past completion' : 'Log completion','le-go',id) : ''}
@@ -13666,7 +13670,7 @@ window.CompassFlow = (() => {
       const count = progress(r,now).logs.filter(([,x])=>x.date>=span.start && x.date<=now && x.date>=p.start && (!p.end || x.date<=p.end)).length
       const past = consistency(r,id,now)
       return {active,past,html:'<article>'+btn('seePlan',esc(p.title),'le-ghost',key)+
-        '<p>'+esc(p.area||'')+' · '+(active?'Active':p.status==='Active'?(now<p.start?'Upcoming':'Ended'):p.status)+' · '+p.frequency+' · '+span.label+' · '+count+' / '+p.target+'</p>'+
+        '<p>'+areaLabel(p.area||'')+' · '+(active?'Active':p.status==='Active'?(now<p.start?'Upcoming':'Ended'):p.status)+' · '+p.frequency+' · '+span.label+' · '+count+' / '+p.target+'</p>'+
         past.map(x=>'<p class="le-mini">'+x.start+' – '+x.end+' · '+x.count+' / '+x.target+(x.count>=x.target?' · Met':' · Below target')+'</p>').join('')+
         btn('detach','Unlink','le-ghost',key+':'+id)+'</article>'}
     })
@@ -13690,7 +13694,7 @@ window.CompassFlow = (() => {
   }
   function supportingGoals(key,p) {
     const a = aligned(p)
-    return '<h4>Supporting Goals</h4>'+esc(p.area||'')+
+    return '<h4>Supporting Goals</h4>'+areaLabel(p.area||'')+
       a.ids.map(id=>btn('seeGoal',esc(goals()[id]?.title||id),'le-ghost',id)+btn('detach','Unlink','le-ghost',key+':'+id)).join('')+
       (!a.ids.length?btn('independent',a.independent?'Independent · undo':'Mark independent','le-ghost',key):'')+
       '<details><summary>Link a goal</summary>'+(goalIds().filter(id=>!supports(p,id)).map(id=>btn('attach',esc(goals()[id].title),'le-ghost',key+':'+id)).join('')||'No other goals')+'</details>'+
@@ -13703,7 +13707,7 @@ window.CompassFlow = (() => {
       '</details><details><summary>Alignment history</summary>'+plans().map(([,r])=>alignmentHistory(r.plan,id)).join('')+'</details>'
   }
   function goalSummary(p) {
-    return `<p class="le-mini">${esc([p.area,p.horizon,p.deadline,p.status].filter(Boolean).join(' · '))}</p>
+    return `<p class="le-mini">${[areaLabel(p.area),...[p.horizon,p.deadline,p.status].map(esc)].filter(Boolean).join(' · ')}</p>
       <h3 class="area-heading"${areaAccent(p.area)}>${esc(p.title)}</h3>
       ${p.why ? '<p><strong>Why it matters</strong><br>'+esc(p.why)+'</p>' : ''}
       ${p.strategy ? '<p class="lc-strategy"><strong>Strategy</strong><br>'+esc(p.strategy)+'</p>' : ''}
@@ -14474,7 +14478,7 @@ window.CompassFlow = (() => {
   const dashboardLink = () => link('dashboard','Compass')
   function areaTools(area) {
     const keys=Object.hasOwn(areaLinks,area)?areaLinks[area]:[]
-    return '<div class="le-row lc-area-links">'+keys.map(k=>link(k,centers[k]||navs[k])).join('')+dashboardLink()+'</div>'
+    return '<div class="le-row lc-area-links"'+areaAccent(area)+'>'+keys.map(k=>link(k,centers[k]||navs[k])).join('')+dashboardLink()+'</div>'
   }
   // Reminder content stays in EventKit and the current view, outside the journal replica.
   const reminderCall=(action,fields={})=>native({op:'reminders',action,...fields})
@@ -14806,7 +14810,7 @@ window.CompassFlow = (() => {
     }).join('')
     const list = visible.map(a=>btn('ycEdit',
       '<i style="background:'+activityColor(a.area)+'"></i><span>'+esc(a.title)+'</span><small>'+
-      esc(a.area)+' · '+a.start+(a.end===a.start?'':' – '+a.end)+'</small>','yc-item',a.id)).join('')
+      areaLabel(a.area)+' · '+a.start+(a.end===a.start?'':' – '+a.end)+'</small>','yc-item',a.id)).join('')
     const date = today()>=begin && today()<=end ? today() : begin
     const unit = weekly?'cycle':'year'
     const toggle = '<div class="yc-mode" role="group" aria-label="Calendar view">'+
@@ -14819,7 +14823,7 @@ window.CompassFlow = (() => {
       btn('ycAdd','+ Add activity','yc-primary',date)+'</div>'+
       '<div class="yc-keys">'+key+
       '<span class="yc-planned">'+new Set(all.map(a=>a.area)).size+' of '+defaultAreas.length+' areas planned</span></div>'+
-      (state.filterArea?'<p class="le-mini">Showing '+esc(state.filterArea)+'. '+btn('ycFilter','Show all')+'</p>':'')+
+      (state.filterArea?'<p class="le-mini">Showing '+areaLabel(state.filterArea)+'. '+btn('ycFilter','Show all')+'</p>':'')+
       '<div class="yc-scroll">'+header+rows+'</div>'+list+'</section>'
   }
 
@@ -14840,6 +14844,7 @@ window.CompassFlow = (() => {
     app.append(dialog)
     dialog.onclose=()=>dialog.remove()
     const form=dialog.querySelector('form')
+    paintAreaSelect(form.elements.area)
     const {start,end,activity}=form.elements
     end.min=start.value
     start.onchange=()=>{
@@ -17802,6 +17807,23 @@ ${esc(earlier)}</textarea></label>
   })
   main.addEventListener('click',prepareFormat,true)
 
+  // Color only explicit area controls, never a person or free-text tag with the same name.
+  const areaControls = [
+    'select[name="area"]','select[data-filter="areaFilter"]',
+    'select[name="area0"]','select[name="area1"]','select[name="area2"]',
+    '#tm-area-filter','#tm-destination','#tm-merge-area','#tm-jump',
+    '#tt-editor .le-field:first-of-type select'
+  ].join(',')
+  function paintAreaSelect(el) {
+    const area = el.closest('.cp-view') ? LifeAssessment.areas.find(a=>a.id===el.value)?.journal : el.value
+    const paint = areaArt.get(area)
+    if (paint) el.style.setProperty('--area-accent',paint[0])
+    else el.style.removeProperty('--area-accent')
+    el.classList.toggle('le-area-select',!!paint)
+  }
+  app.addEventListener('change',event=>{
+    if (event.target.matches(areaControls)) paintAreaSelect(event.target)
+  })
   function render(offset = 0) {
     cancelEditTimer()
     composing = false
@@ -17846,6 +17868,7 @@ ${esc(earlier)}</textarea></label>
     const weekX=previousWeeks?.scrollLeft,weekY=previousWeeks?.scrollTop
     weekObserver?.disconnect()
     main.innerHTML = renderers[v]()
+    main.querySelectorAll(areaControls).forEach(paintAreaSelect)
     const chart=main.querySelector('.lw-chart')
     if(chart){
       if(state.weekZoom){

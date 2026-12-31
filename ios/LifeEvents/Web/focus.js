@@ -39,7 +39,7 @@ window.LifeFocus = function lifeFocus({
   const open=(name,text,d=date,style)=>button('fwOpen',text,name+':'+d,style)
   const box=(title,html)=>`<article class="lc-box"><h3>${esc(title)}</h3>${html}</article>`
   const row=html=>`<div class="le-row">${html}</div>`
-  const fold=(label,body,expanded=false)=>`<details class="pg-fold"${expanded?' open':''}><summary>${esc(label)}</summary>${body}</details>`
+  const fold=(label,body,expanded=false,area)=>`<details class="pg-fold"${expanded?' open':''}><summary${areaAccent(area)}>${esc(label)}</summary>${body}</details>`
   const items=(xs,fn,empty)=>xs.length?xs.map(fn).join(''):note(empty)
   const pick=(name,title,list,value='',placeholder='Independent',hideTitle=false)=>{
     const choices=placeholder?[[ '',placeholder ],...list]:[...list]
@@ -310,15 +310,15 @@ window.LifeFocus = function lifeFocus({
     if(date<timeSnapshot.from||date>timeSnapshot.through)return source+stamp+note('This date is outside the available report.')
     const {total,byArea,byCategory}=timeStats({start:date,end:date})
     if(!total)return source+stamp+note('No time recorded for this date.')
-    const line=(name,ms)=>'<div class="fw-line"><span>'+esc(name)+'</span><strong>'+duration(ms)+'</strong></div>'+
-      '<meter style="width:100%" aria-label="'+esc(name)+'" max="'+total+'" value="'+ms+'"></meter>'
+    const line=(name,ms,isArea=false)=>'<div class="fw-line"><span>'+(isArea?window.lifeAreaLabel(name):esc(name))+'</span><strong>'+duration(ms)+'</strong></div>'+
+      '<meter class="fw-time"'+(isArea?areaAccent(name):'')+' aria-label="'+esc(name)+'" max="'+total+'" value="'+ms+'"></meter>'
     const categories=[...byCategory].sort((a,b)=>b[1]-a[1]).map(([k,n])=>line(k||'Uncategorized',n)).join('')
     const names=[...new Set([...defaultAreas,...byArea.keys()])].filter(Boolean)
     const missing=names.filter(k=>!byArea.has(k))
     return source+stamp+'<h4>Tracked · '+duration(total)+'</h4>'+categories+
-      '<h4>Time by life area</h4>'+names.filter(k=>byArea.has(k)).map(k=>line(k,byArea.get(k))).join('')+
+      '<h4>Time by life area</h4>'+names.filter(k=>byArea.has(k)).map(k=>line(k,byArea.get(k),true)).join('')+
       (byArea.has('')?line('Unmapped',byArea.get('')):'')+
-      (missing.length?fold('No mapped time · '+missing.length,note(missing.join(' · '))+note('These activities may simply be untracked.')):'')
+      (missing.length?fold('No mapped time · '+missing.length,'<p>'+missing.map(window.lifeAreaLabel).join(' · ')+'</p>'+note('These activities may simply be untracked.')):'')
   }
   const dated=['fwPage','fwPatterns','fwOrdinary'].includes(view)?stories.filter(x=>!meta.has(x.id)&&x.date<=date):[]
   const onDay=dated.filter(x=>x.date===date)
@@ -376,7 +376,7 @@ window.LifeFocus = function lifeFocus({
     const start=new Date(Date.parse(date)-(span-1)*86400000).toISOString().slice(0,10)
     const records=dated.filter(x=>x.date>=start)
     const days=new Set(records.map(x=>x.date))
-    function series(title,keys){
+    function series(title,keys,isArea=false){
       const groups=new Map()
       for(const x of records)for(const k of keys(x).filter(Boolean)){
         if(!groups.has(k))groups.set(k,new Set())
@@ -384,13 +384,13 @@ window.LifeFocus = function lifeFocus({
       }
       const repeated=[...groups].filter(([,ds])=>ds.size>1).sort((a,b)=>b[1].size-a[1].size)
       return box(title,items(repeated,([k,ds])=>fold(k+' · '+ds.size+' days',
-        row([...ds].sort().reverse().map(d=>open('fwPage',longdate(d),d)).join(''))),'No repeats across recorded days yet.'))
+        row([...ds].sort().reverse().map(d=>open('fwPage',longdate(d),d)).join('')),false,isArea?k:null),'No repeats across recorded days yet.'))
     }
     return row([7,30,90].map(n=>button('fwSpan',n+' days',n,n===span?'le-go':'le-ghost')).join(''))+
       note(longdate(start)+' – '+longdate(date)+' · '+days.size+' days with entries. Each day counts once per group. Select a pattern to revisit its days.')+
       '<div class="fw-columns">'+series('People in my memories',x=>x.people)+series('Recurring journal tags',x=>x.entryTags)+
-      series('Life areas in my memories',x=>x.tags.map(i=>areas[i]))+
-      series('Moments I bookmarked',x=>x.fav?x.tags.map(i=>areas[i]):[])+'</div>'
+      series('Life areas in my memories',x=>x.tags.map(i=>areas[i]),true)+
+      series('Moments I bookmarked',x=>x.fav?x.tags.map(i=>areas[i]):[],true)+'</div>'
   }
   function alignment(){
     const ideal=data.lifeRhythm?.['use:'+week.start]

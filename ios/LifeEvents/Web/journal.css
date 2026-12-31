@@ -4565,3 +4565,24 @@ body {
     line-height:20px;
   }
 }
+
+/* Use a full-strength area mark beside readable, theme-specific text. */
+#le-journal .tm-item .tm-area[data-area-accent],
+#le-journal .annual-areas button[data-area-accent] {
+  border-inline-start: 4px solid var(--area-accent);
+  color: var(--area-ink);
+  background: color-mix(in srgb, var(--area-accent) 12%, var(--paper));
+}
+#le-journal .annual-areas button[data-area-accent][aria-pressed=true] {
+  box-shadow: inset 0 0 0 2px var(--area-accent);
+  background: color-mix(in srgb, var(--area-accent) 22%, var(--paper));
+}
+#le-journal .lc-area-links[data-area-accent] .le-link:not(:last-child),
+#le-journal .pg-fold summary[data-area-accent] { color:var(--area-ink) }
+#le-journal .le-track[data-area-accent] span { background:var(--area-accent) }
+#le-journal select[data-area-accent], #le-journal select.le-area-select { border-inline-start:4px solid var(--area-accent) }
+#le-journal .fw-time { width:100% }
+#le-journal .fw-time[data-area-accent] { appearance:none; background:var(--edge); border:0; border-radius:8px; overflow:hidden }
+#le-journal .fw-time[data-area-accent]::-webkit-meter-bar { background:var(--edge); border:0 }
+#le-journal .fw-time[data-area-accent]::-webkit-meter-optimum-value { background:var(--area-accent) }
+#le-journal .fw-time[data-area-accent]::-moz-meter-bar { background:var(--area-accent) }

@@ -180,7 +180,7 @@ window.LifeAssessment = (() => {
   const avg = values => average(values)?.toFixed(1) ?? 'N/A'
   const marks = Array.from({length:10},(_,i)=>i+1)
   const anchor = [null,'Completely dissatisfied','Very dissatisfied','Dissatisfied','Somewhat dissatisfied','Mixed','Somewhat satisfied','Satisfied','Very satisfied','Extremely satisfied','Completely satisfied']
-  const title = (main, sub='') => '<h2>'+esc(main)+'</h2>' + (sub ? note(sub) : '')
+  const title = (main, sub='',a) => '<h2>'+(a?areaName(a):esc(main))+'</h2>' + (sub ? note(sub) : '')
   const nav = (...items) => '<div class="la-nav">'+items.join('')+'</div>'
   const btn = (action,label,primary=false) =>
     `<button type="button" data-la="${esc(action)}" class="${primary?'le-go':'le-ghost'}">${esc(label)}</button>`
@@ -214,7 +214,7 @@ window.LifeAssessment = (() => {
   }
   function dimensions(r, a) {
     const k = a.id
-    return title(a.name,'These ratings help explain your score. Your own rating stays independent.')+
+    return title(a.name,'These ratings help explain your score. Your own rating stays independent.',a)+
       scaleGuide()+note('Choose N/A if a rating doesn’t apply.')+
       a.dims.map((d,i)=>!d?'':select('dimensions:'+k+':'+i,r.dimensions[k]?.[i],marks,label(d.name,d.zh),d.question)).join('')+
       select('alignment:'+k,r.alignment[k],marks,label('Alignment'),'How satisfied am I with how closely this area reflects my vision for my life?')+
@@ -239,13 +239,13 @@ window.LifeAssessment = (() => {
       const angle = n*Math.PI/6
       return [(109+radius*Math.sin(angle)).toFixed(2),(109-radius*Math.cos(angle)).toFixed(2)].join(' ')
     }
-    const sectors = areas.map(({id},i)=>{
+    const sectors = areas.map(({id,journal},i)=>{
       const v = r.scores[id]
       const arc = radius => `M 109 109 L ${point(i-.475,radius)} A ${radius} ${radius} 0 0 1 ${point(i+.475,radius)} Z`
       const [x,y] = point(i,99).split(' ')
       return `<path d="${arc(86)}" fill="var(--soft)"/>
         ${scored(v)&&v>0?`<path d="${arc(v*8.6)}" fill="${scoreColor(v)}"/>`:''}
-        <text x="${x}" y="${y}" text-anchor="middle" dy=".34em" font-size="11" fill="var(--body)">${i+1}</text>`
+        <text x="${x}" y="${y}" text-anchor="middle" dy=".34em" font-size="11" fill="var(--area-text,var(--body))"${window.lifeAreaAccent?.(journal)||''}>${i+1}</text>`
     }).join('')
     return `<svg viewBox="0 0 218 218" aria-hidden="true">${sectors}
       <circle cx="109" cy="109" r="43" fill="none" stroke="var(--edge)"/></svg>`
@@ -292,7 +292,7 @@ window.LifeAssessment = (() => {
           <p class="la-note">Average <span style="color:${scoreColor(Number(mean))}">${mean}</span> · Alignment <span style="color:${scoreColor(r.alignment[k])}">${score(r.alignment[k])}</span> · ${esc(r.progress[k])} · ${esc(r.priority[k])} priority</p>
           ${a.dims.map((d,i)=>!d?'':`<div class="la-line"><span>${d.name} <span lang="zh-Hans">${d.zh}</span></span><span class="la-detail-score" style="color:${scoreColor(r.dimensions[k][i])}">${score(r.dimensions[k][i])}</span></div>`).join('')}</details>`
       }).join(''):'')+
-      (!ratingsOnly && r.priorities.length?'<h3>Quarterly priorities</h3>'+note(r.priorities.map(k=>areas.find(a=>a.id===k).name).join(', ')):'')+
+      (!ratingsOnly && r.priorities.length?'<h3>Quarterly priorities</h3>'+'<p class="la-note">'+r.priorities.map(k=>areaName(areas.find(a=>a.id===k))).join(', ')+'</p>':'')+
       (ratingsOnly?['direction','giving']:Object.keys(prompts)).filter(k=>r[k]?.trim()).map(k=>`<div class="la-answer-text"><strong>${prompts[k][0]}</strong><p>${esc(r[k])}</p></div>`).join('')
   }
   function history(records,trend='overall') {
@@ -300,7 +300,7 @@ window.LifeAssessment = (() => {
     const trendValue = r => trend==='overall'?r.overall:r.scores[trend]
     const key = areas.find(a=>a.id===trend)?.name || 'Life satisfaction'
     return '<h3>History & trends</h3>'+
-      `<label class="le-field">Compare scores over time<select name="trend">
+      `<label class="le-field">Compare scores over time<select name="trend"${window.lifeAreaAccent?.(areas.find(a=>a.id===trend)?.journal)||''}>
        ${[{id:'overall',name:'Life satisfaction'},...areas].map(a=>`<option value="${a.id}" ${a.id===trend?'selected':''}>${a.name}</option>`).join('')}</select></label>
        <div class="la-trend" aria-label="${key} over time">${records.map(r=>{
          const v=trendValue(r)

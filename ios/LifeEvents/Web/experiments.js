@@ -88,7 +88,7 @@ window.LifeExperiments=function({reviewPeriod,adjacentReview,state,getState,data
     return wrap(row(button('xpEdit','Edit '+books[x.kind][1],id)+
       (x.kind==='discovery'?button('xpKeep','Make a practice',id):x.kind==='practice'?button('xpCheck','Review practice',id):'')+
       (x.kind==='milestone'?'':button('xpMark','Add milestone',id)))+
-      note([x.group,x.area,x.kind==='practice'?decision(x):''].filter(Boolean).join(' · '))+
+      '<p class="le-mini">'+[esc(x.group||''),window.lifeAreaLabel(x.area||''),x.kind==='practice'?esc(decision(x)):''].filter(Boolean).join(' · ')+'</p>'+
       answers(x,fields[x.kind],index)+related(id)+reviews.map(r=>box(r.date+' · '+r.decision,answers(r,fields.checkin,index))).join(''))
   }
   const reviewTitle='Personal Transformation Review', boardTitle='Learning About Myself'
@@ -199,7 +199,7 @@ window.LifeExperiments=function({reviewPeriod,adjacentReview,state,getState,data
     return wrap(row(button('xpTransform',reviewTitle)+button('xpBoard',boardTitle))+row(button('xpNew','New experiment','',true)+button('xpDetail','Sample experiment','sample'))+nav('')+
       row(button('xpWorks',books.discovery[0])+button('xpHabits',books.practice[0])+button('xpPath',books.milestone[0]))+
       Object.entries(drafts).filter(([k])=>k.startsWith('xp:')).map(([k,d])=>link('xpEdit','Continue draft · '+(d.fields.title||d.fields.date||'Experiment'),k.slice(3))).join('')+
-      (trials.map(x=>box(x.title,note(summary(x))+link('xpDetail','View experiment',x.id))).join('')||
+      (trials.map(x=>box(x.title,'<p class="le-mini">'+[esc(x.stage),window.lifeAreaLabel(x.area||''),esc(x.start),x.end?'through '+esc(x.end):''].filter(Boolean).join(' · ')+'</p>'+link('xpDetail','View experiment',x.id))).join('')||
       box('What would you like to try?',note('A walk after dinner, morning reading or a different work schedule. No ratings required.'))))
   }
   function detail(){

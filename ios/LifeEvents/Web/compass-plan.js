@@ -156,7 +156,7 @@ window.CompassPlan = (() => {
     const options = list.map(x => [x.id, x.title])
     if (empty) options.unshift(['', empty])
     if (value && !options.some(([id]) => id === value)) options.push([value, 'Previous selection unavailable'])
-    return `<label class="le-field">${title}<select name="${key}">${options.map(([id, text]) =>
+    return `<label class="le-field">${title}<select name="${key}"${key==='area' ? window.lifeAreaAccent?.(window.LifeAssessment?.areas.find(a=>a.id===value)?.journal)||'' : ''}>${options.map(([id, text]) =>
       `<option value="${esc(id)}"${id === value ? ' selected' : ''}>${esc(text)}</option>`).join('')}</select></label>`
   }
   const currentDate = p => isoDate(p.scheduledDate) ? p.scheduledDate : p.date
@@ -266,7 +266,7 @@ window.CompassPlan = (() => {
           ${key==='month' ? dateField('due','Milestone due') : key==='task' ? dateField('date','Action date') + habit : ''}
         </div></div>`).join('')
       const saved = original(plan.id)
-      return `<div class="cp-line"><h2>${esc(area.name)}</h2>${button('back', 'All priorities')}</div>
+      return `<div class="cp-line"><h2><span class="area-name"${window.lifeAreaAccent?.(area.journal)||''}>${esc(area.name)}</span></h2>${button('back', 'All priorities')}</div>
         ${source ? `<details class="cp-review"><summary>${esc(source.level)} assessment · ${showDate(source.date)}</summary>
           <p>${priorityText(plan.area)}</p>
           ${['goals','preserve','improve','release'].filter(k=>source[k]).map(k =>

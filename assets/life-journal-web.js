@@ -19,6 +19,11 @@
   const areaSymbol = ([color,,,path,strokeWidth], size) =>
     `<svg class="le-i le-area-symbol" style="--isz:${size}px" width="${size}" height="${size}" viewBox="0 0 24 24" fill="${color}" aria-hidden="true"><path ${strokeWidth ? `fill="none" stroke="${color}" stroke-width="${strokeWidth}"` : 'fill-rule="evenodd"'} d="${path}"/></svg>`
   // End Life Area artwork
+  const artForArea = area => areaArt.get(area === 'Family' ? 'Parent' : area);
+  function areaLabel(area) {
+    const art = artForArea(area);
+    return art ? `<span style="border-inline-start:4px solid ${art[0]};padding-inline-start:6px;color:${art[1]}">${escapeHtml(area)}</span>` : escapeHtml(area);
+  }
   const GENERIC_NEXT_ACTION = "Review and decide the next concrete action.";
   const AREAS = [...window.lifeAreaOrder, "Family"];
   const HIDDEN_SOURCE_COLUMNS = {
@@ -963,7 +968,13 @@
     els.eventSourceColumn.value = selected;
   }
 
+  function paintAreaSelect(select) {
+    const art = artForArea(select.value);
+    select.style.borderInlineStart = art ? `4px solid ${art[0]}` : "";
+  }
+
   function displayOtherAreas(selected) {
+    paintAreaSelect(els.eventArea);
     node("eventOtherAreas").replaceChildren(
       ...AREAS.filter((a) => a !== els.eventArea.value).map((area) => {
         const label = document.createElement("label"),
@@ -971,6 +982,11 @@
         check.type = "checkbox";
         check.value = area;
         check.checked = selected.includes(area);
+        const art = artForArea(area);
+        if (art) {
+          check.style.accentColor = art[0];
+          label.style.color = art[1];
+        }
         label.append(check, area);
         return label;
       }),
@@ -1204,7 +1220,7 @@
       <div class="guidance-item">
         <strong>${escapeHtml(item.title)}</strong>
         <span>${escapeHtml(item.reason)}</span>
-        <span>Source: ${escapeHtml(item.area)} on ${escapeHtml(formatEventDateRange(item))}</span>
+        <span>Source: ${areaLabel(item.area)} on ${escapeHtml(formatEventDateRange(item))}</span>
       </div>
     `,
       )
@@ -1295,7 +1311,7 @@
     const tabs = areas
       .map((area) => {
         const active = area === selectedAreaTab;
-        const art = areaArt.get(area === 'Family' ? 'Parent' : area);
+        const art = artForArea(area);
         const icon = art ? areaSymbol(art, 19) : '';
         return `<button type="button" class="area-tab${active ? " active" : ""}" style="--area-color:${art?.[0] || 'var(--accent)'};--area-ink:${art?.[1] || 'var(--text)'}" data-area-tab="${escapeHtml(area)}" aria-pressed="${active}">${icon}${escapeHtml(area)}</button>`;
       })
@@ -1573,7 +1589,7 @@
             ([area, score]) => `
       <div class="rank-row">
         <div>
-          <div class="rank-name">${escapeHtml(area)}</div>
+          <div class="rank-name">${areaLabel(area)}</div>
           <div class="rank-bar"><div class="rank-fill" style="width:${Math.round((Math.abs(score) / maxArea) * 100)}%;background:${score < 0 ? "var(--bad)" : "var(--good)"}"></div></div>
         </div>
         <div class="rank-score">${score > 0 ? "+" : ""}${score}</div>
@@ -1625,6 +1641,7 @@
   }
 
   function render() {
+    paintAreaSelect(els.filterArea);
     const filters = currentFilters();
     updateFilterBar(filters);
     const timelineEvents = visibleTimelineEvents(filteredEvents(filters));

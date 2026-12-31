@@ -74,7 +74,7 @@ window.LifeValues=function({state,getState,data,stories,areas,plans,goals,livePl
     const select=(name,label,options)=>`<label class="le-field">${esc(label)}<select name="${name}">${options.map(([id,t])=>
       `<option value="${esc(id)}" ${x[name]===id?'selected':''}>${esc(t)}</option>`).join('')}</select></label>`
     const choices=options=>options.map(t=>[t,t])
-    const check=(name,t,id,on)=>`<label class="fw-choice"><input type="checkbox" name="${name}" value="${esc(id)}" ${on?'checked':''}>${esc(t)}</label>`
+    const check=(name,t,id,on)=>`<label class="fw-choice"><input type="checkbox" name="${name}" value="${esc(id)}" ${on?'checked':''}>${name==='areas'?window.lifeAreaLabel(t):esc(t)}</label>`
     const tags=xs=>xs.map(v=>check('refs',v.title,v.id,refs(x).includes(v.id))).join('')
     const decision=target?.story?.raw.decision
     const fields=fieldsFor(kind,target)
@@ -156,7 +156,7 @@ window.LifeValues=function({state,getState,data,stories,areas,plans,goals,livePl
   function snapshot(x) {
     const s=sources.get(x.id)
     return note(x.date+' · '+x.title)+
-      (x.kind==='value'?note((x.core?'Core':'Additional')+' · Priority '+x.rank+' · '+window.orderLifeAreas(x.areas).join(', ')):'')+
+      (x.kind==='value'?'<p class="le-mini">'+(x.core?'Core':'Additional')+' · Priority '+esc(x.rank)+' · '+window.orderLifeAreas(x.areas).map(window.lifeAreaLabel).join(', ')+'</p>':'')+
       (x.status?note(x.status):'')+(x.origin?source(sources.get(x.origin)):'')+
       (x.score?note('My rating · '+x.score+'/10'):'')+
       (x.independent?note('Intentionally independent'):'')+(x.moment?note(x.moment):'')+
