@@ -337,8 +337,6 @@ window.LifeAssessment = (() => {
     }
     const focus = ranked.filter(a=>r.priority[a.id]==='High' && (ratingsOnly || !r.priorities.includes(a.id)))
     if(focus.length) insights.push((ratingsOnly?'High priority — ':'High priority outside your current focus — ')+focus.map(a=>a.name).join(', ')+'.')
-    // Omit annual goals only from the rendered summary, preserving the saved answer.
-    r = {...r, goals: undefined}
     return `<div class="la-metrics">${metric('Overall',r.overall,' / 10')}${metric('Area average',avg(Object.values(r.scores)))}
        ${full(r)?metric('Dimension avg.',avg(values)):''}</div>`+
       note('Your own satisfaction ratings stand alone. Averages exclude N/A.')+
@@ -349,7 +347,7 @@ window.LifeAssessment = (() => {
       (full(r)?dimensionDetails(r,steps):'')+
       (steps && full(r)?`<div class="la-nav">${steps.map((step,i)=>['Assessment results','Annual review','Quarterly priorities'].includes(step.name)?btn('edit:'+i,(step.name==='Assessment results'?'View ':'Edit ')+step.name.toLowerCase()):'').join('')}</div>`:'')+
       (!ratingsOnly && r.priorities.length?'<h3>Quarterly priorities</h3>'+'<p class="la-note">'+r.priorities.map(k=>areaName(areas.find(a=>a.id===k))).join(', ')+'</p>':'')+
-      (ratingsOnly?['direction','giving']:Object.keys(prompts)).filter(k=>r[k]?.trim()).map(k=>`<div class="la-answer-text"><strong>${prompts[k][0]}</strong><p>${esc(r[k])}</p></div>`).join('')
+      (r.giving?.trim()?`<div class="la-answer-text"><strong>${prompts.giving[0]}</strong><p>${esc(r.giving)}</p></div>`:'')
   }
   function history(records,trend='overall') {
     if(!records.length) return note('Your saved assessments and trends will appear here.')

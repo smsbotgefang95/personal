@@ -270,7 +270,7 @@ test('Saved zeros still render and count while unfinished zeros require a new ch
 })
 
 test('Review opens an area directly and returns with the draft intact',async()=>{
-  const draft={...completedRatings(),step:17,hasResultsStep:true,goals:'Keep this'}
+  const draft={...completedRatings(),step:17,hasResultsStep:true,goals:'Keep this',direction:'Private direction',vision:'Private vision',giving:'Giving response'}
   const root={querySelector:()=>null}
   let saved
   target.window.LifeAssessment.mount(root,{today:draft.date,draft,records:[],openId:'draft',onDraft:r=>{saved=r}})
@@ -282,5 +282,9 @@ test('Review opens an area directly and returns with the draft intact',async()=>
   assert.match(root.innerHTML,/Return to review/)
   await click('review')
   assert.match(root.innerHTML,/Review before saving/)
+  assert.doesNotMatch(root.innerHTML,/Private direction|Private vision|Keep this/)
+  assert.match(root.innerHTML,/Giving response/)
+  assert.equal(saved.direction,draft.direction)
+  assert.equal(saved.vision,draft.vision)
   assert.equal(saved.goals,'Keep this')
 })
