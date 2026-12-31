@@ -4665,7 +4665,7 @@ window.LifeValues=function({state,getState,data,stories,areas,plans,goals,livePl
     const principles=rules.filter(v=>v.id!=='principle-mission')
     const item=v=>{
       const description=v.kind==='value'?v.definition:v.why
-      const title=(v.kind==='principle'||core.includes(v))?'<span>'+esc(v.title)+'</span>':'<strong>'+esc(v.title)+'</strong>'
+      const title=core.includes(v)?'<span class="pv-core-title">'+esc(v.title)+'</span>':v.kind==='principle'?'<span>'+esc(v.title)+'</span>':'<strong>'+esc(v.title)+'</strong>'
       return '<li><div class="pv-item"><div>'+title+
         (description?note(description):'')+'</div>'+
         button('pvEdit',drafts['values:'+v.id]?'Continue draft':'Edit',v.id)+'</div></li>'
@@ -16461,7 +16461,7 @@ ${esc(earlier)}</textarea></label>
       let previous
       for(const x of rows){
         if(!annual && previous!==x.date){
-          const label=new Date(x.date+'T12:00:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})
+          const label=new Date(x.date+'T12:00:00').toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric',year:'numeric'})
           show.push('<h2 class="tl-day">'+esc(label)+'</h2>')
           previous=x.date
         }
