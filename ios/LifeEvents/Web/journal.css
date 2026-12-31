@@ -3536,7 +3536,7 @@ body {
   border:none; background:transparent; box-shadow:none; outline:none; padding:12px 0; margin:0;
   width:100%; color:var(--ink); caret-color:var(--accent);
 }
-#le-journal[data-page-editor] #le-editor input[name=title] { font:650 21px/1.35 var(--sans); height:auto }
+#le-journal[data-page-editor] #le-editor input[name=title] { font:650 var(--entry-size)/1.35 var(--sans); height:auto }
 #le-journal[data-page-editor] #le-editor input[name=title]::placeholder { color:light-dark(#89898f,#aaaab0) }
 #le-journal[data-page-editor] .le-field:has(>:is(.le-note-editor,textarea[name=notes])) { gap:0 }
 #le-journal[data-page-editor] #le-editor :is(.le-note-editor,textarea[name=notes]) {
@@ -4712,10 +4712,15 @@ body {
   font-weight:600 !important;
 }
 #le-journal h1 { font-size:var(--page-size) !important }
-#le-journal h2 { font-size:var(--section-size) !important }
+/* Section headings may be nested below a page or another section. */
+#le-journal h2,
+#le-journal h3:where(:not(.le-rich *, .le-story-heading *, .le-flash *, .cp-line *, .lm-selection *, .le-saved *)),
+#le-journal .tw-goal .le-look > h4,
+#le-journal .le-block > h4 { font-size:var(--section-size) !important }
 /* Keep headings inside authored notes at their previous size. */
 #le-journal .le-rich h2 { font-size:24px !important }
-#le-journal :is(h3,.lc-copy strong,.le-detail > h2,.le-detail > .le-entry-text > h2) {
+#le-journal :is(.le-rich h3,.le-story-heading h3,.le-flash h3,.cp-line h3,.lm-selection h3,.le-saved h3,
+  .lc-copy strong,.le-detail > h2,.le-detail > .le-entry-text > h2) {
   font-size:var(--entry-size) !important;
 }
 #le-journal h3 .le-open,
@@ -4746,6 +4751,8 @@ body {
 /* Editorial goal text and category labels, distinct from the task list. */
 #le-journal .td-page .td-quarter-goal p,
 #le-journal .review-goals li > span:last-child,
+#le-journal .le-look > .le-mini:first-child + h3:has(~ [data-do="goalEdit"]),
+#le-journal .tw-goal .le-look > h3,
 #le-journal .ws-goal h3 {
   font-family:var(--goal-face) !important;
   font-size:var(--reading-size) !important;
@@ -4787,6 +4794,8 @@ body {
 }
 
 /* Life Song covers Chinese glyphs only. Preserve the Latin face in each title. */
+#le-journal .le-compact .le-name,
+#le-journal #le-directory .people-memory,
 #le-journal .le-story-heading h3 button.le-open,
 #le-journal .le-flash h3 button.le-open,
 #le-journal .le-title-rename input,
