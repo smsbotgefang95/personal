@@ -10558,7 +10558,14 @@ for(const phone of [true,false]) test('Life in weeks preserves events across a r
   await save()
   await click('weekEdit','51')
   assert.match(select('.lw-dialog').textContent,/2001-02-27/)
-  select('.lw-palette button').click()
+  const swatches=[...select('.lw-palette').querySelectorAll('button')]
+  assert.deepEqual(swatches.map(b=>b.title),lifeAreaOrder)
+  swatches[0].click()
+  assert.equal(select('.lw-status').textContent,'Health')
+  assert.equal(swatches[0].dataset.color,'#00ad88')
+  const custom=select('.lw-dialog input[type=color]')
+  custom.value='#94caff'
+  custom.dispatchEvent(new custom.ownerDocument.defaultView.Event('input',{bubbles:true}))
   select('[aria-label="End age"]').value=1
   select('[aria-label="End week"]').value=1
   select('.lw-dialog textarea').value='Graduation\nMoving day'
@@ -10569,6 +10576,7 @@ for(const phone of [true,false]) test('Life in weeks preserves events across a r
   assert.ok(select('.lw-lines circle'))
   select('.lw-label').click()
   assert.equal(select('.lw-dialog textarea').value,'Graduation\nMoving day')
+  assert.equal(select('.lw-dialog input[type=color]').value,'#94caff')
   select('.lw-dialog [data-color=""]').click()
   await save()
   assert.equal(select('.lw').dataset.mode,'edit')
