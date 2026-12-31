@@ -318,9 +318,9 @@ function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEn
       .sort((a,b) => b.count - a.count).slice(0,10)
     const mostUsed = popular.length ? `<details class="tm-popular" ${popularOpen ? 'open' : ''}>
       <summary>Most Used</summary>
-      <div>${popular.map(({name,count}) => btn('tmSelect',
+      <div>${popular.map(({name,count},index) => btn('tmSelect',
         `<span>${esc(name)}</span><b>${count}</b>`, '', name,
-        `aria-label="${esc(name)}, ${count} direct ${count === 1 ? 'use' : 'uses'}"`)).join('')}</div>
+        `data-tm-tint="${esc(tagAreas.get(popular[index]))}" aria-label="${esc(name)}, ${count} direct ${count === 1 ? 'use' : 'uses'}"`)).join('')}</div>
     </details>` : ''
     return `<div class="tm-browse">
       <div class="le-row">${toolbar}${btn('tmStart','Filter tags','le-ghost')}</div>

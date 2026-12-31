@@ -452,7 +452,7 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
 }
 #le-journal .tm-areas button[aria-pressed=true]::before { content: none }
 #le-journal .tm-areas button[aria-pressed=true]::after { content: '✓'; margin-left: auto }
-#le-journal .tm-browse .lp-browser:has(.tm-areas [aria-pressed=true][data-tm-art]) {
+#le-journal .tm-browse :is(section[data-section]:not([data-section=""]), button[data-tm-tint]:not([data-tm-tint=""])) {
   --tag-fill: color-mix(in srgb,var(--tag-area) 14%,transparent);
   --tag-hover: color-mix(in srgb,var(--tag-area) 24%,transparent);
 }

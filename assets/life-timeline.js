@@ -7168,9 +7168,9 @@ function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEn
       .sort((a,b) => b.count - a.count).slice(0,10)
     const mostUsed = popular.length ? `<details class="tm-popular" ${popularOpen ? 'open' : ''}>
       <summary>Most Used</summary>
-      <div>${popular.map(({name,count}) => btn('tmSelect',
+      <div>${popular.map(({name,count},index) => btn('tmSelect',
         `<span>${esc(name)}</span><b>${count}</b>`, '', name,
-        `aria-label="${esc(name)}, ${count} direct ${count === 1 ? 'use' : 'uses'}"`)).join('')}</div>
+        `data-tm-tint="${esc(tagAreas.get(popular[index]))}" aria-label="${esc(name)}, ${count} direct ${count === 1 ? 'use' : 'uses'}"`)).join('')}</div>
     </details>` : ''
     return `<div class="tm-browse">
       <div class="le-row">${toolbar}${btn('tmStart','Filter tags','le-ghost')}</div>
@@ -11327,9 +11327,12 @@ window.CompassFlow = (() => {
     const options = [...counts.values()].sort((a,b) => b.count-a.count || a.key.localeCompare(b.key))
     return options.map(option => option.name)
   }
-  function paintTagArea(el,name) {
+  function tagAreaPaint(name) {
     const id = areas.indexOf(name)
-    const paint = areaArt.get(name) || areaPaint(id)
+    return areaArt.get(name) || areaPaint(id)
+  }
+  function paintTagArea(el,name) {
+    const paint = tagAreaPaint(name)
     el.style.setProperty('--area', paint[0])
     el.insertAdjacentHTML('afterbegin',areaSymbol(paint,19))
   }
@@ -17967,8 +17970,10 @@ ${esc(earlier)}</textarea></label>
     if (v === 'tagManager') {
       manager().filterBrowser()
       for (const el of main.querySelectorAll('[data-tm-art]')) paintTagArea(el,el.dataset.tmArt)
-      const selected = main.querySelector('.tm-areas [aria-pressed="true"][data-tm-art]')
-      if (selected) selected.closest('.lp-browser').style.setProperty('--tag-area', selected.style.getPropertyValue('--area'))
+      for (const el of main.querySelectorAll('.tm-browse section[data-section], [data-tm-tint]')) {
+        const area = el.dataset.section || el.dataset.tmTint
+        if (area) el.style.setProperty('--tag-area', tagAreaPaint(area)[0])
+      }
     }
     if (memoryTools && !editor) mountMemoryToolbar()
     if (v==='lifeAssessment'||v==='lifePlan') mountCompass()
