@@ -3612,7 +3612,7 @@ window.PersonalGrowth = (()=>{
 'use strict'
 // Keep plans outside the journal until a reflection has content.
 window.LifeFocus = function lifeFocus({
-  reviewGoals,cycles,activeCycle,cycleWeek,compassLinks,disclosureRow,
+  areaAccent,goalAccent,reviewGoals,cycles,activeCycle,cycleWeek,compassLinks,disclosureRow,
   fromToday,showIdeal,defaultAreas,timeSnapshot,timeStats,timeBusy,timeFailure,duration,connections,state,now,data,stories,areas,plans,goals,goalIds,meta,reviewPeriod,adjacentReview,
   quarterPlan,quarterRate,progress,planId,esc,btn,link,I,cover,longdate,compact,
   drafts,draftsReadable,persistDrafts,run,scheduleIntentions,failedIntentions,change,undo,render,savePlanEdit,notify,
@@ -3636,7 +3636,7 @@ window.LifeFocus = function lifeFocus({
   const cycle=activeCycle(cycles(),date)
   const number=cycle&&cycleWeek(cycle,date)
   const options=cycle?.goals.flatMap(g=>g.tactics.filter(t=>t.weeks.includes(number)).map(t=>({
-    key:[cycle.id,cycle.start,number,t.id].join('/'),label:t.title,t
+    key:[cycle.id,cycle.start,number,t.id].join('/'),label:t.title,t,goal:g
   })))||[]
   function dailyScore(){
     const done=intentions.filter(x=>x.status==='Completed').length
@@ -3871,7 +3871,10 @@ window.LifeFocus = function lifeFocus({
       // Round-trip saved links, draft values and the originating goal without selectors.
       const linkKeys=isWeek?['goal','quarter','lesson','plan']:['goal','priority','plan']
       const hiddenLinks=linkKeys.map(k=>`<input type="hidden" name="${k+i}" value="${esc(x[k]||'')}">`).join('')
-      return `<div class="fw-slot">${moves}${text('title'+i,name,x.title||(isWeek&&i===list.length?state.rhPriority:''))}
+      const linkedGoal = options.find(o=>o.key===x.tacticLink)?.goal
+      const area = x.area || goals[x.goal]?.area || priorities.find(p=>p.id && p.id===x.priority)?.area || data.commitments?.[x.plan]?.plan?.area
+      const accent = linkedGoal ? goalAccent(linkedGoal) : areaAccent(area)
+      return `<div class="fw-slot"${accent}>${moves}${text('title'+i,name,x.title||(isWeek&&i===list.length?state.rhPriority:''))}
         ${isWeek?`<div class="le-pair">${pick('area'+i,'Life area',window.orderLifeAreas(areas).map(a=>[a,a]),x.area,'Optional')}${pick('status'+i,'Progress',statuses.filter(s=>s!=='Rescheduled').map(s=>[s,s]),x.status||'Unfinished','')}</div>`:''}
         ${isWeek?'':pick('tacticLink'+i,'Source',options.map(o=>[o.key,o.label]),x.tacticLink,'Independent',inline)}
         ${inline&&x.id&&canToggle(x)&&!draft?btn('fwToggle',
@@ -9987,6 +9990,7 @@ window.LifeAssessment = (() => {
   const nav = (...items) => '<div class="la-nav">'+items.join('')+'</div>'
   const btn = (action,label,primary=false) =>
     `<button type="button" data-la="${esc(action)}" class="${primary?'le-go':'le-ghost'}">${esc(label)}</button>`
+  const areaName = a => `<span class="area-name"${window.lifeAreaAccent?.(a.journal)||''}>${esc(a.name)}</span>`
   const label = (name,zh='') => '<strong>'+esc(name)+'</strong>'+(zh?' <span lang="zh-Hans">'+esc(zh)+'</span>':'')
   const comment = (r,key) => `<label class="le-field la-field">
     <span>${label(prompts[key][0])} <small>Optional</small></span>
@@ -10012,7 +10016,7 @@ window.LifeAssessment = (() => {
     return title('My 12 life areas','Give each area its own score. A 10 means you’re fully satisfied at this stage of life, even if you have more goals.')+
       scaleGuide()+
       note('Choose N/A if an area doesn’t apply.')+
-      areas.map(a=>select('scores:'+a.id, r.scores[a.id], marks, label(a.name),a.question)).join('')
+      areas.map(a=>select('scores:'+a.id, r.scores[a.id], marks, '<strong>'+areaName(a)+'</strong>',a.question)).join('')
   }
   function dimensions(r, a) {
     const k = a.id
@@ -10030,7 +10034,7 @@ window.LifeAssessment = (() => {
       ['preserve','improve','release'].map(k=>comment(r,k)).join('')+
       `<h3>Quarterly priorities</h3><div class="la-picks">${applicable(r).map(a=>
         `<label><input type="checkbox" name="priorities" value="${a.id}" ${r.priorities.includes(a.id)?'checked':''}>
-          <span>${a.name}<small>${esc(r.priority[a.id])} priority</small></span></label>`).join('')}</div>`
+          <span>${areaName(a)}<small>${esc(r.priority[a.id])} priority</small></span></label>`).join('')}</div>`
   }
 
   // One sector per area. Unrated areas never get a zero-radius score.
@@ -10061,8 +10065,8 @@ window.LifeAssessment = (() => {
   const dimensionScores=(r,a)=>(r.dimensions[a.id]||[]).filter((_,i)=>a.dims[i])
   function summary(r,previous,ratingsOnly=false) {
     const values=applicable(r).flatMap(a=>dimensionScores(r,a))
-    const results = areas.map(({id,name},i)=>`<div class="la-result">
-      <small>${i+1}</small><span>${name}</span><b style="color:${scoreColor(r.scores[id])}">${score(r.scores[id])}</b>
+    const results = areas.map(({id,name,journal},i)=>`<div class="la-result">
+      <small>${i+1}</small>${areaName({name,journal})}<b style="color:${scoreColor(r.scores[id])}">${score(r.scores[id])}</b>
       ${previous?comparison(r.scores[id],previous.scores[id]):''}</div>`).join('')
     const insights = []
     const ranked = applicable(r).sort((a,b)=>r.scores[b.id]-r.scores[a.id])
@@ -10090,7 +10094,7 @@ window.LifeAssessment = (() => {
       (full(r)?'<h3>Dimension details</h3>'+applicable(r).map(a=>{
         const k=a.id
         const mean=avg(dimensionScores(r,a))
-        return `<details class="la-key"><summary>${a.name} · <span class="la-detail-score" style="color:${scoreColor(r.scores[k])}">${score(r.scores[k])}/10</span></summary>
+        return `<details class="la-key"><summary>${areaName(a)} · <span class="la-detail-score" style="color:${scoreColor(r.scores[k])}">${score(r.scores[k])}/10</span></summary>
           <p class="la-note">Average <span style="color:${scoreColor(Number(mean))}">${mean}</span> · Alignment <span style="color:${scoreColor(r.alignment[k])}">${score(r.alignment[k])}</span> · ${esc(r.progress[k])} · ${esc(r.priority[k])} priority</p>
           ${a.dims.map((d,i)=>!d?'':`<div class="la-line"><span>${d.name} <span lang="zh-Hans">${d.zh}</span></span><span class="la-detail-score" style="color:${scoreColor(r.dimensions[k][i])}">${score(r.dimensions[k][i])}</span></div>`).join('')}</details>`
       }).join(''):'')+
@@ -10536,7 +10540,8 @@ window.CompassPlan = (() => {
     const generated = new Set()
     function priorityText(id) {
       const score = record?.scores?.[id]
-      return esc(lookup(id)?.name || id) + (typeof score === 'number' ? ` · ${score}/10` : '')
+      const area = lookup(id)
+      return `<span class="area-name"${window.lifeAreaAccent?.(area?.journal)||''}>${esc(area?.name || id)}</span>` + (typeof score === 'number' ? ` · ${score}/10` : '')
     }
     function direction(id) {
       const goal = goals.find(g=>g.id===id)
@@ -11164,6 +11169,11 @@ window.CompassFlow = (() => {
   const areaSymbol = ([color,,,path,strokeWidth], size) =>
     `<svg class="le-i le-area-symbol" style="--isz:${size}px" width="${size}" height="${size}" viewBox="0 0 24 24" fill="${color}" aria-hidden="true"><path ${strokeWidth ? `fill="none" stroke="${color}" stroke-width="${strokeWidth}"` : 'fill-rule="evenodd"'} d="${path}"/></svg>`
   // End Life Area artwork
+  function areaAccent(name) {
+    const paint = areaArt.get(name)
+    return paint ? ' data-area-accent style="--area-accent:'+paint[0]+';--area-text:light-dark('+paint[0]+','+paint[2]+')"' : ''
+  }
+  window.lifeAreaAccent = areaAccent
   const paintKey = [...areaArt.values()]
   function areaPaint(i) {
     const known = areaArt.get(areas[i])
@@ -12226,7 +12236,7 @@ window.CompassFlow = (() => {
   }
   function quarterGoals(q,live) {
     return `<p class="le-mini">Quarterly consistency uses complete tracking periods within the quarter while the goal and link were active. We skip partial periods, pauses and mid-period target changes. At least 80% met is On track, 50–79% Needs attention and under 50% At risk. Fewer than two periods means Building history. You decide when a goal is achieved.</p>`+
-      q.objectives.map(g=>`<article><h4>${esc(g.title)}</h4>
+      q.objectives.map(g=>`<article><h4 class="area-heading"${areaAccent(g.area)}>${esc(g.title)}</h4>
         <p class="le-mini">${esc([g.area,g.horizon,g.deadline,g.status].filter(Boolean).join(' · '))}</p>
         <strong>${esc(g.health)}</strong> · ${esc(g.consistency)}
         ${g.milestones.map(m=>`<p>${m.date?'✓ '+esc(m.date):'○'} · ${esc(m.text)}</p>`).join('')}
@@ -12654,8 +12664,8 @@ window.CompassFlow = (() => {
     const p=timePeriod(), result=timeStats(p), {total,byCategory,byArea,byType,byFocus}=result
     const prior=reviewPeriod(p.kind,adjacentReview(p,-1))
     const plan=new Map((timePrefs()[p.kind+p.start]||[]).map(x=>[x.area,x.hours]))
-    function line(label,ms,base=total){
-      return '<div class="tt-line"><div class="le-balance-line"><span>'+esc(label)+'</span><strong>'+duration(ms)+'</strong></div>'+
+    function line(label,ms,base=total,area){
+      return '<div class="tt-line"'+areaAccent(area)+'><div class="le-balance-line"><span>'+esc(label)+'</span><strong>'+duration(ms)+'</strong></div>'+
         '<div class="le-track"><span style="width:'+(base?100*ms/base:0)+'%"></span></div></div>'
     }
     function group(title,keys,values){
@@ -12676,7 +12686,7 @@ window.CompassFlow = (() => {
       '<article class="lc-box"><h3>Time by category</h3><p>Tracker category, falling back to list name. Simultaneous categories count once under Overlap.</p>'+
       ([...byCategory].sort((a,b)=>b[1]-a[1]).map(([name,n])=>line(name??'Overlap',n)).join('')||'No time recorded for this period.')+'</article>'+
       '<article class="lc-box"><h3>Life areas · Planned and actual</h3><p>Plans cover the entire selected period. Only your mappings assign time.</p>'+
-      orderAreas(uniq([...plan.keys(),...byArea.keys()])).map(k=>line((k||'Unassigned')+(plan.has(k)?' · Planned '+duration(plan.get(k)*3600000):''),byArea.get(k)||0)).join('')+'</article>'+
+      orderAreas(uniq([...plan.keys(),...byArea.keys()])).map(k=>line((k||'Unassigned')+(plan.has(k)?' · Planned '+duration(plan.get(k)*3600000):''),byArea.get(k)||0,total,k)).join('')+'</article>'+
       group('Work and personal time',timeTypes,byType)+group('Time together, health and learning',timeFocus,byFocus)+
       '<article class="lc-box"><h3>'+p.kind+' trend</h3>'+trends.map(([label,n])=>line(label,n,max)).join('')+'</article>')
   }
@@ -13137,7 +13147,7 @@ window.CompassFlow = (() => {
     const span = longdate(p.start) + (p.end ? ' – '+longdate(p.end) : ' onward')
     return `<article class="le-plan">
       <div class="le-split le-mini"><strong>${phase}</strong><span>${p.frequency} · ${period.label}</span></div>
-      <h3>${esc(p.title)}</h3>
+      <h3 class="area-heading"${areaAccent(p.area)}>${esc(p.title)}</h3>
       ${p.purpose ? `<p>${esc(p.purpose)}</p>` : ''}
       ${supportingGoals(id,p)}
       <div class="le-plan-count"><strong>${count} / ${p.target}</strong> done</div>
@@ -13694,7 +13704,7 @@ window.CompassFlow = (() => {
   }
   function goalSummary(p) {
     return `<p class="le-mini">${esc([p.area,p.horizon,p.deadline,p.status].filter(Boolean).join(' · '))}</p>
-      <h3 style="white-space:pre-wrap">${esc(p.title)}</h3>
+      <h3 class="area-heading"${areaAccent(p.area)}>${esc(p.title)}</h3>
       ${p.why ? '<p><strong>Why it matters</strong><br>'+esc(p.why)+'</p>' : ''}
       ${p.strategy ? '<p class="lc-strategy"><strong>Strategy</strong><br>'+esc(p.strategy)+'</p>' : ''}
       ${p.steps ? '<ol>'+p.steps.split('\n').filter(Boolean).map(s=>'<li>'+(p.completedSteps?.some(x=>x.text===s.trim())?'✓ ':'')+esc(s)+
@@ -13790,7 +13800,8 @@ window.CompassFlow = (() => {
     return rate+' · Week'+(t.weeks.length===1?' ':'s ')+ranges.map(r=>r.start===r.end?r.start:r.start+'–'+r.end).join(', ')
   }
   const cycleGoalTypes=['Personal','Business']
-  function todayGoalLabel(g,label) {
+  const goalAccent = g => areaAccent(g.area || (g.goalType==='Business'?'Career':''))
+  function goalLabel(g,label) {
     const type=cycleGoalTypes.includes(g.goalType)?g.goalType:'Unclassified'
     return '<small data-goal-type="'+type+'">'+(label||type)+'</small>'
   }
@@ -13808,7 +13819,7 @@ window.CompassFlow = (() => {
       if(source?.goals.length)fields+='<fieldset class="cr-copy"><legend>Next cycle</legend>'+
         '<label><input type="radio" name="mode" value="fresh" checked>Start fresh</label>'+
         '<label><input type="radio" name="mode" value="copy">Carry forward selected goals and tactics</label>'+
-        '<div hidden class="cr-choices">'+source.goals.map((g,i)=>'<section><label><input type="checkbox" name="goal" value="'+esc(g.id)+'">'+cycleGoalLabel(g,source.goals.length>1?i+1:null)+' · '+esc(g.title)+'</label>'+
+        '<div hidden class="cr-choices">'+source.goals.map((g,i)=>'<section'+goalAccent(g)+'><label><input type="checkbox" name="goal" value="'+esc(g.id)+'">'+cycleGoalLabel(g,source.goals.length>1?i+1:null)+' · '+esc(g.title)+'</label>'+
           g.tactics.map(t=>'<label><input type="checkbox" name="tactic" value="'+esc(t.id)+'">'+esc(t.title)+' · '+tacticSchedule(t)+'</label>').join('')+
           '</section>').join('')+'</div></fieldset>'
     } else {
@@ -13816,7 +13827,9 @@ window.CompassFlow = (() => {
       fields='<label class="le-field">'+prompt+'<textarea required name="title" rows="2">'+esc(item.title)+'</textarea></label>'
       if(kind==='goal') {
         fields+='<label class="le-field">Goal type<select name="goalType"><option value="">Unclassified</option>'+
-          cycleGoalTypes.map(type=>'<option'+(item.goalType===type?' selected':'')+'>'+type+'</option>').join('')+'</select></label>'
+          cycleGoalTypes.map(type=>'<option'+(item.goalType===type?' selected':'')+'>'+type+'</option>').join('')+'</select></label>'+
+          '<label class="le-field">Life area (optional)<select name="area"><option value="">Unassigned (Business defaults to Career)</option>'+
+          defaultAreas.map(name=>'<option'+(name===item.area?' selected':'')+'>'+esc(name)+'</option>').join('')+'</select></label>'
       } else {
         fields+='<fieldset><legend>Weeks (select one or more)</legend>'+
           '<div class="tw-weeks">'+weekNumbers.map(w=>'<label><input name="week" type="checkbox" value="'+w+'" '+
@@ -13844,7 +13857,7 @@ window.CompassFlow = (() => {
   const activeCycle=(list,date)=>list.find(p=>p.start<=date && cycleWeek(p,date)<=12)
   function cycleScores(plan,actual){
     const weeks=weekNumbers.map(n=>{
-      const groups=plan.goals.map((g,i)=>({title:g.title,goalType:g.goalType,number:i+1,tactics:g.tactics.filter(t=>t.weeks.includes(n))}))
+      const groups=plan.goals.map((g,i)=>({title:g.title,goalType:g.goalType,area:g.area,number:i+1,tactics:g.tactics.filter(t=>t.weeks.includes(n))}))
         .filter(g=>g.tactics.length)
       const tasks=groups.flatMap(g=>g.tactics)
       const count=tasks.filter(t=>t.completedWeeks?.includes(n)).length
@@ -13910,8 +13923,8 @@ window.CompassFlow = (() => {
       return '<div class="le-length lc-page pg fw-page ws-page">'+weekNav+
         reviewGoals(plan,week,week)+reviewBody(plan,selected,start,percent,pct)+reviewDrafts()+picker+'</div>'
     }
-    const goals=selected.groups.map(g=>'<section class="ws-goal">'+
-      (daily?todayGoalLabel(g,cycleGoalLabel(g)):'<small>'+cycleGoalLabel(g,selected.groups.length>1?g.number:null)+'</small>')+
+    const goals=selected.groups.map(g=>'<section class="ws-goal"'+goalAccent(g)+'>'+
+      goalLabel(g,cycleGoalLabel(g,!daily && selected.groups.length>1?g.number:null))+
       (daily?'':'<h3>'+esc(g.title)+'</h3>')+
       g.tactics.map(t=>{
         const checked=t.completedWeeks?.includes(week)||false
@@ -13975,7 +13988,7 @@ window.CompassFlow = (() => {
         if(t.completedWeeks?.includes(w))count++
       }
       const options=[['yes','Achieved'],['partial','Partially achieved'],['no','Not achieved']]
-      return '<section class="ws-goal cr-outcome"><small>'+cycleGoalLabel(g)+' · Execution '+percent(total?100*count/total:null)+'</small>'+
+      return '<section class="ws-goal cr-outcome"'+goalAccent(g)+'><small>'+cycleGoalLabel(g)+' · Execution '+percent(total?100*count/total:null)+'</small>'+
         '<h3>'+esc(g.title)+'</h3><fieldset><legend>Did I achieve this goal?</legend><div>'+
         options.map(([v,label])=>'<label><input type="checkbox" name="'+esc(g.id)+'" value="'+v+'"'+(fields.outcomes?.[g.id]===v?' checked':'')+'><span>'+label+'</span></label>').join('')+'</div></fieldset></section>'
     }).join('')
@@ -14001,7 +14014,7 @@ window.CompassFlow = (() => {
     state.review={id,key,label:longdate(start),before:draft?draft.before:saved}
     const rows=selected.groups.length>1?selected.groups.map(g=>{
       const total=g.tactics.length, count=g.tactics.filter(t=>t.completedWeeks?.includes(week)).length
-      return '<tr><th scope="row">'+(cycleGoalTypes.includes(g.goalType)?'<small>'+g.goalType+'</small> <br>':'')+esc(g.title)+'</th><td>'+count+'/'+total+'</td><td>'+
+      return '<tr><th scope="row"'+goalAccent(g)+'>'+(cycleGoalTypes.includes(g.goalType)?'<small>'+g.goalType+'</small> <br>':'')+esc(g.title)+'</th><td>'+count+'/'+total+'</td><td>'+
         percent(pct===null?null:100*count/total)+'</td></tr>'
     }).join(''):''
     const goals=rows?'<section class="wr-goals"><table aria-label="Execution by goal"><thead><tr><th>Goal</th><th>Completed</th><th>Score</th></tr></thead><tbody>'+rows+'</tbody></table></section>':''
@@ -14087,7 +14100,7 @@ window.CompassFlow = (() => {
           lines.map(line=>'<li>'+esc(line)+'</li>').join('')+'</ol><small>'+tacticSchedule(t)+'</small>'+
           action('twTactic','Edit',g.id+':'+t.id)+'</div>'
       }).join('')
-      return '<section><div class="le-split"><h2>'+cycleGoalLabel(g)+'</h2>'+action('twGoal','Edit',g.id)+'</div><div class="le-look">'+
+      return '<section class="tw-goal"'+goalAccent(g)+'><div class="le-split"><h2>'+cycleGoalLabel(g)+'</h2>'+action('twGoal','Edit',g.id)+'</div><div class="le-look">'+
         (editing && edit.kind==='goal'?cycleForm():'<h3>'+esc(g.title)+'</h3>')+
         '<h4>Tactics</h4>'+rows+(editing && edit.tactic && edit.add?cycleForm():action('twTactic','+ Add tactic',g.id))+'</div></section>'
     }
@@ -14132,7 +14145,7 @@ window.CompassFlow = (() => {
         const goals=new Set(chosen.getAll('goal')), tactics=new Set(chosen.getAll('tactic'))
         if(!goals.size)return fail('Choose at least one goal or start fresh.')
         next.goals=source.goals.filter(g=>goals.has(g.id)).map(g=>({
-          id:planId('aim'),title:g.title,...(g.goalType?{goalType:g.goalType}:{}),
+          id:planId('aim'),title:g.title,...(g.goalType?{goalType:g.goalType}:{}),...(g.area?{area:g.area}:{}),
           tactics:g.tactics.filter(t=>tactics.has(t.id)).map(t=>({
             id:planId('tactic'),title:t.title,frequency:t.frequency,weeks:[...t.weeks],
             ...(t.frequency==='multiple'?{count:t.count}:{})
@@ -14148,6 +14161,8 @@ window.CompassFlow = (() => {
         const updated={...goal,title}
         if(f.goalType.value)updated.goalType=f.goalType.value
         else delete updated.goalType
+        if(f.area.value)updated.area=f.area.value
+        else if(defaultAreas.includes(goal.area))delete updated.area
         next.goals=replace(plan.goals,updated)
       }
       else {
@@ -14580,7 +14595,7 @@ window.CompassFlow = (() => {
     const goals=plan.goals.map((g,i)=>{
       const result={yes:'Achieved',partial:'Partially achieved',no:'Not achieved'}[outcomes?.[g.id]]
       const status=annual?'<small class="le-mini"> · '+(result||'No result recorded')+'</small>':''
-      return '<li><b>'+ (i+1) +'</b><span>'+esc(g.title)+status+'</span></li>'
+      return '<li'+goalAccent(g)+'><b>'+ (i+1) +'</b><span>'+esc(g.title)+status+'</span></li>'
     }).join('')
     const weekly=first===last
     let meter='',score=''
@@ -14602,7 +14617,7 @@ window.CompassFlow = (() => {
         const elapsed=annual?t.weeks.filter(w=>w<=actual):[]
         const count=elapsed.filter(w=>t.completedWeeks?.includes(w)).length
         const mark=annual?'<small class="le-mini"> · '+(elapsed.length?count+' of '+elapsed.length+' completed':'Upcoming')+'</small>':weekly?'<span class="review-mark" role="img" aria-label="'+(done?'Completed':'Incomplete')+'">'+(done?I('check',14):'')+'</span>':''
-        return '<li'+(done?' class="review-done"':'')+'>'+'<b aria-label="Goal '+(i+1)+'">'+(i+1)+'</b><span>'+esc(t.title)+mark+'</span></li>'
+        return '<li'+goalAccent(g)+(done?' class="review-done"':'')+'>'+'<b aria-label="Goal '+(i+1)+'">'+(i+1)+'</b><span>'+esc(t.title)+mark+'</span></li>'
       }).join('')
     }).join('')
     return '<div class="review-goals"><section><h2>'+I('visionTarget',21)+'Q'+quarter+' Goals · '+mid.slice(0,4)+'</h2>'+
@@ -14617,7 +14632,7 @@ window.CompassFlow = (() => {
     // The midpoint keeps the quarter stable when week one starts in December.
     const quarter=plan&&Math.ceil(Number(cycleDate(plan.start,42).slice(5,7))/3)
     const goals=plan?.goals.length?'<section><h2>Q'+quarter+' Goals</h2>'+
-      plan.goals.map(g=>'<div class="td-quarter-goal">'+todayGoalLabel(g)+'<p>'+esc(g.title)+'</p></div>').join('')+'</section>' :''
+      plan.goals.map(g=>'<div class="td-quarter-goal"'+goalAccent(g)+'>'+goalLabel(g)+'<p>'+esc(g.title)+'</p></div>').join('')+'</section>' :''
     const weekday=new Date(now+'T12:00:00').toLocaleDateString('en-US',{weekday:'long'})
     const shortDate=d=>mo(d).slice(0,3)+' '+Number(d.slice(8))
     cover('Today',weekday+', '+longdate(now))
@@ -15637,7 +15652,7 @@ ${esc(earlier)}</textarea></label>
     },800)
   }
   function lifeFocus() {
-    return window.LifeFocus({reviewGoals,cycles,activeCycle,cycleWeek,compassLinks,disclosureRow,fromToday:history.at(-1)?.view==='today',showIdeal:d=>{change('rhIdeal');state.rhDate=d;render()},defaultAreas,timeSnapshot,timeStats,timeBusy,timeFailure,duration,connections:valueLinks,state,now:today(),data:replica.view.data,stories,areas,plans:plans(),goals:goals(),goalIds:goalIds(),
+    return window.LifeFocus({areaAccent,goalAccent,reviewGoals,cycles,activeCycle,cycleWeek,compassLinks,disclosureRow,fromToday:history.at(-1)?.view==='today',showIdeal:d=>{change('rhIdeal');state.rhDate=d;render()},defaultAreas,timeSnapshot,timeStats,timeBusy,timeFailure,duration,connections:valueLinks,state,now:today(),data:replica.view.data,stories,areas,plans:plans(),goals:goals(),goalIds:goalIds(),
       meta,reviewPeriod,adjacentReview,quarterPlan,quarterRate,progress,planId,esc,btn,link,I,cover,longdate,compact,
       drafts,draftsReadable,persistDrafts,run,scheduleIntentions,failedIntentions,change,undo,render,savePlanEdit,notify})
   }

@@ -1,7 +1,7 @@
 'use strict'
 // Keep plans outside the journal until a reflection has content.
 window.LifeFocus = function lifeFocus({
-  reviewGoals,cycles,activeCycle,cycleWeek,compassLinks,disclosureRow,
+  areaAccent,goalAccent,reviewGoals,cycles,activeCycle,cycleWeek,compassLinks,disclosureRow,
   fromToday,showIdeal,defaultAreas,timeSnapshot,timeStats,timeBusy,timeFailure,duration,connections,state,now,data,stories,areas,plans,goals,goalIds,meta,reviewPeriod,adjacentReview,
   quarterPlan,quarterRate,progress,planId,esc,btn,link,I,cover,longdate,compact,
   drafts,draftsReadable,persistDrafts,run,scheduleIntentions,failedIntentions,change,undo,render,savePlanEdit,notify,
@@ -25,7 +25,7 @@ window.LifeFocus = function lifeFocus({
   const cycle=activeCycle(cycles(),date)
   const number=cycle&&cycleWeek(cycle,date)
   const options=cycle?.goals.flatMap(g=>g.tactics.filter(t=>t.weeks.includes(number)).map(t=>({
-    key:[cycle.id,cycle.start,number,t.id].join('/'),label:t.title,t
+    key:[cycle.id,cycle.start,number,t.id].join('/'),label:t.title,t,goal:g
   })))||[]
   function dailyScore(){
     const done=intentions.filter(x=>x.status==='Completed').length
@@ -260,7 +260,10 @@ window.LifeFocus = function lifeFocus({
       // Round-trip saved links, draft values and the originating goal without selectors.
       const linkKeys=isWeek?['goal','quarter','lesson','plan']:['goal','priority','plan']
       const hiddenLinks=linkKeys.map(k=>`<input type="hidden" name="${k+i}" value="${esc(x[k]||'')}">`).join('')
-      return `<div class="fw-slot">${moves}${text('title'+i,name,x.title||(isWeek&&i===list.length?state.rhPriority:''))}
+      const linkedGoal = options.find(o=>o.key===x.tacticLink)?.goal
+      const area = x.area || goals[x.goal]?.area || priorities.find(p=>p.id && p.id===x.priority)?.area || data.commitments?.[x.plan]?.plan?.area
+      const accent = linkedGoal ? goalAccent(linkedGoal) : areaAccent(area)
+      return `<div class="fw-slot"${accent}>${moves}${text('title'+i,name,x.title||(isWeek&&i===list.length?state.rhPriority:''))}
         ${isWeek?`<div class="le-pair">${pick('area'+i,'Life area',window.orderLifeAreas(areas).map(a=>[a,a]),x.area,'Optional')}${pick('status'+i,'Progress',statuses.filter(s=>s!=='Rescheduled').map(s=>[s,s]),x.status||'Unfinished','')}</div>`:''}
         ${isWeek?'':pick('tacticLink'+i,'Source',options.map(o=>[o.key,o.label]),x.tacticLink,'Independent',inline)}
         ${inline&&x.id&&canToggle(x)&&!draft?btn('fwToggle',

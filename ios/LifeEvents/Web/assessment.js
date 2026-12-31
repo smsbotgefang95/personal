@@ -184,6 +184,7 @@ window.LifeAssessment = (() => {
   const nav = (...items) => '<div class="la-nav">'+items.join('')+'</div>'
   const btn = (action,label,primary=false) =>
     `<button type="button" data-la="${esc(action)}" class="${primary?'le-go':'le-ghost'}">${esc(label)}</button>`
+  const areaName = a => `<span class="area-name"${window.lifeAreaAccent?.(a.journal)||''}>${esc(a.name)}</span>`
   const label = (name,zh='') => '<strong>'+esc(name)+'</strong>'+(zh?' <span lang="zh-Hans">'+esc(zh)+'</span>':'')
   const comment = (r,key) => `<label class="le-field la-field">
     <span>${label(prompts[key][0])} <small>Optional</small></span>
@@ -209,7 +210,7 @@ window.LifeAssessment = (() => {
     return title('My 12 life areas','Give each area its own score. A 10 means you’re fully satisfied at this stage of life, even if you have more goals.')+
       scaleGuide()+
       note('Choose N/A if an area doesn’t apply.')+
-      areas.map(a=>select('scores:'+a.id, r.scores[a.id], marks, label(a.name),a.question)).join('')
+      areas.map(a=>select('scores:'+a.id, r.scores[a.id], marks, '<strong>'+areaName(a)+'</strong>',a.question)).join('')
   }
   function dimensions(r, a) {
     const k = a.id
@@ -227,7 +228,7 @@ window.LifeAssessment = (() => {
       ['preserve','improve','release'].map(k=>comment(r,k)).join('')+
       `<h3>Quarterly priorities</h3><div class="la-picks">${applicable(r).map(a=>
         `<label><input type="checkbox" name="priorities" value="${a.id}" ${r.priorities.includes(a.id)?'checked':''}>
-          <span>${a.name}<small>${esc(r.priority[a.id])} priority</small></span></label>`).join('')}</div>`
+          <span>${areaName(a)}<small>${esc(r.priority[a.id])} priority</small></span></label>`).join('')}</div>`
   }
 
   // One sector per area. Unrated areas never get a zero-radius score.
@@ -258,8 +259,8 @@ window.LifeAssessment = (() => {
   const dimensionScores=(r,a)=>(r.dimensions[a.id]||[]).filter((_,i)=>a.dims[i])
   function summary(r,previous,ratingsOnly=false) {
     const values=applicable(r).flatMap(a=>dimensionScores(r,a))
-    const results = areas.map(({id,name},i)=>`<div class="la-result">
-      <small>${i+1}</small><span>${name}</span><b style="color:${scoreColor(r.scores[id])}">${score(r.scores[id])}</b>
+    const results = areas.map(({id,name,journal},i)=>`<div class="la-result">
+      <small>${i+1}</small>${areaName({name,journal})}<b style="color:${scoreColor(r.scores[id])}">${score(r.scores[id])}</b>
       ${previous?comparison(r.scores[id],previous.scores[id]):''}</div>`).join('')
     const insights = []
     const ranked = applicable(r).sort((a,b)=>r.scores[b.id]-r.scores[a.id])
@@ -287,7 +288,7 @@ window.LifeAssessment = (() => {
       (full(r)?'<h3>Dimension details</h3>'+applicable(r).map(a=>{
         const k=a.id
         const mean=avg(dimensionScores(r,a))
-        return `<details class="la-key"><summary>${a.name} · <span class="la-detail-score" style="color:${scoreColor(r.scores[k])}">${score(r.scores[k])}/10</span></summary>
+        return `<details class="la-key"><summary>${areaName(a)} · <span class="la-detail-score" style="color:${scoreColor(r.scores[k])}">${score(r.scores[k])}/10</span></summary>
           <p class="la-note">Average <span style="color:${scoreColor(Number(mean))}">${mean}</span> · Alignment <span style="color:${scoreColor(r.alignment[k])}">${score(r.alignment[k])}</span> · ${esc(r.progress[k])} · ${esc(r.priority[k])} priority</p>
           ${a.dims.map((d,i)=>!d?'':`<div class="la-line"><span>${d.name} <span lang="zh-Hans">${d.zh}</span></span><span class="la-detail-score" style="color:${scoreColor(r.dimensions[k][i])}">${score(r.dimensions[k][i])}</span></div>`).join('')}</details>`
       }).join(''):'')+

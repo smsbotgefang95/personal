@@ -9443,10 +9443,13 @@ for(const phone of [true,false]) test('12-week plans keep cycles and tactic sche
   assert.match(select('.tw-plan').textContent,/Business Goal(?! \d)/)
   await click('twGoal',id)
   assert.equal(select('#tw-form select').value,'Business')
+  assert.equal(select('#tw-form [name=area]').options.length,13)
+  field('area','Intellectual')
   field('goalType','Personal')
   await click('twSave')
   assert.match(select('.tw-plan').textContent,/Personal Goal(?! \d)/)
   await click('twTactic',id)
+  assert.equal(goal().area,'Intellectual')
   field('title','Read after breakfast')
   assert.equal(select('#tw-form [name=frequency], #tw-form [name=count], #tw-form [name=all]'),null)
   assert.equal(select('#tw-form').querySelectorAll('[name=week][type=checkbox]').length,12)
@@ -9477,6 +9480,7 @@ for(const phone of [true,false]) test('12-week plans keep cycles and tactic sche
   assert.match(select('.tw-plan').textContent,/Read <more>/)
   assert.doesNotMatch(select('.tw-plan').textContent,/measurement|scorecard/i)
   await click('twGoal',id)
+  assert.equal(select('#tw-form [name=area]').value,'Intellectual')
   field('title','Discard')
   await click('back')
   assert.equal(goal().title,'Read <more>')
@@ -9744,7 +9748,7 @@ for(const phone of [true,false])test('12-Week Review scores, reflections, outcom
     d.twelveWeekPlans={
       [old]:{id:old,start:balanceDate(150),goals:[]},
       [id]:{id,start:balanceDate(14),goals:[
-        {id:'one',title:'Read <more>',tactics:[task('a',[1,2,4],[1,2]),task('b',[1])]},
+        {id:'one',area:'Intellectual',title:'Read <more>',tactics:[task('a',[1,2,4],[1,2]),task('b',[1])]},
         {id:'two',title:'Art',tactics:[task('c',[4])]}
       ]}
     }
@@ -9810,6 +9814,7 @@ for(const phone of [true,false])test('12-Week Review scores, reflections, outcom
   assert.equal(added.goals.length,1)
   const g=added.goals[0]
   assert.notEqual(g.id,'one')
+  assert.equal(g.area,'Intellectual')
   assert.equal(g.title,'Read <more>')
   assert.equal(g.tactics.length,1)
   assert.notEqual(g.tactics[0].id,'a')
@@ -9843,6 +9848,10 @@ test('Today tactic goal numbering '+phone+' '+multiple,async t=>{
   assert.equal(quarter.querySelector('ol'),null)
   assert.deepEqual(Array.from(quarter.querySelectorAll('p'),p=>p.textContent),multiple?['Home','Work']:['Work'])
   assert.equal(select('.ws-goal small').textContent,'Business Goal')
+  assert.equal(select('.ws-goal').style.getPropertyValue('--area-accent'),'#4d6eb1')
+  if(multiple)assert.equal(quarter.querySelector('.td-quarter-goal').hasAttribute('data-area-accent'),false)
+  await remote(d=>{d.twelveWeekPlans[id].goals.at(-1).area='Health'})
+  assert.equal(select('.ws-goal').style.getPropertyValue('--area-accent'),'#4da888')
 })
 
 for(const phone of [true,false])test('Today uses the active week and shares completion without copying tasks '+phone,async t=>{

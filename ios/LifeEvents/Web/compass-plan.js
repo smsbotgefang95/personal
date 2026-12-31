@@ -189,7 +189,8 @@ window.CompassPlan = (() => {
     const generated = new Set()
     function priorityText(id) {
       const score = record?.scores?.[id]
-      return esc(lookup(id)?.name || id) + (typeof score === 'number' ? ` · ${score}/10` : '')
+      const area = lookup(id)
+      return `<span class="area-name"${window.lifeAreaAccent?.(area?.journal)||''}>${esc(area?.name || id)}</span>` + (typeof score === 'number' ? ` · ${score}/10` : '')
     }
     function direction(id) {
       const goal = goals.find(g=>g.id===id)
