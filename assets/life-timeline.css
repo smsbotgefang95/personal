@@ -4660,7 +4660,7 @@ body {
 
 .lw-modes {display:flex;padding:3px;border-radius:12px;background:#81999422;margin:0 auto 8px;max-width:360px}
 #le-journal .lw-modes button {flex:1;min-height:38px;border-radius:10px;font:600 14px system-ui, sans-serif;color:inherit}
-#le-journal .lw-modes button[aria-pressed=true] {background:#245e58;color:white}
+#le-journal .lw-modes button[aria-pressed=true] {background:var(--tangerine);color:white}
 .lw-options {display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap}
 .lw[data-mode=all] .lw-scroll {overflow:clip;max-height:none;padding:7px 4px}
 .lw[data-mode=all] .lw-grid {height:var(--life-height);grid-template-rows:16px repeat(90,minmax(0,1fr))}
