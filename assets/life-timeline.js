@@ -14734,36 +14734,43 @@ window.CompassFlow = (() => {
     const visible = all.filter(a=>!state.filterArea || a.area===state.filterArea)
     const key = defaultAreas.map(area=>{
       const count = all.filter(a=>a.area===area).length
-      return btn('ycFilter','<i style="background:'+activityColor(area)+'"></i>'+esc(area)+' <b>'+count+'</b>',
+      return btn('ycFilter',areaSymbol(areaArt.get(area),16)+esc(area)+' <span>'+count+'</span>',
         'yc-key',area,'aria-pressed="'+(area===state.filterArea)+'"')
     }).join('')
-    const pad = n=>String(n).padStart(2,'0')
-    const weekdays = ['Su','Mo','Tu','We','Th','Fr','Sa']
+    const rowDays = 35
+    const weekdays = ['Mo','Tu','We','Th','Fr','Sa','Su']
+    const isWeekend = column => column%7>=5
     const header = '<div class="yc-row yc-head"><strong>'+year+'</strong>'+
-      Array.from({length:37},(_,i)=>'<span>'+weekdays[i%7]+'</span>').join('')+'</div>'
-    const rows = Array.from({length:12},(_,m)=>{
-      const first = new Date(year,m,1)
-      const offset = first.getDay(), days = new Date(year,m+1,0).getDate()
-      const month = first.toLocaleString('en-US',{month:'short'})
-      const prefix = year+'-'+pad(m+1)+'-'
-      const cells = Array.from({length:days},(_,i)=>{
-        const date = prefix+pad(i+1)
-        const weekend = [0,6].includes((offset+i)%7)
-        return btn('ycAdd',i+1,'yc-day'+(weekend?' yc-weekend':''),date,
+      Array.from({length:rowDays},(_,i)=>'<span>'+weekdays[i%7]+'</span>').join('')+'</div>'
+    const jan = year+'-01-01'
+    const lead = (new Date(jan).getUTCDay()+6)%7
+    const total = 1+(Date.parse(year+'-12-31')-Date.parse(jan))/86400000
+    const months = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')
+    const monthName = date=>months[Number(date.slice(5,7))-1]
+    const rows = Array.from({length:Math.ceil((lead+total)/rowDays)},(_,row)=>{
+      const offset = row===0 ? lead : 0
+      const start = row*rowDays-lead+offset
+      const days = Math.min(rowDays-offset,total-start)
+      const dates = Array.from({length:days},(_,i)=>cycleDate(jan,start+i))
+      const month = monthName(dates[0])
+      const cells = dates.map((date,i)=>{
+        const day = Number(date.slice(-2))
+        const label = day===1 ? '<small>'+monthName(date)+'</small>1' : day
+        return btn('ycAdd',label,'yc-day'+(isWeekend(offset+i)?' yc-weekend':''),date,
           'aria-label="Add activity on '+date+'" style="grid-column:'+(offset+i+2)+'"'+
           (today()===date?' aria-current="date"':''))
       }).join('')
       const lanes = []
-      const blocks = visible.filter(a=>a.start<=prefix+days && a.end>=prefix+'01').map(a=>{
-        const from = a.start.startsWith(prefix)?Number(a.start.slice(-2)):1
-        const to = a.end.startsWith(prefix)?Number(a.end.slice(-2)):days
+      const blocks = visible.filter(a=>a.start<=dates.at(-1) && a.end>=dates[0]).map(a=>{
+        const from = a.start<=dates[0]?1:dates.indexOf(a.start)+1
+        const to = a.end>=dates.at(-1)?days:dates.indexOf(a.end)+1
         let lane = lanes.findIndex(last=>last<from)
         if(lane<0) lane=lanes.length
         lanes[lane]=to
         const label=esc(a.title+' · '+a.area+' · '+a.start+' – '+a.end)
         return btn('ycEdit',esc(a.title),'yc-block',a.id,
           'aria-label="'+label+'" title="'+label+'" style="background:'+activityColor(a.area)+
-          ';color:'+(['Character','Emotional'].includes(a.area)?'white':'black')+';grid-column:'+(offset+from+1)+' / span '+(to-from+1)+';grid-row:'+(lane+2)+'"')
+          ';grid-column:'+(offset+from+1)+' / span '+(to-from+1)+';grid-row:'+(lane+2)+'"')
       }).join('')
       return '<div class="yc-row"><strong>'+month+'</strong>'+cells+blocks+'</div>'
     }).join('')
