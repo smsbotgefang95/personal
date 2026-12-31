@@ -39,7 +39,7 @@
   gap:6px;
 }
 #le-journal .cp-view .cp-muted {color:var(--body); font:var(--reading-font);}
-#le-journal .cp-view .cp-task {font-size:16px; font-weight:560;}
+#le-journal .cp-view .cp-task {font-size:var(--reading-size); font-weight:560;}
 #le-journal .cp-view .cp-chip {background:var(--shade); color:var(--pine); padding:5px 10px; font-size:12px; font-weight:600; border-radius:99px;}
 #le-journal .cp-view .cp-note {color:var(--body); background:var(--dusk); padding:8px 10px; border-radius:9px;}
 #le-journal .cp-view dl {margin:0 0 8px;}

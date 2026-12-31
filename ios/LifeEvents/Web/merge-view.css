@@ -73,7 +73,7 @@
   align-items: baseline;
   gap: 7px;
   color: var(--pine);
-  font-size: 14px;
+  font-size: var(--reading-size);
   font-weight: 550;
   line-height: 1.35;
 }

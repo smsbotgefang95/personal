@@ -21,8 +21,8 @@
   --dusk: light-dark(#faf2e0, #1a2932);
   --sky: light-dark(#fff9ec, #202f38);
   --book: var(--sans);
-  --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', system-ui, sans-serif;
-  --reading-size: 16px;
+  --sans: "Times New Roman", "Songti SC", "Life Song", serif;
+  --reading-size: 17px;
   --reading-font: 400 var(--reading-size)/1.6 var(--sans);
   --page-size: 26px;
   --section-size: 24px;
@@ -30,8 +30,8 @@
   --control-size: 15px;
   --meta-size: 13px;
   --gutter: clamp(20px, 3.5cqw, 36px);
-  --title: Baskerville, Georgia, "Songti SC", "Life Song", serif;
-  --goal-face: Georgia, "Songti SC", "Life Song", serif;
+  --title: var(--sans);
+  --goal-face: var(--sans);
   --radius: 15px;
   position: relative;
   isolation: isolate;
@@ -2070,7 +2070,7 @@ body {
 #le-journal .review-goals li + li { margin-top:8px }
 #le-journal .review-goals li > span:last-child { font:400 var(--reading-size)/1.45 var(--sans); color:var(--ink) }
 #le-journal .review-goals li b {
-  text-align:center; border-radius:50%; font:600 12px/21px system-ui;
+  text-align:center; border-radius:50%; font:600 12px/21px "Times New Roman", "Songti SC", "Life Song", serif;
   background:color-mix(in srgb,var(--accent) 14%,transparent); align-self:start;
 }
 #le-journal .review-goals li[data-area-accent] b {
@@ -2751,7 +2751,7 @@ body {
 .le-media button { position:relative; min-height:84px; overflow:hidden; border:0; padding:0; border-radius:14px; background:rgba(128,128,128,.16); cursor:pointer }
 .le-media img:not([hidden]) { display:block; width:100%; max-height:380px; object-fit:contain }
 .le-media span:empty { display:none }
-.le-media span { position:absolute; left:8px; bottom:8px; color:white; background:#141414bf; font:500 12px/1.4 system-ui; border-radius:10px; padding:3px 8px }
+.le-media span { position:absolute; left:8px; bottom:8px; color:white; background:#141414bf; font:500 12px/1.4 "Times New Roman", "Songti SC", "Life Song", serif; border-radius:10px; padding:3px 8px }
 #le-journal .pv-page, #le-journal .pv-summary { overflow-wrap:anywhere; min-width:0 }
 #le-journal .pv-page .le-link, #le-journal .pv-summary .le-link { max-width:100%; white-space:normal; text-align:left; padding-block:9px }
 #le-journal .pv-page .lc-box { display:grid; gap:10px; grid-template-columns:minmax(0,1fr) }
@@ -2774,7 +2774,7 @@ body {
 #le-journal .pv-core-title { display:block }
 #le-journal .pv-core-title .pv-initial { color:var(--pine); vertical-align:-10px; margin-right:-4px; overflow:visible }
 #le-journal .pv-core-title .pv-narrow { margin-right:-9px }
-#le-journal .pv-core-title .pv-initial text { font:italic 600 27px Baskerville, Georgia, serif }
+#le-journal .pv-core-title .pv-initial text { font:italic 600 27px var(--title) }
 #le-journal .pv-item p { margin:4px 0 0; font:var(--reading-font); color:var(--body) }
 #le-journal .pv-summary { margin-block:12px; border-left:4px solid var(--gold) }
 #le-journal .pv-page .fw-choice { display:flex; gap:10px; align-items:center; padding-block:9px }
@@ -2816,7 +2816,7 @@ body {
   border: 1px solid var(--section-heading);
   background: var(--shade);
   color: var(--pine);
-  font: 650 14px/1.4 system-ui;
+  font: 650 14px/1.4 "Times New Roman", "Songti SC", "Life Song", serif;
   max-width: 100%;
   overflow-wrap: anywhere;
   white-space: normal;
@@ -3551,7 +3551,7 @@ body {
 #le-journal[data-page-editor] .page-extras button,
 #le-journal .page-capture button { color:var(--pine); background:var(--shade); padding:10px; margin:4px; border-radius:14px }
 #le-journal .page-capture { background:var(--paper); color:var(--ink); padding:22px; width:min(400px,90vw); border:none; border-radius:22px; margin:auto }
-#le-journal .page-capture p { font-size:14px; margin:10px 0 }
+#le-journal .page-capture p { font-size:var(--reading-size); margin:10px 0 }
 #le-journal .page-capture video { width:100%; max-height:45vh }
 #le-journal .page-capture::backdrop { background:#0005 }
 @media(max-width:800px) {
@@ -3602,7 +3602,7 @@ body {
 #le-journal .page-previews .le-preview .le-unlink {
   position:absolute; top:0; right:0; width:44px; height:44px; min-height:0; padding:0;
   border:7px solid transparent; border-radius:50%; background:#141414bf padding-box;
-  font:500 22px/30px system-ui; color:white; text-align:center;
+  font:500 22px/30px "Times New Roman", "Songti SC", "Life Song", serif; color:white; text-align:center;
 }
 
 /* Keep each daily prompt closer to its answers than to the previous group. */
@@ -4279,7 +4279,7 @@ body {
 .lc-rem-row { display:flex; align-items:center; gap:12px; min-height:44px; padding:2px 0 }
 .lc-rem-row + .lc-rem-row { border-top:1px solid var(--edge) }
 .lc-rem-row > div { flex:1; min-width:0; overflow-wrap:anywhere; line-height:1.35; padding:4px 0 }
-.lc-rem-row strong { font-size:16px; font-weight:400 }
+.lc-rem-row strong { font-size:var(--reading-size); font-weight:400 }
 .lc-rem-row small { display:block; font-size:13px; color:var(--sub); margin-top:2px }
 .lc-rem-row > div > .le-link { flex-basis:100% }
 @container (min-width:560px) {
@@ -4381,7 +4381,7 @@ body {
 .le-story .le-timeline-photo > [data-media] { display:block }
 #le-journal .le-story .le-media .le-remove-photo {
   position:absolute; top:8px; right:8px; width:30px; height:30px;
-  border-radius:50%; background:#151515bf; color:white; font:22px/30px system-ui;
+  border-radius:50%; background:#151515bf; color:white; font:22px/30px "Times New Roman", "Songti SC", "Life Song", serif;
 }
 #le-journal .le-story .le-media .le-remove-photo:is(:hover,:focus-visible) { background:#a53021 }
 @media (pointer:coarse) {
@@ -4432,7 +4432,7 @@ body {
     color: var(--ink);
     font-size: 21px;
   }
-  & section > p { margin: 0; padding: 16px 20px; color: var(--sub); font-size: 15px }
+  & section > p { margin: 0; padding: 16px 20px; color: var(--sub); font-size: var(--reading-size) }
   & .dr-wish { margin: 0 14px; padding: 10px 0; overflow-wrap: anywhere }
   & .dr-wish:last-child { border-bottom: none }
   & .dr-wish-heading { align-items: center }
@@ -4514,15 +4514,15 @@ body {
 .lw {min-width:0;max-width:100%;padding:12px}
 .lw .le-link {display:flex;white-space:normal;overflow-wrap:anywhere}
 .lw-scroll {overflow:auto;max-height:62vh;border-radius:12px;border:1px solid #8885}
-.lw-grid {display:grid;grid-template-columns:36px repeat(52, minmax(16px,1fr));gap:2px;font:11px/22px system-ui;text-align:center;padding:6px;width:100%;box-sizing:border-box}
+.lw-grid {display:grid;grid-template-columns:36px repeat(52, minmax(16px,1fr));gap:2px;font:11px/22px "Times New Roman", "Songti SC", "Life Song", serif;text-align:center;padding:6px;width:100%;box-sizing:border-box}
 .lw-grid :is(span,b) {position:sticky;top:0;background:Canvas;color:CanvasText;z-index:1}
 .lw-grid b {left:0;top:auto}
 .lw-grid b:first-child {top:0;z-index:2}
 .lw-half {display:contents}
 .lw-half + .lw-half > :nth-child(-n+53) {display:none}
-#le-journal .lw-grid .lw-cell {display:grid;place-items:center;aspect-ratio:1;width:100%;height:auto;min-width:0;min-height:0;padding:0;border:1px solid #8886;border-radius:3px;background:#9991;color:#302241;text-shadow:0 0 2px white;font:10px/1 system-ui}
+#le-journal .lw-grid .lw-cell {display:grid;place-items:center;aspect-ratio:1;width:100%;height:auto;min-width:0;min-height:0;padding:0;border:1px solid #8886;border-radius:3px;background:#9991;color:#302241;text-shadow:0 0 2px white;font:10px/1 "Times New Roman", "Songti SC", "Life Song", serif}
 .lw-cell:is(:hover,:focus-visible,[aria-current]) {outline:2px solid #9461ca;outline-offset:-1px}
-.lw-dialog {width:min(390px,92vw);box-sizing:border-box;padding:22px;background:Canvas;color:CanvasText;border:0;border-radius:20px;font:16px/1.5 system-ui}
+.lw-dialog {width:min(390px,92vw);box-sizing:border-box;padding:22px;background:Canvas;color:CanvasText;border:0;border-radius:20px;font:17px/1.5 "Times New Roman", "Songti SC", "Life Song", serif}
 .lw-dialog::backdrop {background:#25193666}
 .lw-dialog h2 {margin:0 0 12px}
 .lw-dialog button,.lw-dialog input,.lw-dialog textarea {font:inherit;color:inherit;border-radius:9px;background:transparent;border:1px solid #8886;padding:6px}
@@ -4546,7 +4546,7 @@ body {
 .lw-chart:has(.lw-label) {--rail:clamp(104px,24%,190px);padding-right:var(--rail)}
 .lw[data-mode=all] .lw-scroll .lw-chart {width:100%}
 .lw-lines {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
-#le-journal .lw-chart .lw-label {position:absolute;right:0;width:calc(var(--rail) - 16px);padding:5px 8px;text-align:left;white-space:normal;overflow-wrap:anywhere;border:0;border-left:3px solid var(--ink);border-radius:0 6px 6px 0;color:var(--ink);background:color-mix(in srgb,var(--ink) 8%,white);font:600 13px/1.3 system-ui}
+#le-journal .lw-chart .lw-label {position:absolute;right:0;width:calc(var(--rail) - 16px);padding:5px 8px;text-align:left;white-space:normal;overflow-wrap:anywhere;border:0;border-left:3px solid var(--ink);border-radius:0 6px 6px 0;color:var(--ink);background:color-mix(in srgb,var(--ink) 8%,white);font:600 13px/1.3 "Times New Roman", "Songti SC", "Life Song", serif}
 @media(max-width:600px){#le-journal .lw-chart .lw-label {font-size:11px;padding:4px}}
 .lw[data-mode=all] .lw-scroll .lw-grid span {white-space:nowrap;width:max-content;justify-self:center;overflow:visible;line-height:14px}
 .lw[data-mode=all] .lw-scroll .lw-grid b:not(:first-child) {height:0;line-height:0;align-self:center}
@@ -4583,7 +4583,7 @@ body {
 }
 
 .lw-modes {display:flex;padding:3px;border-radius:12px;background:#81999422;margin:0 auto 8px;max-width:360px}
-#le-journal .lw-modes button {flex:1;min-height:38px;border-radius:10px;font:600 14px system-ui;color:inherit}
+#le-journal .lw-modes button {flex:1;min-height:38px;border-radius:10px;font:600 14px "Times New Roman", "Songti SC", "Life Song", serif;color:inherit}
 #le-journal .lw-modes button[aria-pressed=true] {background:#245e58;color:white}
 .lw-options {display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap}
 .lw[data-mode=all] .lw-scroll {overflow:clip;max-height:none;padding:7px 4px}
@@ -4718,7 +4718,7 @@ body {
 #le-journal .review-goals li > span:last-child,
 #le-journal .ws-goal h3 {
   font-family:var(--goal-face) !important;
-  font-size:17px !important;
+  font-size:var(--reading-size) !important;
   font-weight:400 !important;
 }
 #le-journal small[data-goal-type] {
@@ -4726,4 +4726,15 @@ body {
   font-size:14px !important;
   font-weight:600 !important;
   letter-spacing:.35px;
+}
+
+/* Text entry includes search and inline editors. Title editors, date pickers
+   and action controls keep their own type sizes. */
+#le-journal :is(textarea, [contenteditable="true"], [contenteditable="plaintext-only"],
+  input:not([type]), input:is([type=text],[type=search],[type=email],[type=url],
+    [type=tel],[type=number],[type=password])
+):not(#le-editor input[name=title], .le-title-rename input, h1 *, h2 *, h3 *, h4 *,
+  .le-picker *, .le-date-only *, [data-page=date] *, #dr-year, [name=year]) {
+  font-family:var(--sans) !important;
+  font-size:var(--reading-size) !important;
 }

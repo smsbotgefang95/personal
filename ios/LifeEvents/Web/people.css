@@ -13,12 +13,7 @@
   gap: 8px;
   color: var(--lp-text);
   font:
-    14px/1.45 -apple-system,
-    BlinkMacSystemFont,
-    'Segoe UI',
-    'PingFang SC',
-    system-ui,
-    sans-serif;
+    14px/1.45 "Times New Roman", "Songti SC", "Life Song", serif;
 }
 .lp-picker > label {
   font-size: 13px;
@@ -62,7 +57,7 @@
   height: 34px;
   border: 0;
   border-radius: 50%;
-  font: 400 21px/1 system-ui;
+  font: 400 21px/1 "Times New Roman", "Songti SC", "Life Song", serif;
 }
 :is(#le-journal, body) .lp-picker button:where(:not(.lp-inline button)):hover {
   background: color-mix(in srgb, var(--lp-accent) 11%, transparent);
@@ -161,7 +156,7 @@
   font-size: 21px;
 }
 :is(#le-person-hint, #le-tag-hint, #le-area-hint) {
-  font-size: 13px;
+  font-size: var(--reading-size, 17px);
   color: var(--lp-muted);
 }
 @media (max-width: 759px), (pointer: coarse) {
@@ -221,7 +216,7 @@
   border-radius: 10px;
   background: var(--lp-tint);
   color: var(--lp-accent);
-  font: 600 15px system-ui;
+  font: 600 15px "Times New Roman", "Songti SC", "Life Song", serif;
 }
 body:has(.lp-browser[open]) { overflow: hidden }
 dialog.lp-browser {
@@ -242,7 +237,7 @@ dialog.lp-browser {
   padding: 20px;
   border: none;
   border-radius: 20px;
-  font: var(--reading-font, 400 16px/1.6 system-ui);
+  font: var(--reading-font, 400 17px/1.6 "Times New Roman", "Songti SC", "Life Song", serif);
   overflow: hidden;
 }
 .lp-browser[open] { display: grid; grid-template-rows: auto auto auto minmax(0,1fr); gap: 12px }
@@ -353,7 +348,7 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
   --accent: var(--pine, #e56712);
   --tint: var(--shade, light-dark(#fdefe7,#242421));
   --line: light-dark(#dce6e0,#41514c);
-  font: var(--reading-font, 400 16px/1.6 system-ui);
+  font: var(--reading-font, 400 17px/1.6 "Times New Roman", "Songti SC", "Life Song", serif);
 }
 /* Keep search and the area list within the journal's single scroll view. */
 .tm-browse .lp-browser { --search-height: 64px }
@@ -369,7 +364,7 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
 #le-journal .tm-popular summary {
   cursor: pointer;
   color: var(--body);
-  font: 600 14px/1.4 system-ui;
+  font: 600 14px/1.4 "Times New Roman", "Songti SC", "Life Song", serif;
   padding: 7px 0;
   width: fit-content;
 }
@@ -437,7 +432,7 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
   justify-content: flex-start;
   gap: 7px;
   color: var(--area,var(--accent));
-  font: 700 17px/1.4 system-ui;
+  font: 700 17px/1.4 "Times New Roman", "Songti SC", "Life Song", serif;
   letter-spacing: normal;
 }
 #le-journal .tm-browse .tm-areas button {
@@ -506,7 +501,7 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
   border-radius: 7px;
   background: var(--ink);
   color: var(--paper);
-  font: 500 12px/1.4 system-ui;
+  font: 500 12px/1.4 "Times New Roman", "Songti SC", "Life Song", serif;
   pointer-events: none;
 }
 .tm-browse .lp-parent[data-usage]::after { left: 0; right: auto }
@@ -652,7 +647,7 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
   font: 550 14px var(--sans); border-radius: 9px;
 }
 .people-recent { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,200px),1fr)); gap: 10px }
-.people-actions strong { margin-right: auto; color: var(--ink) }
+.people-actions strong { font-size:14px; margin-right: auto; color: var(--ink) }
 .people-preview { scroll-margin-top: 144px }
 #le-journal #le-directory .le-person-row { grid-template-columns: minmax(0,1fr) auto auto; gap: 4px }
 #le-directory .le-bubble img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover }
@@ -665,7 +660,7 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
 }
 .people-preview {
   grid-column:1/-1; background:var(--soft); padding:12px; border-radius:12px;
-  margin:0 0 10px; font: 14px/1.45 var(--sans); overflow-wrap:anywhere;
+  margin:0 0 10px; font: var(--reading-size)/1.45 var(--sans); overflow-wrap:anywhere;
 }
 .people-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:10px }
 #le-journal .people-actions button, .people-photo {
@@ -699,4 +694,9 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
 @media (max-width: 640px) {
   .lp-browser .lp-frequent > div { flex-wrap: nowrap }
   .lp-browser .lp-frequent button { flex: none; white-space: nowrap }
+}
+
+.lp-picker input:is(:not([type]),[type=text],[type=search]), .lp-browser input[type=search] {
+  font-size:var(--reading-size, 17px) !important;
+  font-family:inherit;
 }

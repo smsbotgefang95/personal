@@ -9,8 +9,7 @@ body {
   flex-direction: column;
   color: var(--web-fg);
   font:
-    16px/1.5 system-ui,
-    sans-serif;
+    17px/1.5 "Times New Roman", "Songti SC", "Life Song", serif;
 }
 body [hidden],
 #le-journal[hidden] {
@@ -134,7 +133,7 @@ body [hidden],
 .web-pad h1,
 #web-conflict h2 {
   font:
-    600 26px/1.16 Baskerville, Georgia, "Songti SC", "Life Song", serif; letter-spacing:-.45px;
+    600 26px/1.16 "Times New Roman", "Songti SC", "Life Song", serif; letter-spacing:-.45px;
   margin: 0;
 }
 #web-conflict h2 { font-size:24px }
@@ -152,7 +151,7 @@ body [hidden],
 .web-actions button {
   background: transparent;
   color: var(--web-pine);
-  font: 500 15px system-ui;
+  font: 500 15px "Times New Roman", "Songti SC", "Life Song", serif;
   border: 1px solid var(--web-edge);
   min-height: 42px;
   border-radius: 28px;
@@ -270,7 +269,7 @@ body [hidden],
   background: #176555;
   color: white;
   cursor: pointer;
-  font: 600 13px system-ui;
+  font: 600 13px "Times New Roman", "Songti SC", "Life Song", serif;
 }
 body:has(#le-journal[hidden]) #web-save-text { display:none }
 #le-journal .le-story-heading:has(+ [data-timeline-body]) {
@@ -423,7 +422,7 @@ body:has(#le-journal[hidden]) #web-save-text { display:none }
     content: "Settings";
     display: block;
     color: #357064;
-    font: 700 11px/1.5 system-ui, sans-serif;
+    font: 700 11px/1.5 "Times New Roman", "Songti SC", "Life Song", serif;
     letter-spacing: .16em;
     text-transform: uppercase;
     margin-bottom: 5px;
