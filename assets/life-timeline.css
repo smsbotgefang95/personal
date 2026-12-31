@@ -4404,6 +4404,44 @@ body {
 #le-journal .yc-item span { flex:1 1 180px; overflow-wrap:anywhere }
 #le-journal .yc-item small { color:var(--body) }
 
+/* Life in weeks */
+.lw {min-width:0;max-width:100%;padding:12px}
+.lw .le-link {display:flex;white-space:normal;overflow-wrap:anywhere}
+.lw-scroll {overflow:auto;max-height:62vh;border-radius:12px;border:1px solid #8885}
+.lw-grid {display:grid;grid-template-columns:36px repeat(52, minmax(16px,1fr));gap:2px;font:11px/22px system-ui;text-align:center;padding:6px;width:100%;box-sizing:border-box}
+.lw-grid :is(span,b) {position:sticky;top:0;background:Canvas;color:CanvasText;z-index:1}
+.lw-grid b {left:0;top:auto}
+.lw-grid b:first-child {top:0;z-index:2}
+#le-journal .lw-grid .lw-cell {display:grid;place-items:center;aspect-ratio:1;width:100%;height:auto;min-width:0;min-height:0;padding:0;border:1px solid #8886;border-radius:3px;background:#9991;color:#302241;text-shadow:0 0 2px white;font:10px/1 system-ui}
+.lw-cell:is(:hover,:focus-visible,[aria-current]) {outline:2px solid #9461ca;outline-offset:-1px}
+.lw-dialog {width:min(390px,92vw);box-sizing:border-box;padding:22px;background:Canvas;color:CanvasText;border:0;border-radius:20px;font:16px/1.5 system-ui}
+.lw-dialog::backdrop {background:#25193666}
+.lw-dialog h2 {margin:0 0 12px}
+.lw-dialog button,.lw-dialog input,.lw-dialog textarea {font:inherit;color:inherit;border-radius:9px;background:transparent;border:1px solid #8886;padding:6px}
+.lw-dialog label {display:block;margin:12px 0}
+.lw-dialog textarea {display:block;width:100%;box-sizing:border-box}
+.lw-dialog input[type=number] {width:3.5em}
+.lw-dialog input[type=color] {vertical-align:middle;height:40px}
+.lw-dialog footer,.lw-palette {display:flex;gap:6px;justify-content:flex-end;margin-top:16px}
+.lw-palette button {flex:1;aspect-ratio:1}
+.lw-dialog [aria-pressed=true] {outline:2px solid currentColor;outline-offset:1px}
+.lw-dialog footer button {padding:8px 18px}
+.lw-dialog footer button:last-child {background:#70429a;color:white}
+.lw-scroll {margin-top:10px}
+#lw-fit:checked ~ .lw-scroll .lw-grid {width:100%;grid-template-columns:24px repeat(52,minmax(0,1fr));gap:1px;line-height:1;font-size:9px;padding:2px}
+#lw-fit:checked ~ .lw-scroll .lw-grid b:not(:first-child):not(:nth-child(265n + 54)) {font-size:0}
+#lw-fit:checked ~ .lw-scroll .lw-grid span:not(:nth-child(10n + 1)):not(:nth-child(2)) {font-size:0}
+#le-journal #lw-fit:checked ~ .lw-scroll .lw-cell {border-radius:1px;font-size:6px;overflow:hidden}
+
+.lw-chart {position:relative;width:max(976px,100%);box-sizing:border-box}
+.lw-chart:has(.lw-label) {--rail:clamp(104px,24%,190px);padding-right:var(--rail)}
+#lw-fit:checked ~ .lw-scroll .lw-chart {width:100%}
+.lw-lines {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+#le-journal .lw-chart .lw-label {position:absolute;right:0;width:calc(var(--rail) - 16px);padding:5px 8px;text-align:left;white-space:normal;overflow-wrap:anywhere;border:0;border-left:3px solid var(--ink);border-radius:0 6px 6px 0;color:var(--ink);background:color-mix(in srgb,var(--ink) 8%,white);font:600 13px/1.3 system-ui}
+@media(max-width:600px){#le-journal .lw-chart .lw-label {font-size:11px;padding:4px}}
+#lw-fit:checked ~ .lw-scroll .lw-grid span {white-space:nowrap;width:max-content;justify-self:center;overflow:visible;line-height:14px}
+#lw-fit:checked ~ .lw-scroll .lw-grid b:not(:first-child) {height:0;line-height:0;align-self:center}
+
 #le-journal .lm-tools {
   display: flex;
   align-items: center;

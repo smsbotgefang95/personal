@@ -588,6 +588,11 @@ const Journal = (() => {
         if (p.id.startsWith('focus:')) {
           check(validDate(p.id.slice(6)) && validDate(v.date) && Array.isArray(v.history) &&
             Array.isArray(v.items) && v.items.length<=3 && v.items.every(x=>typeof x==='string'))
+        } else if(p.id==='lifeWeeks'){
+          check((v.birth===''||validDate(v.birth)) && Array.isArray(v.colors) && v.colors.length<=4680 &&
+            v.colors.every(c=>typeof c==='string' && (c===''||/^#[0-9a-f]{6}$/i.test(c))) &&
+            v.events && !Array.isArray(v.events) && typeof v.events==='object' &&
+            Object.entries(v.events).every(([k,t])=>/^(0|[1-9]\d*)$/.test(k) && +k<4680 && typeof t==='string' && t.length<=2000))
         } else check(p.id.startsWith('defer:') && (v.until==='' || validDate(v.until)))
         const other = data.dashboardSettings?.[p.id] ?? null
         if (!equal(other,p.before) && !equal(other,v)) clash(index,p,null,other,v)
@@ -15656,7 +15661,7 @@ ${esc(earlier)}</textarea></label>
     today: weeklyScore, dashboard: lifeDashboard, reviews: lifeDashboard, dashSection: lifeDashboard,
     sync: syncView,
     edit: create,
-    timeline,
+    timeline, lifeWeeks,
     areas: areaView,
     people: directory,
     merge: mergePeople,
@@ -16182,6 +16187,147 @@ ${esc(earlier)}</textarea></label>
     return `<section class="le-flash"><div class="le-split"><div class="le-row le-rhead">${I('clock', 17)}Looking back</div><div class="le-when">${controls}</div></div>${art}<div class="le-caption"><div class="le-kicker">${esc(displayDate(x))}</div>${title}${more}</div></section>`
   }
   let timelineDay
+  const weekData = () => replica.view.data.dashboardSettings?.lifeWeeks ?? null
+  const weekLabel = n => 'Age '+Math.floor(n/52)+' · Week '+(n%52+1)
+  // Anchor each row to a birthday. Week 52 includes the remaining day or two.
+  function weekDates(birth,n) {
+    if(!birth)return ''
+    const start = i => {
+      const year=Number(birth.slice(0,4))+Math.floor(i/52)
+      const d=new Date(year+birth.slice(4)+'T00:00:00Z')
+      if(birth.endsWith('02-29') && d.getUTCMonth()===2)d.setUTCDate(0)
+      return d.getTime()+i%52*7*86400000
+    }
+    const iso=t=>new Date(t).toISOString().slice(0,10)
+    return [iso(start(n)),iso(start(n+1)-86400000)]
+  }
+  let weekObserver
+  function mountWeekLabels(chart) {
+    const grid=chart.querySelector('.lw-grid')
+    const labels=[...chart.querySelectorAll('.lw-label')]
+    if(!labels.length)return
+    const svg=chart.querySelector('svg.lw-lines')
+    const cells=grid.querySelectorAll('.lw-cell')
+    function layout(){
+      const box=chart.getBoundingClientRect()
+      let bottom=0
+      const positions=labels.map(label=>{
+        const cell=cells[Number(label.dataset.value)].getBoundingClientRect()
+        const x=cell.left-box.left+cell.width/2,y=cell.top-box.top+cell.height/2
+        const rect=label.getBoundingClientRect()
+        const top=Math.max(bottom,y-rect.height/2)
+        bottom=top+rect.height+6
+        return {x,y,top,end:rect.left-box.left,mid:top+rect.height/2}
+      })
+      chart.style.minHeight=bottom+'px'
+      svg.innerHTML=positions.map(({x,y,top,end,mid},i)=>{
+        labels[i].style.top=top+'px'
+        const color=['#096881','#843c91','#ac452b','#225a9e','#9c345e'][i%5]
+        labels[i].style.setProperty('--ink',color)
+        const points=x+','+y+' '+(end-14)+','+mid+' '+end+','+mid
+        return '<g stroke="'+color+'" fill="none"><polyline points="'+points+'" stroke="white" stroke-width="3"/>'+
+          '<polyline points="'+points+'" stroke-width="1.5"/><circle cx="'+x+'" cy="'+y+'" r="4" fill="white" stroke-width="2.5"/></g>'
+      }).join('')
+    }
+    weekObserver=new ResizeObserver(layout)
+    for(const el of [grid,...labels])weekObserver.observe(el)
+    layout()
+  }
+  function lifeWeeks() {
+    cover('Life in weeks','90 years · 52 weeks per row')
+    const {birth='',colors=[],events={}}=weekData()||{}
+    const now=today()
+    let current=-1
+    if(birth)for(let age=0;age<90;age++){
+      const first=weekDates(birth,age*52)[0]
+      if(now>=first && now<=weekDates(birth,age*52+51)[1]){
+        current=age*52+Math.min(51,Math.floor((Date.parse(now)-Date.parse(first))/604800000))
+        break
+      }
+    }
+    let grid='<b>Age</b>'
+    for(let i=1;i<=52;i++)grid+='<span>'+(i===1||i%5===0||i===52?i:'')+'</span>'
+    for(let n=0;n<4680;n++){
+      if(n%52===0)grid+='<b>'+n/52+'</b>'
+      const label=esc([weekLabel(n),events[n],current===n?'This week':''].filter(Boolean).join(' · '))
+      const color=colors[n]||''
+      grid+=btn('weekEdit',events[n]?'●':'','lw-cell',n,
+        'aria-label="'+label+'" title="'+label+'" '+(current===n?'aria-current="date" ':'')+
+        (/^#[0-9a-f]{6}$/i.test(color)?'style="background:'+color+'"':''))
+    }
+    const labels=Object.keys(events).map(k=>btn('weekEdit',esc(events[k].replaceAll('\n',' · ')),'lw-label',k)).join('')
+    const list=Object.keys(events).map(k=>link('weekEdit',weekLabel(+k)+' — '+events[k].replaceAll('\n',' · '),k)).join('')
+    return '<section class="lw">'+link('weekEdit',birth?'Birthday · '+birth:'Set birthday for calendar dates','birth')+
+      (current>=0?link('weekEdit','This week · '+weekLabel(current),current):'')+
+      '<p>Select a box to color weeks or add events. Select an event name to edit it.</p>'+
+      '<input id="lw-fit" type="checkbox" checked><label for="lw-fit"> Fit all 52 weeks</label>'+
+      '<div class="lw-scroll"><div class="lw-chart"><div class="lw-grid">'+grid+'</div>'+
+      (labels?'<svg class="lw-lines" aria-hidden="true"></svg>'+labels:'')+'</div></div>'+
+      '<h2>Important events</h2>'+(list||'<p>Events you add will appear here in order.</p>')+'</section>'
+  }
+  function editWeek(key) {
+    const before=weekData()
+    const {birth='',colors=[],events={}}=before||{}
+    const birthday=key==='birth', n=Number(key)
+    const dialog=document.createElement('dialog')
+    dialog.className='lw-dialog'
+    const palette=['#94caff','#61c3ba','#a6db87','#ffe477','#ffb774','#fa909d','#c0abed','#8592b3']
+    dialog.innerHTML='<h2>'+(birthday?'Birthday':weekLabel(n))+'</h2>'+
+      (birthday?'<p>Rows start on your birthday. Week 52 runs until the next birthday. Changing this date keeps colors and events at the same ages.</p><input type="date" aria-label="Birthday" min="1000-01-01" max="'+today()+'" value="'+esc(birth)+'">':
+      (birth?'<p>'+weekDates(birth,n).join(' – ')+'</p>':'')+
+      '<div class="lw-palette">'+palette.map(c=>'<button aria-label="'+c+'" style="background:'+c+'" data-color="'+c+'"></button>').join('')+'</div>'+
+      '<label>Custom color <input type="color" value="'+esc(colors[n]||palette[0])+'"></label>'+
+      '<button data-color="">Clear fill</button><p class="lw-status"></p>'+
+      '<div>Fill through age <input aria-label="End age" type="number" min="0" max="89" required value="'+Math.floor(n/52)+'"> week <input aria-label="End week" type="number" min="1" max="52" required value="'+(n%52+1)+'"></div>'+
+      '<label>Important events for this week<textarea rows="3" maxlength="2000" placeholder="One event per line">'+esc(events[n])+'</textarea></label>')+
+      '<div role="alert"></div><footer><button>Cancel</button><button>Save</button></footer>'
+    document.body.append(dialog)
+    const find=s=>dialog.querySelector(s)
+    const close=()=>{dialog.close();dialog.remove()}
+    dialog.oncancel=e=>{e.preventDefault();close()}
+    find('footer button').onclick=close
+    let fill=colors[n]||''
+    if(!birthday){
+      const picker=find('[type=color]')
+      const choose=c=>{
+        fill=c
+        if(c)picker.value=c
+        find('.lw-status').textContent=c?'Selected fill · '+c:'No fill'
+        dialog.querySelectorAll('[data-color]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.color===c)))
+      }
+      choose(fill)
+      picker.oninput=()=>choose(picker.value)
+      dialog.querySelectorAll('[data-color]').forEach(b=>b.onclick=()=>choose(b.dataset.color))
+    }
+    find('footer button:last-child').onclick=async()=>{
+      const error=find('[role=alert]')
+      if([...dialog.querySelectorAll('input')].some(x=>!x.reportValidity()))return
+      const value={birth,colors:[...colors],events:{...events}}
+      if(birthday)value.birth=find('input').value
+      else {
+        const end=52*Number(find('[aria-label="End age"]').value)+Number(find('[aria-label="End week"]').value)-1
+        if(end<n){error.textContent='Choose an end week at or after the selected week.';return}
+        while(value.colors.length<=end)value.colors.push('')
+        value.colors.fill(fill,n,end+1)
+        const note=find('textarea').value.trim()
+        if(note)value.events[n]=note
+        else delete value.events[n]
+      }
+      const top=scroller.scrollTop, scroll=$('.lw-scroll')
+      const x=scroll?.scrollLeft,y=scroll?.scrollTop,fit=$('#lw-fit')?.checked
+      dialog.inert=true
+      if(!await savePlanEdit({type:'dashboardSetting',id:'lifeWeeks',before,value})){
+        dialog.inert=false
+        error.textContent='Could not save changes. Please try again.'
+        return
+      }
+      close()
+      render(top)
+      const next=$('.lw-scroll')
+      if(next){$('#lw-fit').checked=fit;next.scrollLeft=x;next.scrollTop=y}
+    }
+    dialog.showModal()
+  }
   function timeline(keepEditor = false) {
     timelineDay = today()
     const p = state.period,
@@ -16232,7 +16378,7 @@ ${esc(earlier)}</textarea></label>
     if (!show.length) show.push(`<div class="le-empty">No matching entries this month. ${link('compose', 'New entry')}</div>`)
     const tools=resume.length?'<div class="lc-timeline-tools">'+disclosureRow('drafts','Continue Drafts ('+resume.length+')',resume.join(''))+'</div>':''
     const tags=browser?btn('tagManager','Tag Manager'+I('right',14),'le-tag-review')+reviewTags:''
-    return '<section aria-label="Memories" class="le-stream">'+tags+tools+show.join('')+'</section>'
+    return '<section aria-label="Memories" class="le-stream">'+btn('lifeWeeks','Life in weeks'+I('right',14),'le-tag-review')+tags+tools+show.join('')+'</section>'
   }
   function timelineReviewCard({plan,n,saved},{weeks,percent,average}){
     const w=n && weeks[n-1]
@@ -17603,7 +17749,9 @@ ${esc(earlier)}</textarea></label>
     else $('.le-top').insertBefore(nav, $('.le-tools'))
     relatedValues=null
     relatedWork=null
+    weekObserver?.disconnect()
     main.innerHTML = renderers[v]()
+    if(v==='lifeWeeks')mountWeekLabels(main.querySelector('.lw-chart'))
     if (v==='twelveWeekPlan') mountCycle()
     if($('#year-writing'))$('#year-writing').originalText=reflections[state.year]??null
     mountFormDraft()
@@ -18106,6 +18254,8 @@ ${esc(earlier)}</textarea></label>
           delete state.editFocus
           break
         }
+        case 'lifeWeeks': change('lifeWeeks'); break
+        case 'weekEdit': return editWeek(value)
         case 'dashRestore':
         case 'dashDefer': {
           const id = 'defer:'+value
