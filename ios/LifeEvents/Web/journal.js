@@ -3649,11 +3649,20 @@
       stats.map(([label,value])=>'<div><dt>'+label+'</dt><dd data-tone="'+scoreTone(value)+'">'+percent(value)+'</dd></div>').join('')+'</dl>':'<p>Average execution · '+percent(average)+'</p>')+'</section>'
   }
   const activityColor = area => areaArt.get(area)?.[0] || '#cccccc'
+  function calendarCycle(date) {
+    const starts=cycles().map(plan=>plan.start)
+    const anchor=starts.filter(start=>start<=date).at(-1) || starts[0] || reviewPeriod('Weekly',date).start
+    return cycleDate(anchor,84*Math.floor((Date.parse(date)-Date.parse(anchor))/(84*86400000)))
+  }
   function yearCalendar() {
     cover('Year Calendar','')
     const year = state.calendarYear ??= Number(today().slice(0,4))
+    const weekly = state.calendarMode==='weeks'
+    const begin = weekly ? state.calendarStart : year+'-01-01'
+    const end = weekly ? cycleDate(begin,83) : year+'-12-31'
+    const saved = weekly && cycles().some(plan=>plan.start===begin)
     const all = Object.values(replica.view.data.yearActivities || {})
-      .filter(a => a.start <= year+'-12-31' && a.end >= year+'-01-01')
+      .filter(a => a.start <= end && a.end >= begin)
       .sort((a,b)=>a.start.localeCompare(b.start)||b.end.localeCompare(a.end))
     const visible = all.filter(a=>!state.filterArea || a.area===state.filterArea)
     const key = defaultAreas.map(area=>{
@@ -3661,25 +3670,21 @@
       return btn('ycFilter',areaSymbol(areaArt.get(area),16)+esc(area)+' <span>'+count+'</span>',
         'yc-key',area,'aria-pressed="'+(area===state.filterArea)+'"')
     }).join('')
-    const rowDays = 35
+    const rowDays = weekly ? 7 : 37
+    const shift = weekly ? (new Date(begin).getUTCDay()+6)%7 : 0
     const weekdays = ['Mo','Tu','We','Th','Fr','Sa','Su']
-    const isWeekend = column => column%7>=5
-    const header = '<div class="yc-row yc-head"><strong>'+year+'</strong>'+
-      Array.from({length:rowDays},(_,i)=>'<span>'+weekdays[i%7]+'</span>').join('')+'</div>'
-    const jan = year+'-01-01'
-    const lead = (new Date(jan).getUTCDay()+6)%7
-    const total = 1+(Date.parse(year+'-12-31')-Date.parse(jan))/86400000
-    const months = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')
-    const monthName = date=>months[Number(date.slice(5,7))-1]
-    const rows = Array.from({length:Math.ceil((lead+total)/rowDays)},(_,row)=>{
-      const offset = row===0 ? lead : 0
-      const start = row*rowDays-lead+offset
-      const days = Math.min(rowDays-offset,total-start)
-      const dates = Array.from({length:days},(_,i)=>cycleDate(jan,start+i))
-      const month = monthName(dates[0])
+    const isWeekend = column => (column+shift)%7>=5
+    const header = '<div class="yc-row yc-head"><strong>'+(weekly?'Week':year)+'</strong>'+
+      Array.from({length:rowDays},(_,i)=>'<span>'+weekdays[(i+shift)%7]+'</span>').join('')+'</div>'
+    const rows = Array.from({length:12},(_,m)=>{
+      const first = new Date(year,m,1)
+      const month = weekly ? 'Week '+(m+1) : first.toLocaleString('en-US',{month:'long'})
+      const offset = weekly ? 0 : (first.getDay()+6)%7
+      const days = weekly ? 7 : new Date(year,m+1,0).getDate()
+      const start = weekly ? cycleDate(begin,m*7) : year+'-'+String(m+1).padStart(2,'0')+'-01'
+      const dates = Array.from({length:days},(_,i)=>cycleDate(start,i))
       const cells = dates.map((date,i)=>{
-        const day = Number(date.slice(-2))
-        const label = day===1 ? '<small>'+monthName(date)+'</small>1' : day
+        const label = weekly ? mo(date).slice(0,3)+' '+Number(date.slice(8)) : i+1
         return btn('ycAdd',label,'yc-day'+(isWeekend(offset+i)?' yc-weekend':''),date,
           'aria-label="Add activity on '+date+'" style="grid-column:'+(offset+i+2)+'"'+
           (today()===date?' aria-current="date"':''))
@@ -3696,15 +3701,21 @@
           'aria-label="'+label+'" title="'+label+'" style="background:'+activityColor(a.area)+
           ';grid-column:'+(offset+from+1)+' / span '+(to-from+1)+';grid-row:'+(lane+2)+'"')
       }).join('')
-      return '<div class="yc-row"><strong>'+month+'</strong>'+cells+blocks+'</div>'
+      return '<div class="yc-row yc-month"><strong style="grid-column:1 / span '+(offset+1)+'">'+month+'</strong>'+cells+blocks+'</div>'
     }).join('')
     const list = visible.map(a=>btn('ycEdit',
       '<i style="background:'+activityColor(a.area)+'"></i><span>'+esc(a.title)+'</span><small>'+
       esc(a.area)+' · '+a.start+(a.end===a.start?'':' – '+a.end)+'</small>','yc-item',a.id)).join('')
-    const date = today().startsWith(year+'-')?today():year+'-01-01'
-    return '<section class="yc"><div class="yc-bar">'+
-      btn('ycPrev','‹','','','aria-label="Previous year" '+(year<=1000?'disabled':''))+
-      '<strong>'+year+'</strong>'+btn('ycNext','›','','','aria-label="Next year" '+(year>=9999?'disabled':''))+
+    const date = today()>=begin && today()<=end ? today() : begin
+    const unit = weekly?'12 weeks':'year'
+    const toggle = '<div class="yc-mode" role="group" aria-label="Calendar view">'+
+      btn('ycMode','Year','','year','aria-pressed="'+!weekly+'"')+
+      btn('ycMode','12 Weeks','','weeks','aria-pressed="'+weekly+'"')+'</div>'
+    return '<section class="yc'+(weekly?' yc-weeks':'')+'"><div class="yc-bar">'+toggle+
+      btn('ycPrev','‹','','','aria-label="Previous '+unit+'" '+(begin<'1000-03-26'?'disabled':''))+
+      '<strong>'+(weekly?cycleLabel(begin):year)+'</strong>'+
+      btn('ycNext','›','','','aria-label="Next '+unit+'" '+(end>'9999-10-08'?'disabled':''))+
+      (saved?'<small>12-Week Plan</small>':'')+
       '<span>'+new Set(all.map(a=>a.area)).size+' of '+defaultAreas.length+' areas planned</span>'+
       btn('ycAdd','+ Add activity','yc-primary',date)+'</div>'+
       '<div class="yc-keys">'+key+'</div><p class="le-mini">Choose a date to add an activity or a colored block to edit it. '+
@@ -3746,6 +3757,10 @@
       if(state!==page)return
       if(value){
         if(value.area!==state.filterArea)state.filterArea=''
+        if(state.calendarMode==='weeks'){
+          if(value.start>cycleDate(state.calendarStart,83)||value.end<state.calendarStart)
+            state.calendarStart=calendarCycle(value.start)
+        }else state.calendarStart=null
         if(value.start>state.calendarYear+'-12-31'||value.end<state.calendarYear+'-01-01')
           state.calendarYear=Number(value.start.slice(0,4))
       }
@@ -7513,9 +7528,31 @@ ${esc(earlier)}</textarea></label>
         case 'year':
           change(action,value)
           break
-        case 'ycPrev': case 'ycNext':
-          state.calendarYear+=action==='ycPrev'?-1:1
+        case 'ycMode': {
+          state.calendarMode=value
+          if(value==='weeks' && !state.calendarStart){
+            const year=state.calendarYear
+            const focus=today().startsWith(year+'-')?today():year+'-01-01'
+            const active=cycles().find(p=>p.start<=focus && cycleDate(p.start,83)>=focus)
+            const next=cycles().find(p=>p.start.startsWith(year+'-'))
+            state.calendarStart=active?.start || next?.start || calendarCycle(focus)
+          }
           break
+        }
+        case 'ycPrev': case 'ycNext': {
+          const step=action==='ycPrev'?-1:1
+          if(state.calendarMode==='weeks'){
+            const start=state.calendarStart
+            const target=cycleDate(start,84*step)
+            const nearby=cycles().map(p=>p.start).filter(d=>step>0?d>start&&d<=target:d<start&&d>=target)
+            state.calendarStart=(step>0?nearby[0]:nearby.at(-1)) || target
+            state.calendarYear=Number(cycleDate(state.calendarStart,42).slice(0,4))
+          }else{
+            state.calendarYear+=step
+            state.calendarStart=null
+          }
+          break
+        }
         case 'ycFilter':
           state.filterArea=state.filterArea===value?'':value
           break
