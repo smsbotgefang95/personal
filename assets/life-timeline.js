@@ -16326,11 +16326,13 @@ ${esc(earlier)}</textarea></label>
   function weekChart() {
     const {birth='',colors=[],events={}}=weekData()||{}
     const now=today()
-    let current=-1
+    let current=-1, ageText=""
     if(birth)for(let age=0;age<90;age++){
       const first=weekDates(birth,age*52)[0]
       if(now>=first && now<=weekDates(birth,age*52+51)[1]){
-        current=age*52+Math.min(51,Math.floor((Date.parse(now)-Date.parse(first))/604800000))
+        const weeks=Math.floor((Date.parse(now)-Date.parse(first))/604800000)
+        current=age*52+Math.min(51,weeks)
+        ageText=age+' year'+(age===1?'':'s')+', '+weeks+' week'+(weeks===1?'':'s')+' old'
         break
       }
     }
@@ -16354,7 +16356,7 @@ ${esc(earlier)}</textarea></label>
       btn('weekScale','Entire Life','','all','aria-pressed="true"')+
       btn('weekScale','Zoom to edit','','edit','aria-pressed="false"')+'</div>'+
       '<div class="lw-options">'+link('weekEdit',birth?'Birthday · '+birth:'Set birthday for dates','birth')+
-      (current>=0?link('weekEdit','This week · '+weekLabel(current),current):'')+'</div>'+
+      (current>=0?link('weekEdit','This week · '+ageText,current):'')+'</div>'+
       '<div class="lw-scroll"><div class="lw-chart"><div class="lw-grid">'+grid+'</div></div>'+
       (labels?'<svg class="lw-lines" aria-hidden="true"></svg>'+labels:'')+'</div></div>'+
       '<h2>Important events</h2>'+(list||'<p>Events you add will appear here in order.</p>')+'</section>'
