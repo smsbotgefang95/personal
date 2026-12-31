@@ -21,11 +21,15 @@
   --ct: light-dark(#fffefa, #132d2b);
   --dusk: light-dark(#faf2e0, #1a2932);
   --sky: light-dark(#fff9ec, #202f38);
-  --book: Georgia, 'Songti SC', serif;
+  --book: var(--sans);
   --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', system-ui, sans-serif;
   --reading-size: 16px;
   --reading-font: 400 var(--reading-size)/1.6 var(--sans);
-  --section-size: 22px;
+  --page-size: 26px;
+  --section-size: 20px;
+  --entry-size: 18px;
+  --control-size: 15px;
+  --meta-size: 13px;
   --gutter: clamp(20px, 3.5cqw, 36px);
   --title: var(--book);
   --radius: 15px;
@@ -37,7 +41,7 @@
   border: 1px solid var(--edge);
   border-radius: 18px;
   color: var(--ink);
-  font: 14px/1.45 var(--sans);
+  font: var(--reading-size)/1.45 var(--sans);
   text-align: left;
   overflow-wrap: anywhere;
   letter-spacing: 0;
@@ -57,19 +61,19 @@
 #le-journal h3,
 .le-title {
   font-family: var(--title);
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1.17;
   letter-spacing: -0.024em;
   text-wrap: pretty;
 }
 #le-journal h1 {
-  font-size: clamp(26px, 3.85cqw, 41px);
+  font-size: var(--page-size);
 }
 #le-journal h2 {
-  font-size: clamp(21px, 2.4cqw, 26px);
+  font-size: var(--section-size);
 }
 #le-journal h3 {
-  font-size: clamp(19px, 2.12cqw, 23px);
+  font-size: var(--entry-size);
 }
 #le-journal :is(button, input, select, textarea) {
   font: inherit;
@@ -354,7 +358,6 @@
   display: flex;
   align-items: center;
   flex-direction: column;
-  /* Align Georgia’s short numerals with the top of the heading. */
   margin-top: -4px;
   line-height: 1.05;
   gap: 5px;
@@ -2004,7 +2007,7 @@ body {
   transform: translateY(-50%);
 }
 #le-journal:is([data-view='timeline'],[data-view='untagged']) .le-stream .le-story h3 {
-  font-family: Georgia, "Life Song", "Songti SC", serif;
+  font-family: var(--sans);
   font-weight: 700;
   font-size: 18px;
   line-height: 1.3;
@@ -2650,14 +2653,14 @@ body {
   #le-journal .le-logo svg { width:24px; height:24px }
   #le-journal nav button { font-size:10px }
 }
-#le-journal :is(.lc-board,.lc-page) { --book: Georgia, 'Songti SC', 'Life Song', serif }
+#le-journal :is(.lc-board,.lc-page) { --book: var(--sans) }
 #le-journal .lc-copy > span:not(.lc-track) {
-  font-family: var(--sans), 'Life Song', serif;
+  font-family: var(--sans);
 }
 
 #le-journal .pg-menu {
   display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px;
-  --book: Georgia, 'Songti SC', 'Life Song', serif
+  --book: var(--sans)
 }
 #le-journal .pg-menu .lc-tile { align-items:center; padding-block:22px }
 #le-journal .pg-menu .lc-tile:nth-child(3n) { --accent:var(--gold) }
@@ -2857,7 +2860,7 @@ body {
 #le-journal .ls-page .lc-box > div { min-width:0 }
 
 /* Bookshelf and the reading surface use the journal's local type and landscapes. */
-#le-journal .bk-page { --book:Georgia,'Songti SC','Life Song',serif; container-type:inline-size }
+#le-journal .bk-page { --book:var(--sans); container-type:inline-size }
 #le-journal .bk-page :is(button,input,select,textarea), #le-journal .bk-mini button {
   max-width:100%; white-space:normal; overflow-wrap:anywhere
 }
@@ -2872,7 +2875,7 @@ body {
   width:100%; max-width:285px; margin:auto; min-height:240px; background:#184a43; color:#fff7de;
   border-radius:3px 12px 12px 3px; box-shadow:0 7px 14px #2d271926,inset 7px 0 #0002,inset 8px 0 #fee6ab55;
   display:flex; flex-direction:column; justify-content:center; gap:14px; padding:24px 16px 26px 22px;
-  text-align:center; font:700 22px/1.26 Georgia,'Songti SC','Life Song',serif; overflow-wrap:anywhere
+  text-align:center; font:700 22px/1.26 var(--sans); overflow-wrap:anywhere
 }
 #le-journal .bk-jacket canvas { width:100%; height:auto; aspect-ratio:1.94; border:1px solid #f1d69299 }
 #le-journal .bk-jacket span { font-size:14px; color:#f5deb5; font-weight:500 }
@@ -3041,7 +3044,7 @@ body {
 #le-journal .rh-facts strong { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; overflow-wrap:anywhere; margin-top:4px }
 #le-journal #rh-fields details { margin:6px 0; overflow-wrap:anywhere }
 #le-journal #rh-choice { max-width:100%; min-width:0 }
-#le-journal[data-view="drHome"] * { font-weight:400 !important }
+#le-journal[data-view="drHome"] { font-weight:400 }
 #le-journal .dr-wishes { list-style:none; padding:0; margin:0 }
 #le-journal .dr-wish { display:grid; grid-template-columns:44px minmax(0,1fr) auto; align-items:center; gap:8px; padding:12px 0; border-bottom:1px solid var(--edge) }
 #le-journal .dr-wish-heading { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:baseline; gap:8px; overflow-wrap:anywhere }
@@ -3430,7 +3433,7 @@ body {
   #le-journal .le-format:has(button[title="Paragraph break"]) button { padding-inline: 5px }
 }
 #le-journal .le-format button[aria-label="Bold"] { font-weight:800 }
-#le-journal .le-format button[aria-label="Italic"] { font-style:italic; font-family:Georgia,serif }
+#le-journal .le-format button[aria-label="Italic"] { font-style:italic; font-family:var(--sans) }
 #le-journal .le-format button:is(:hover,[aria-pressed=true]) { background:var(--solid-accent); color:var(--on-tangerine) }
 #le-journal .le-section-title { font-size:17px; line-height:1.6; font-weight:500 }
 #le-journal .le-field .le-rich {
@@ -3928,7 +3931,7 @@ body {
 #le-journal .le-new-note #le-editor input[name=title] {
   min-height:var(--draft-title-height);
   padding:0;
-  font:700 var(--section-size)/1.3 Georgia, "Life Song", "Songti SC", serif;
+  font:600 var(--entry-size)/1.3 var(--sans);
 }
 #le-journal .le-new-note #le-editor :is(.le-note-editor,textarea[name=notes]) {
   padding:0;
@@ -3944,7 +3947,7 @@ body {
   margin-block: calc((19px * 1.3 - 44px) / 2);
 }
 #le-journal[data-view='timeline'] .le-native-timeline .le-story .le-date {
-  font-family: "Times New Roman", serif;
+  font-family: var(--sans);
   margin-top: -2px;
 }
 
@@ -4258,7 +4261,7 @@ body {
 #le-journal .tl-review p strong { display:block }
 #le-journal .tl-review .le-link { min-height:44px; margin-bottom:-8px }
 #le-journal[data-view="timeline"] .le-stream .le-date:has(.le-story-time) { margin-top:0 }
-#le-journal[data-view="timeline"] .le-stream .le-story-time { font-size:12px; line-height:24px }
+#le-journal[data-view="timeline"] .le-stream .le-story-time { font-size:var(--meta-size); line-height:24px }
 #le-journal[data-view="timeline"] .le-stream .le-edit-stamp:has(.le-story-time) {
   min-height:44px;
   min-width:44px;
@@ -4665,6 +4668,41 @@ body {
 #le-journal .fw-time[data-area-accent]::-webkit-meter-bar { background:var(--edge); border:0 }
 #le-journal .fw-time[data-area-accent]::-webkit-meter-optimum-value { background:var(--area-accent) }
 #le-journal .fw-time[data-area-accent]::-moz-meter-bar { background:var(--area-accent) }
+
+
+/* Shared type roles. Keep page-specific line heights and compact icon, chart
+   and calendar sizing. Rich text retains its inline emphasis. */
+#le-journal :is(h1,h2,h3,.lc-copy strong) {
+  font-weight:600 !important;
+}
+#le-journal h1 { font-size:var(--page-size) !important }
+#le-journal h2 { font-size:var(--section-size) !important }
+#le-journal :is(h3,.lc-copy strong,.le-detail > h2,.le-detail > .le-entry-text > h2) {
+  font-size:var(--entry-size) !important;
+}
+#le-journal h3 .le-open,
+#le-journal .le-title-rename input {
+  font-size:var(--entry-size);
+  font-weight:600;
+}
+#le-journal :is(.lc-page,.lc-board,.le-detail,.le-stream,.le-form) :is(p,.lc-prose,.le-texttap),
+#le-journal .lc-copy > span:not(.lc-track),
+#le-journal :is(.le-note-editor,textarea) {
+  font-size:var(--reading-size);
+  font-weight:400;
+}
+#le-journal nav:not(.lp-body nav) button,
+#le-journal :is(.le-go,.le-ghost,.le-link,summary,.le-field > label) {
+  font-size:var(--control-size) !important;
+  font-weight:500 !important;
+}
+#le-journal nav:not(.lp-body nav) button[aria-current] { font-weight:600 !important }
+#le-journal #le-heading .le-deck,
+#le-journal :is(.lc-copy,.lc-group,.lc-page,.le-detail,.le-stream) small,
+#le-journal .le-story-time {
+  font-size:var(--meta-size);
+  font-weight:400;
+}
 
 #le-journal .lm-tools {
   display: flex;

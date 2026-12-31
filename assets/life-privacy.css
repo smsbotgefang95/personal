@@ -14,11 +14,11 @@ html.life-locked body > :not(#life-locked), html.life-locked dialog:not(#life-lo
   box-sizing: border-box;
 }
 #life-locked::backdrop { background: light-dark(#edf3ef, #0d181d); }
-#life-locked h1 { font: 28px/1.2 Georgia, serif; margin: 0; }
+#life-locked h1 { font: 600 26px/1.2 system-ui, sans-serif; margin: 0; }
 #life-locked input, #life-locked button {
   display: block; width: 100%; min-height: 46px; border-radius: 10px; margin-top: 8px;
-  font-size: 18px; padding: 10px; box-sizing: border-box;
+  font: 16px system-ui, sans-serif; padding: 10px; box-sizing: border-box;
 }
 #life-locked input { border: 1px solid #859e96; letter-spacing: .35em; }
-#life-locked button { background: #196557; color: white; border: none; cursor: pointer; }
+#life-locked button { font: 500 15px system-ui, sans-serif; background: #196557; color: white; border: none; cursor: pointer; }
 #life-locked [role=status]:empty { display:none; }

@@ -9,7 +9,7 @@ body {
   flex-direction: column;
   color: var(--web-fg);
   font:
-    15px/1.5 system-ui,
+    16px/1.5 system-ui,
     sans-serif;
 }
 body [hidden],
@@ -134,10 +134,10 @@ body [hidden],
 .web-pad h1,
 #web-conflict h2 {
   font:
-    500 32px/1.16 Georgia,
-    serif;
+    600 26px/1.16 system-ui, sans-serif;
   margin: 0;
 }
+#web-conflict h2 { font-size:20px }
 .web-pad p,
 #web-conflict p {
   color: var(--web-sub);
@@ -152,7 +152,7 @@ body [hidden],
 .web-actions button {
   background: transparent;
   color: var(--web-pine);
-  font: 600 14px system-ui;
+  font: 500 15px system-ui;
   border: 1px solid var(--web-edge);
   min-height: 42px;
   border-radius: 28px;
@@ -232,7 +232,7 @@ body [hidden],
 
 /* Match the native timeline's uniform-height numerals and first title line. */
 #le-journal[data-view='timeline'] .le-story .le-date {
-  font-family: "Times New Roman", serif;
+  font-family: var(--sans);
   margin-top: -2px;
 }
 
