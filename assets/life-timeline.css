@@ -1,4 +1,5 @@
 /* Generated from ios/LifeEvents/Web by scripts/build-life-timeline.cjs. */
+#le-journal, .lw-dialog { --tangerine: #e56712 }
 #le-journal {
   --journal-gap: 9px;
   --paper: light-dark(#fffefa, #131e24);
@@ -6,7 +7,6 @@
   --status-red: light-dark(#b23c40, #ff9393);
   --status-yellow: light-dark(#c69d41, #dbb961);
   --status-green: light-dark(#196557, #7ddbc1);
-  --tangerine: #e56712;
   --on-tangerine: #fff;
   --pine: var(--tangerine);
   --solid-accent: var(--tangerine);
@@ -4611,7 +4611,7 @@ body {
 .lw-palette button {width:100%;aspect-ratio:1}
 .lw-dialog [aria-pressed=true] {outline:2px solid currentColor;outline-offset:1px}
 .lw-dialog footer button {padding:8px 18px}
-.lw-dialog footer button:last-child {background:#70429a;color:white}
+.lw-dialog footer button:last-child {background:var(--tangerine);color:white}
 .lw-scroll {margin-top:10px}
 .lw[data-mode=all] .lw-scroll .lw-grid {width:100%;grid-template-columns:24px repeat(52,minmax(0,1fr));gap:1px;line-height:1;font-size:9px;padding:2px}
 .lw[data-mode=all] .lw-scroll .lw-grid b:not(:first-child):not(:nth-child(265n + 54)) {font-size:0}
