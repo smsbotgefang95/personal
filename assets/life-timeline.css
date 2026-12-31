@@ -4915,6 +4915,8 @@ body {
   & .tg-head em { font:600 clamp(15px,1.6cqw,18px) var(--sans); white-space:nowrap; margin-left:3px }
   & .tg-head span { display:flex; gap:5px; margin-top:8px }
   & .tg-head i { background:currentColor; width:24px; height:5px; border-radius:5px }
+  & .tg-line .tg-name { font-weight:400 }
+  & .tg-line .tg-name small { font-weight:500 }
   & .tg-line { min-height:56px; border-bottom:1px solid var(--edge); text-align:center; font-weight:600 }
   & .tg-line > :first-child { text-align:left; padding:10px 14px }
   & .tg-line > b { font:700 20px Georgia,serif; color:var(--ink) }
@@ -4925,19 +4927,14 @@ body {
   & .tg-name:hover { text-decoration:underline }
   & .tg-name small { background:var(--soft); color:var(--blue); border-radius:50%; flex:none; width:24px; line-height:24px; text-align:center }
   & .tg-empty { color:var(--edge); font-size:24px }
-  & .tg-slot { background:var(--orange) }
-  & .tg-slot.single { background:#4167af }
-  & .tg-slot.first { border-radius:18px 0 0 18px; margin-left:4px }
-  & .tg-slot.last { border-top-right-radius:18px; border-bottom-right-radius:18px; margin-right:4px }
   & .tg-check { padding:0; min-width:0; text-align:left }
   & .tg-slot .tg-check { justify-content:center; width:100%; height:34px }
+  & .tg-slot .tg-check span { background:none; color:var(--ink); outline:2px solid var(--body) }
   & .tg-check span { flex:none; border-radius:50%; width:17px; line-height:17px; height:17px; text-align:center; font-weight:bold; background:white; color:#192f4d }
   & .tw-row .tg-check { grid-column:1; grid-row:1; justify-content:flex-start }
   & .tw-row .tg-check span { outline:2px solid var(--blue) }
   & .tg-foot { display:flex; align-items:center; flex-wrap:wrap; gap:4px 20px; padding:10px 16px; color:var(--body); font:500 14px var(--sans) }
   & .tg-foot span:first-of-type { margin-left:auto }
-  & .tg-foot span:before { content:''; display:inline-block; background:#4167af; width:20px; height:9px; border-radius:6px; margin-right:6px }
-  & .tg-foot span + span:before { background:var(--orange) }
 }
 @container (max-width:680px) {
   #le-journal .tg .tg-grid { min-width:700px }

@@ -14267,14 +14267,14 @@ window.CompassFlow = (() => {
     const last=counts.findLastIndex(Boolean)+1
     const grid=g.tactics.map((t,i)=>'<div class="tg-line">'+btn('twTactic','<small>'+(i+1)+'</small>'+esc(t.title),'tg-name',g.id+':'+t.id)+
       weekNumbers.map(n=>t.weeks.includes(n)?
-        '<div class="tg-slot '+(t.frequency==='once'?'single':'repeat')+(!t.weeks.includes(n-1)?' first':'')+(!t.weeks.includes(n+1)?' last':'')+'">'+check(t,n)+'</div>':
+        '<div class="tg-slot">'+check(t,n)+'</div>':
         '<div class="tg-empty">·</div>').join('')+'</div>').join('')
     return top+'<div class="tg-card"><div class="tg-scroll" tabindex="0" aria-label="12-week plan">'+
       '<div class="tg-grid">'+businessHeader(g)+'<div class="tg-line"><b>12-week plan</b>'+
       weekNumbers.map(n=>'<div'+(week===n?' aria-current="date"':'')+'>W'+n+'</div>').join('')+'</div>'+grid+
       '<div class="tg-line"><strong>Scheduled tactics per week</strong>'+counts.map(c=>'<div>'+c+'</div>').join('')+'</div></div></div>'+
       '<div class="tg-foot">'+action('twTactic','+ Add tactic',g.id)+action('twGoal','Edit goal',g.id)+
-      '<span>One-time</span><span>Weekly</span>'+(last<11?'Weeks '+(last+1)+'–12 are open':'')+'</div></div></section>'
+      (last<11?'<span>Weeks '+(last+1)+'–12 are open</span>':'')+'</div></div></section>'
   }
   function twelveWeekPlan() {
     const list=cycles(),now=today(),edit=state.cycleEdit
