@@ -202,9 +202,26 @@ window.LifeAssessment = (() => {
         <div class="la-number-line">${[...marks,null].map(n=>
           `<label style="--mark:${n===null?'var(--body)':n<4?'#f05252':n<8?'#ffcf28':'#35bd72'}"><input type="radio" name="${esc(key)}" value="${n??'na'}"${value===n?' checked':''}><span>${n??'N/A'}</span></label>`).join('')}</div></div>`
     }
-    const option = v => `<option value="${esc(v)}"${value===v?' selected':''}>${esc(v||'Choose')}</option>`
-    return `<label class="le-field la-select"><span>${title}</span>
-      <select name="${esc(key)}">${['',...values].map(option).join('')}</select></label>`
+    const id='la-'+esc(key)
+    return `<div class="la-select la-rating" role="radiogroup" aria-labelledby="${id}">
+      <span id="${id}">${title}</span>
+      <div class="la-choices">${values.map((v,i)=>{
+        const trend=values===progress
+        const color=(trend?['#109968','#3478dc','#e44e60']:['#e44e60','#EB650C','#109968'])[i]
+        const line=['M5 32L18 21 28 25 41 12 51 16 66 5','M5 20L18 18 30 21 42 18 54 20 66 19','M5 6L18 16 28 12 41 24 51 20 66 32'][i]
+        const icon=trend
+          ? `<path d="${line}V38H5Z" fill="currentColor" opacity=".12" stroke="none"/>
+             <path d="${line}"/><circle cx="66" cy="${[5,19,32][i]}" r="4" fill="currentColor" stroke="var(--paper)" stroke-width="1.5"/>`
+          : `<g stroke-width="7">
+               <path d="M9 34A27 27 0 0 1 20 12.25" stroke="#109968"/>
+               <path d="M27 8.55A27 27 0 0 1 45 8.55" stroke="#EB650C"/>
+               <path d="M52 12.25A27 27 0 0 1 63 34" stroke="#e44e60"/>
+             </g><g fill="var(--ink)" stroke="none"><path transform="rotate(${(1-i)*61} 36 34)" d="M33 34L36 11 39 34Z"/><circle cx="36" cy="34" r="4"/></g>`
+        return `<label style="--choice:${color}">
+          <input type="radio" name="${esc(key)}" value="${esc(v)}"${value===v?' checked':''}>
+          <span><svg aria-hidden="true" width="72" height="40" viewBox="0 0 72 40" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${icon}</svg>${esc(v)}</span>
+        </label>`
+      }).join('')}</div></div>`
   }
   const scaleGuide = () =>
       `<div class="la-scale la-area-guide" role="group" aria-label="Rating guide">${marks.map(n=>

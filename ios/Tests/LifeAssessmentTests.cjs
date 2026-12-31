@@ -225,7 +225,14 @@ test('Every rating control offers 1 through 10 and optional ratings retain N/A',
     let count=0
     for(let step=1;step<=(level==='Quick'?1:13);step++) {
       const html=openDraft({...draft,step})
-      assert.doesNotMatch(html,/<select name="(?:scores|dimensions|alignment):/)
+      assert.doesNotMatch(html,/<select name="(?:scores|dimensions|alignment|progress|priority):/)
+      if(step>1) {
+        for(const field of ['progress','priority']) {
+          const options=[...html.matchAll(new RegExp(`type="radio" name="${field}:([^"]+)" value="([^"]+)"( checked)?`, 'g'))]
+          assert.deepEqual(options.map(m=>m[2]),field==='progress'?['Improving','Stable','Declining']:['High','Medium','Low'])
+          assert.deepEqual(options.filter(m=>m[3]).map(m=>m[2]),[draft[field][options[0][1]]])
+        }
+      }
       for(const [,options] of html.matchAll(/<div class="la-number-line">(.*?)<\/div>/g)) {
         assert.deepEqual([...options.matchAll(/type="radio" name="(?:scores|dimensions|alignment):[^"]+" value="([^"]*)"/g)].map(m=>m[1]),[...expected,'na'])
         assert.equal(options.match(/ checked/g)?.length,1)
