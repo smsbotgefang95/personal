@@ -68,6 +68,7 @@ async function screen(t, phone, drafts, tagCatalog, mac = false) {
   if (phone) Object.defineProperty(w.navigator, 'userAgent', {value:'Mozilla/5.0 (iPhone)'})
   w.matchMedia = (query) => ({ matches: phone && query.includes('max-width'), addEventListener() {} })
   w.ResizeObserver = class {
+    disconnect() {}
     observe() {}
   }
   w.HTMLElement.prototype.scrollIntoView = () => {}
@@ -10508,4 +10509,37 @@ for(const phone of [true,false])test('Year Calendar planning '+phone,async t=>{
   del.click()
   await new Promise(resolve=>setImmediate(resolve))
   assert.equal(count('.yc-block'),1)
+})
+
+for(const phone of [true,false]) test('Life in weeks preserves events across a range fill and clearing one week, phone='+phone, async t=>{
+  const {select,click,data}=await screen(t,phone)
+  await click('timeline')
+  await click('lifeWeeks')
+  assert.ok(select('.lw-grid'))
+  const save=async()=>{
+    select('.lw-dialog footer button:last-child').click()
+    await new Promise(resolve=>setImmediate(resolve))
+    assert.equal(select('.lw-dialog'),null)
+  }
+  await click('weekEdit','birth')
+  select('.lw-dialog input').value='2000-02-29'
+  await save()
+  await click('weekEdit','51')
+  assert.match(select('.lw-dialog').textContent,/2001-02-27/)
+  select('.lw-palette button').click()
+  select('[aria-label="End age"]').value=1
+  select('[aria-label="End week"]').value=1
+  select('.lw-dialog textarea').value='Graduation\nMoving day'
+  await save()
+  const record=()=>data().dashboardSettings.lifeWeeks
+  assert.deepEqual([...record().colors.slice(50)],['','#94caff','#94caff'])
+  assert.equal(select('.lw-label').textContent,'Graduation · Moving day')
+  assert.ok(select('.lw-lines circle'))
+  select('.lw-label').click()
+  assert.equal(select('.lw-dialog textarea').value,'Graduation\nMoving day')
+  select('.lw-dialog [data-color=""]').click()
+  await save()
+  assert.equal(record().colors[51],'')
+  assert.equal(record().colors[52],'#94caff')
+  assert.equal(record().events[51],'Graduation\nMoving day')
 })

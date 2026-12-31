@@ -587,6 +587,11 @@ const Journal = (() => {
         if (p.id.startsWith('focus:')) {
           check(validDate(p.id.slice(6)) && validDate(v.date) && Array.isArray(v.history) &&
             Array.isArray(v.items) && v.items.length<=3 && v.items.every(x=>typeof x==='string'))
+        } else if(p.id==='lifeWeeks'){
+          check((v.birth===''||validDate(v.birth)) && Array.isArray(v.colors) && v.colors.length<=4680 &&
+            v.colors.every(c=>typeof c==='string' && (c===''||/^#[0-9a-f]{6}$/i.test(c))) &&
+            v.events && !Array.isArray(v.events) && typeof v.events==='object' &&
+            Object.entries(v.events).every(([k,t])=>/^(0|[1-9]\d*)$/.test(k) && +k<4680 && typeof t==='string' && t.length<=2000))
         } else check(p.id.startsWith('defer:') && (v.until==='' || validDate(v.until)))
         const other = data.dashboardSettings?.[p.id] ?? null
         if (!equal(other,p.before) && !equal(other,v)) clash(index,p,null,other,v)
