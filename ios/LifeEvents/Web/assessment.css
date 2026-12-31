@@ -59,9 +59,10 @@
   color:var(--body);
 }
 .la-review .la-score button[aria-pressed=true]+span {color:var(--pine);font-weight:600}
-#le-journal .la-review .la-scale button {background:var(--soft);font-size:17px;border-radius:12px;min-height:48px}
-#le-journal .la-review .la-scale button[aria-pressed=true] {background:var(--shade);box-shadow:inset 0 0 0 2px var(--rating);color:var(--rating);font-weight:700}
+#le-journal .la-review .la-scale button {background:var(--soft);font-size:17px;font-weight:400;border-radius:12px;min-height:48px}
+#le-journal .la-review .la-scale button[aria-pressed=true] {background:var(--shade);box-shadow:inset 0 0 0 2px var(--rating);color:var(--rating)}
 .la-review .la-area-guide strong {
+  font-weight:400;
   display:block;
   text-align:center;
   line-height:36px;
