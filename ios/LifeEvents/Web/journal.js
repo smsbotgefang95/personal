@@ -3657,7 +3657,15 @@
   function yearCalendar() {
     cover('Year Calendar','')
     const year = state.calendarYear ??= Number(today().slice(0,4))
+    state.calendarMode ??= 'weeks'
     const weekly = state.calendarMode==='weeks'
+    if(weekly && !state.calendarStart){
+      const focus=today().startsWith(year+'-')?today():year+'-01-01'
+      const plans=cycles()
+      const active=plans.find(p=>p.start<=focus && cycleDate(p.start,83)>=focus)
+      const next=plans.find(p=>p.start>=focus && p.start.startsWith(year+'-'))
+      state.calendarStart=active?.start || next?.start || calendarCycle(focus)
+    }
     const begin = weekly ? state.calendarStart : year+'-01-01'
     const end = weekly ? cycleDate(begin,83) : year+'-12-31'
     const saved = weekly && cycles().some(plan=>plan.start===begin)
@@ -3709,8 +3717,8 @@
     const date = today()>=begin && today()<=end ? today() : begin
     const unit = weekly?'12 weeks':'year'
     const toggle = '<div class="yc-mode" role="group" aria-label="Calendar view">'+
-      btn('ycMode','Year','','year','aria-pressed="'+!weekly+'"')+
-      btn('ycMode','12 Weeks','','weeks','aria-pressed="'+weekly+'"')+'</div>'
+      btn('ycMode','12 Weeks','','weeks','aria-pressed="'+weekly+'"')+
+      btn('ycMode','Year','','year','aria-pressed="'+!weekly+'"')+'</div>'
     return '<section class="yc'+(weekly?' yc-weeks':'')+'"><div class="yc-bar">'+toggle+
       btn('ycPrev','‹','','','aria-label="Previous '+unit+'" '+(begin<'1000-03-26'?'disabled':''))+
       '<strong>'+(weekly?cycleLabel(begin):year)+'</strong>'+
@@ -7573,17 +7581,9 @@ ${esc(earlier)}</textarea></label>
         case 'year':
           change(action,value)
           break
-        case 'ycMode': {
+        case 'ycMode':
           state.calendarMode=value
-          if(value==='weeks' && !state.calendarStart){
-            const year=state.calendarYear
-            const focus=today().startsWith(year+'-')?today():year+'-01-01'
-            const active=cycles().find(p=>p.start<=focus && cycleDate(p.start,83)>=focus)
-            const next=cycles().find(p=>p.start.startsWith(year+'-'))
-            state.calendarStart=active?.start || next?.start || calendarCycle(focus)
-          }
           break
-        }
         case 'ycPrev': case 'ycNext': {
           const step=action==='ycPrev'?-1:1
           if(state.calendarMode==='weeks'){
