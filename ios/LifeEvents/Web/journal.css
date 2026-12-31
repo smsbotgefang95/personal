@@ -4216,7 +4216,7 @@ body {
 }
 #le-journal .td-cycle-head, #le-journal .td-cycle-foot { display:flex; align-items:baseline; gap:4px 12px; flex-wrap:wrap }
 #le-journal .td-cycle-head strong { color:var(--ink); font:600 17px/1.3 var(--title) }
-#le-journal .td-cycle-head b { margin-left:auto; font-size:16px; color:var(--now) }
+#le-journal .td-cycle-head b { margin-left:auto; font-size:16px; font-weight:400; color:var(--now) }
 #le-journal .td-strip { display:grid; grid-template-columns:repeat(12,1fr); gap:1.6%; margin:16px 0; padding:0 .8% }
 #le-journal .td-strip span { display:grid; grid-template-columns:repeat(7,1fr); gap:4% }
 #le-journal .td-strip .current { background:light-dark(#fff0de,#563a24); box-shadow:0 0 0 .75cqi light-dark(#fff0de,#563a24); border-radius:4px }
