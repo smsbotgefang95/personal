@@ -16254,6 +16254,7 @@ ${esc(earlier)}</textarea></label>
   }
   let timelineDay
   const weekData = () => replica.view.data.dashboardSettings?.lifeWeeks ?? null
+  const formatWeekAge = (age,weeks) => age+' year'+(age===1?'':'s')+', '+weeks+' week'+(weeks===1?'':'s')+' old'
   const weekLabel = n => 'Age '+Math.floor(n/52)+' · Week '+(n%52+1)
   // Anchor each row to a birthday. Week 52 includes the remaining day or two.
   function weekDates(birth,n) {
@@ -16332,7 +16333,7 @@ ${esc(earlier)}</textarea></label>
       if(now>=first && now<=weekDates(birth,age*52+51)[1]){
         const weeks=Math.floor((Date.parse(now)-Date.parse(first))/604800000)
         current=age*52+Math.min(51,weeks)
-        ageText=age+' year'+(age===1?'':'s')+', '+weeks+' week'+(weeks===1?'':'s')+' old'
+        ageText=formatWeekAge(age,weeks)
         break
       }
     }
@@ -16381,6 +16382,7 @@ ${esc(earlier)}</textarea></label>
     const palette=defaultAreas.map(name=>({name,color:activityColor(name)}))
     dialog.innerHTML='<h2>'+(birthday?'Birthday':weekLabel(n))+'</h2>'+
       (birthday?'<p>Rows start on your birthday. Week 52 runs until the next birthday. Changing this date keeps colors and events at the same ages.</p><input type="date" aria-label="Birthday" min="1000-01-01" max="'+today()+'" value="'+esc(birth)+'">':
+      '<p>At the start of this week · '+formatWeekAge(Math.floor(n/52),n%52)+'</p>'+
       (birth?'<p>'+weekDates(birth,n).join(' – ')+'</p>':'')+
       '<div class="lw-palette">'+palette.map(({name,color})=>'<button aria-label="'+esc(name)+'" title="'+esc(name)+'" style="background:'+color+'" data-color="'+color+'"></button>').join('')+'</div>'+
       '<label>Custom color <input type="color" value="'+esc(colors[n]||palette[0].color)+'"></label>'+
