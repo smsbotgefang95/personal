@@ -233,12 +233,20 @@ window.LifeValues=function({state,getState,data,stories,areas,plans,goals,livePl
     const q=document.querySelector('#pv-find').value.toLowerCase()
     document.querySelector('#pv-results').innerHTML=results(entries.filter(s=>s.story&&(ref!=='choices'||s.story.raw.decision)),q)
   }
+  function coreTitle(title) {
+    const first=Array.from(title)[0]
+    if(!first || !/^[A-Za-z]$/.test(first)) return esc(title)
+    const narrow=/^i$/i.test(first)?' pv-narrow':''
+    return '<svg class="pv-initial'+narrow+'" width="36" height="40" viewBox="0 0 36 40" fill="currentColor">'+
+      '<path d="M30 0Q30 7 36 7Q30 8 30 15Q29 8 24 7Q29 7 30 0M5 3Q5 7 9 7Q5 7 5 11Q5 7 1 7Q5 7 5 3"/><circle cx="23" cy="2" r="1"/>'+
+      '<text x="18" y="30" text-anchor="middle">'+esc(first)+'</text></svg>'+esc(title.slice(1))
+  }
   function library() {
     const additional=values.filter(v=>!v.core)
     const principles=rules.filter(v=>v.id!=='principle-mission')
     const item=v=>{
       const description=v.kind==='value'?v.definition:v.why
-      const title=core.includes(v)?'<span class="pv-core-title">'+esc(v.title)+'</span>':v.kind==='principle'?'<span>'+esc(v.title)+'</span>':'<strong>'+esc(v.title)+'</strong>'
+      const title=core.includes(v)?'<span class="pv-core-title">'+coreTitle(v.title)+'</span>':v.kind==='principle'?'<span>'+esc(v.title)+'</span>':'<strong>'+esc(v.title)+'</strong>'
       return '<li><div class="pv-item"><div>'+title+
         (description?note(description):'')+'</div>'+
         button('pvEdit',drafts['values:'+v.id]?'Continue draft':'Edit',v.id)+'</div></li>'

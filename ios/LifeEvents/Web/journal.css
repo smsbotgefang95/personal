@@ -2771,7 +2771,9 @@ body {
 #le-journal .pv-list > header button[data-do="pvNew"],
 #le-journal .pv-item button[data-do="pvEdit"] { font-weight:400 }
 #le-journal .pv-core-title { display:block }
-#le-journal .pv-core-title::first-letter { color:var(--pine) }
+#le-journal .pv-core-title .pv-initial { color:var(--pine); vertical-align:-10px; margin-right:-4px; overflow:visible }
+#le-journal .pv-core-title .pv-narrow { margin-right:-9px }
+#le-journal .pv-core-title .pv-initial text { font:italic 600 27px Baskerville, Georgia, serif }
 #le-journal .pv-item p { margin:4px 0 0; font:var(--reading-font); color:var(--body) }
 #le-journal .pv-summary { margin-block:12px; border-left:4px solid var(--gold) }
 #le-journal .pv-page .fw-choice { display:flex; gap:10px; align-items:center; padding-block:9px }
