@@ -2720,6 +2720,8 @@ body {
 #le-journal .pv-item button { flex:none; max-width:42%; white-space:normal }
 #le-journal .pv-list > header button[data-do="pvNew"],
 #le-journal .pv-item button[data-do="pvEdit"] { font-weight:400 }
+#le-journal .pv-core-title { display:block }
+#le-journal .pv-core-title::first-letter { color:var(--pine) }
 #le-journal .pv-item p { margin:4px 0 0; font:var(--reading-font); color:var(--body) }
 #le-journal .pv-summary { margin-block:12px; border-left:4px solid var(--gold) }
 #le-journal .pv-page .fw-choice { display:flex; gap:10px; align-items:center; padding-block:9px }
