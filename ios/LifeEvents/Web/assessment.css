@@ -122,10 +122,23 @@
 .la-review :is(.la-picks,.la-metrics,.la-trend) small {display:block;font-size:12px}
 .la-review .la-metrics div {display:flex;flex-direction:column;gap:3px}
 .la-review .la-metrics b {margin-top:auto;color:var(--pine);font:500 24px/1.2 var(--book)}
-.la-review .la-wheel {display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,1fr);gap:20px;align-items:center}
-.la-review .la-wheel svg {display:block;width:100%;max-width:330px;margin:auto}
-.la-review .la-result {display:grid;grid-template-columns:22px minmax(0,1fr) 33px 40px;gap:5px;align-items:center;padding-block:4px}
-.la-review .la-result :is(b,small:last-child) {text-align:right;font-weight:400}
+.la-review .la-wheel {
+  position:relative;width:100%;max-width:600px;aspect-ratio:1;margin:auto;
+  container-type:inline-size
+}
+.la-review .la-wheel svg {position:absolute;inset:19%;width:62%;height:62%}
+.la-review .la-result > span {
+  position:absolute;transform:translate(-50%,-50%);width:max-content;
+  text-align:center;font-size:min(3.4cqw,17px);line-height:1.12
+}
+.la-review .la-result .area-name {color:var(--area-ink,var(--body));font-weight:550}
+.la-review .la-result .la-mark {
+  display:grid;place-items:center;min-width:8.3cqw;min-height:8.3cqw;
+  padding:0.3cqw;border-radius:2em;background:var(--paper);
+  box-shadow:0 0 0 1px var(--edge);box-sizing:border-box
+}
+.la-review .la-mark b {font-size:min(4.4cqw,22px);font-weight:650}
+.la-review .la-mark small {font-size:min(2.9cqw,14px);color:var(--body)}
 .la-review {
   --la-low:var(--status-red);
   --la-mid:var(--status-yellow);
@@ -151,8 +164,6 @@
   .la-review .la-area-guide {gap:2px;padding-left:38px;font-size:13px}
   .la-review .la-area-guide span {transform:rotate(-74deg);font-size:12px}
   .la-review .la-picks {grid-template-columns:repeat(2,minmax(0,1fr))}
-  .la-review .la-wheel {grid-template-columns:minmax(0,1fr);gap:10px}
-  .la-review .la-wheel svg {max-width:230px}
   .la-review .la-metrics {padding:12px;gap:8px}
   .la-review .la-metrics b {font-size:21px}
 }
