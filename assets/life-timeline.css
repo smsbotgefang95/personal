@@ -5495,6 +5495,23 @@ body {
 }
 .la-number-line input[value="na"]:checked + span {background:var(--ink);color:var(--paper)}
 .la-number-line input:focus-visible + span {outline:2px solid var(--pine);outline-offset:2px}
+.la-choices {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#le-journal .la-choices label {position:relative;display:grid;cursor:pointer;font:500 14px system-ui;color:var(--ink)}
+#le-journal .la-choices input {position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.la-choices span {
+  display:grid;justify-items:center;gap:7px;padding:12px 0;border-radius:14px;
+  pointer-events:none;overflow-wrap:anywhere;box-shadow:inset 0 0 0 1px var(--edge);
+}
+.la-choices svg {color:var(--choice);width:min(68px,80%);height:38px}
+.la-choices input:checked + span {
+  background:color-mix(in srgb,var(--choice) 8%,var(--paper));
+  box-shadow:inset 0 0 0 2px var(--choice);font-weight:700;
+}
+.la-choices input:checked + span::after {
+  content:"";position:absolute;top:7px;right:8px;width:4px;height:8px;
+  border:solid var(--choice);border-width:0 2px 2px 0;transform:rotate(45deg);
+}
+.la-choices input:focus-visible + span {outline:2px solid var(--ink);outline-offset:2px}
 
 /* The plan follows the same reading width, colors and controls as Life Vision & Goals. */
 #le-journal .cp-view,
