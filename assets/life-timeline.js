@@ -14757,7 +14757,7 @@ window.CompassFlow = (() => {
     }).join('')
     const rowDays = weekly ? 7 : 37
     const shift = weekly ? (new Date(begin).getUTCDay()+6)%7 : 0
-    const weekdays = ['Mo','Tu','We','Th','Fr','Sa','Su']
+    const weekdays = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun']
     const isWeekend = column => (column+shift)%7>=5
     const header = '<div class="yc-row yc-head"><strong>'+(weekly?'Week':year)+'</strong>'+
       Array.from({length:rowDays},(_,i)=>'<span>'+weekdays[(i+shift)%7]+'</span>').join('')+'</div>'
