@@ -4715,6 +4715,7 @@ body {
 #le-journal :is(h1,h2,h3,h4) { font-family:var(--title) !important }
 /* A heading can contain a date picker, action or supplementary label. */
 #le-journal :is(h1,h2,h3,h4) :is(button,label,input,select,time,small) { font-family:var(--sans) !important }
+#le-journal .le-datebar h1 label.le-picker { font-family:inherit !important }
 #le-journal :is(h1,h2,h3,.lc-copy strong,.lc-plan-heading),
 #le-journal h3 .le-open,
 #le-journal .le-title-rename input,
