@@ -4250,11 +4250,29 @@ body {
 #le-journal .lc-year-link { margin-top:18px }
 #le-journal .lc-year-link button { min-height:44px; font-size:var(--reading-size) }
 
-.lc-rem-row { display:flex; align-items:center; gap:12px; padding:14px 0; border-bottom:1px solid #87998a44 }
-.lc-rem-row div { flex:1; min-width:0; overflow-wrap:anywhere }
+#lc-reminders { container-type:inline-size }
+.lc-rem-row { display:flex; align-items:center; gap:12px; min-height:44px; padding:2px 0 }
+.lc-rem-row + .lc-rem-row { border-top:1px solid var(--edge) }
+.lc-rem-row > div { flex:1; min-width:0; overflow-wrap:anywhere; line-height:1.35; padding:4px 0 }
 .lc-rem-row strong { font-size:16px; font-weight:400 }
-.lc-rem-row small { display:block; margin-top:4px; opacity:.78 }
-.lc-rem-row input[type=checkbox] { width:23px; height:23px; accent-color:var(--pine); flex:none }
+.lc-rem-row small { display:block; font-size:13px; color:var(--sub); margin-top:2px }
+.lc-rem-row > div > .le-link { flex-basis:100% }
+@container (min-width:560px) {
+  .lc-rem-row > div { display:flex; align-items:center; flex-wrap:wrap; gap:2px 16px }
+  .lc-rem-row strong { flex:1 1 260px }
+  .lc-rem-row small { margin:0; max-width:40%; text-align:right }
+}
+#le-journal .lc-rem-row input[type=checkbox] {
+  appearance:none; flex:none; display:grid; place-items:center; width:22px; height:22px;
+  padding:0; margin:0; background:transparent; border:1.5px solid #909090; border-radius:50%; cursor:pointer;
+}
+#le-journal .lc-rem-row input:checked { background:var(--pine); border-color:var(--pine) }
+.lc-rem-row input:checked::before { content:"✓"; color:var(--on-tangerine); font-size:15px }
+@media (pointer:coarse) {
+  #le-journal .lc-rem-row input[type=checkbox] { border:11px solid transparent; width:44px; height:44px; background-clip:content-box; box-shadow:inset 0 0 0 1.5px #909090 }
+  .lc-rem-row { gap:4px }
+  #le-journal .td-page .lc-rem-row > button.le-link { min-width:44px; min-height:44px }
+}
 #lc-rem-editor { width:min(420px,90vw); max-height:85dvh; overflow:auto; padding:22px; box-sizing:border-box; color:#20342e; background:#fffdf8; border:0; border-radius:20px; font:inherit }
 #lc-rem-editor::backdrop { background:#102a2480 }
 #lc-rem-editor form { display:grid; gap:14px; grid-template-columns:minmax(0,1fr) }
@@ -4509,7 +4527,7 @@ body {
 .lw[data-mode=all] .lw-scroll .lw-grid b:not(:first-child) {height:0;line-height:0;align-self:center}
 
 #le-journal .td-page .le-go[data-value^="fwEvening:"],
-#le-journal .td-page .lc-rem-row > button.le-link { font-weight:400 }
+#le-journal .td-page .lc-rem-row > button.le-link { font-weight:400; font-size:14px; justify-content:flex-end; min-width:40px }
 #le-journal .yc-mode { display:flex; padding:3px; border-radius:12px; background:var(--shade) }
 #le-journal .yc-mode button { border:0; background:transparent; border-radius:9px; padding:7px 14px; color:inherit }
 #le-journal .yc-mode button[aria-pressed=true] { background:var(--tangerine); color:white; font-weight:600 }
