@@ -72,7 +72,7 @@ def stub(args,folder):
     (folder/'report.json').write_text('[]')
     return sys.argv[2]=='ok'
 r.coordinate=stub
-r.BATCH_WINDOW=0
+r.TASK_DB=state/"isolation.sqlite"
 a=argparse.Namespace(deploy=sys.argv[3]!='check',targets=[sys.argv[4]],
                      publish=None if sys.argv[3] in ('check','resume') else sys.argv[3]*40)
 sys.exit(0 if r.dispatch(a,state) else 1)
@@ -110,6 +110,52 @@ sys.exit(0 if r.dispatch(a,state) else 1)
 
     def test_interrupted_publisher_is_not_replayed(self):
         self.assertEqual(len(self.batch('crash',[('a','mac'),('b','mac')],[3,1])),1)
+
+    def test_active_life_tickets_only(self):
+        dbfile = self.path/'tasks.sqlite'
+        with r.sqlite3.connect(dbfile) as db:
+            db.execute('CREATE TABLE jobs(ticket INTEGER,owner TEXT,running INTEGER,expires REAL)')
+            db.execute('CREATE TABLE life_tasks(ticket INTEGER PRIMARY KEY)')
+            future = time.time()+1000
+            db.executemany('INSERT INTO jobs VALUES (?,?,?,?)',[
+                (1,r.hashlib.sha256(b'self').hexdigest(),1,future),
+                (2,'unrelated',1,future),(3,'expired',1,0),(4,'waiting',0,future)])
+            db.executemany('INSERT INTO life_tasks VALUES (?)',[(1,),(3,),(4,)])
+        with patch.object(r,'TASK_DB',dbfile), patch.dict('os.environ',CODEX_THREAD_ID='self'), \
+                patch.object(r.time,'sleep') as sleep:
+            self.assertEqual(r.collection_window()['seconds'],0)
+            sleep.assert_not_called()
+            with db:
+                db.execute('UPDATE jobs SET running=1 WHERE ticket=4')
+            self.assertEqual(r.collection_window(),dict(other_active=1,seconds=120))
+            sleep.assert_called_once_with(120)
+        db.close()
+
+    def test_check_skips_collection(self):
+        self.args.deploy=False
+        self.mock('coordinate',return_value=True)
+        self.mock('collection_window',side_effect=AssertionError('unexpected wait'))
+        self.assertTrue(r.dispatch(self.args,self.path))
+
+    def test_tools_publication_rejects_application_changes(self):
+        commit='a'*40
+        self.mock('upstream',return_value='base')
+        self.mock('run',side_effect=[commit+' base','ios/LifeEvents/Web/journal.js'])
+        publish=self.mock('publish')
+        with patch.object(r,'STATE',self.path),self.assertRaisesRegex(RuntimeError,'Only release tooling'):
+            r.publish_tools(commit)
+        publish.assert_not_called()
+
+    def test_tools_publication_never_installs(self):
+        commit='a'*40
+        self.mock('upstream',side_effect=['base',commit])
+        self.mock('run',side_effect=[commit+' base','ios/tools/life_release.py'])
+        self.mock('checkout',return_value=nullcontext(self.path))
+        self.mock('publish',return_value=commit)
+        release=self.mock('release')
+        with patch.object(r,'STATE',self.path):
+            self.assertEqual(r.publish_tools(commit),0)
+        release.assert_not_called()
 
     def test_acknowledgments(self):
         self.assertTrue(r.synced(self.data))

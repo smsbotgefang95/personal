@@ -10,11 +10,17 @@ python3 -B ios/tools/life_release.py --check
 
 Use the current Personal workspace launcher for all linked worktrees, including those with an older copy. From another worktree, use the absolute path to the current launcher. Each chat still supplies exactly its own reviewed SHA and authorized targets. Never cancel, resubmit or manually combine waiting tickets. Keep the original process running to receive its result.
 
-When a deploy reaches the front it allows two seconds for simultaneous submissions, then takes one snapshot of consecutive waiting deployments from the same Git repository with identical target sets. Checks, different target sets, older clients and other repositories are FIFO boundaries. Requests arriving after the snapshot wait for the next group. Active deployments are never interrupted. A catch-up job can join a compatible group without contributing a commit.
+Mark active Life Compass work at the start of the task with `"$HOME/.codex/task-queue/queue" life` after obtaining a task slot. The shared queue also recognizes explicit Life Compass references in prompts and app source paths in tool requests. Only a ticket flag is stored. Ending or expiring the slot retires the flag.
+
+When a deploy reaches the front it counts the other running, unexpired Life Compass task tickets on this Mac. With at least one peer, allow a fixed 120 seconds for additional submissions. With no peer, take the snapshot immediately. Never restart the timer. Missing task metadata falls back to ready requests only. Each deployment records the decision in collection.json. Checks and GitHub-only coordinator maintenance never start a timer.
+
+The coordinator takes one snapshot of consecutive waiting deployments from the same Git repository with identical target sets. Checks, different target sets, older clients and other repositories are FIFO boundaries. Requests arriving after the snapshot wait for the next group. Active deployments are never interrupted. A catch-up job can join a compatible group without contributing a commit.
 
 The first process applies each distinct unpublished SHA in order in an isolated checkout. Overlapping patches that cannot be independently reversed, conflicts, or failed validation stop publication for the group. The coordinator generates assets and assigns a build once, pushes once and runs a single deployment across the agreed targets. All participants receive the shared report and exit status. Each chat must still verify its own feature. Record the shared revision and any outstanding device, recording or sync checks.
 
 The private release folder contains requests.json, report.json and result.json. A follower's leader file points to the shared folder. If the publisher is interrupted, check GitHub history, the original SHAs, and the reports before recovery. Never replay an uncertain publication. Keep branches and reviewed commits until verified. If already published, use --deploy without --publish for authorized outstanding targets only.
+
+For explicitly authorized GitHub-only coordinator maintenance use `--publish-tools FULL_REVIEWED_SHA`. Only the coordinator, its tests and this guide may change. The commit must be directly based on current main. The shared release lock, validation and push checks apply. No app or website installation is performed.
 
 ## Publish a reviewed change
 

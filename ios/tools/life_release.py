@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """One Life Compass release at a time across all checkouts on this Mac."""
 import argparse
+import hashlib
+import sqlite3
 import contextlib
 import fcntl
 import json
@@ -33,7 +35,8 @@ PROJECT = 'ios/LifeEvents.xcodeproj/project.pbxproj'
 SITE = 'https://personal.homehomehooray.com'
 TARGETS = ('web', 'mac', 'iphone')
 TICKET = None
-BATCH_WINDOW = 2.0
+BATCH_WINDOW = 120
+TASK_DB = Path('/private/tmp') / ('codex-task-queue-%d' % os.getuid()) / 'tasks.sqlite'
 
 
 def require(ok, message):
@@ -487,14 +490,35 @@ def request_for(args, folder):
                 folder=folder.name)
 
 
+def active_peers():
+    """The caller itself is a Life Compass task. Count only other live slots."""
+    thread = os.getenv('CODEX_THREAD_ID')
+    if not thread or not TASK_DB.is_file():
+        return 0
+    owner = hashlib.sha256(thread.encode()).hexdigest()
+    with contextlib.closing(sqlite3.connect(TASK_DB.as_uri()+'?mode=ro', uri=True, timeout=2)) as db:
+        return db.execute("""SELECT count(*) FROM jobs JOIN life_tasks USING(ticket)
+            WHERE running=1 AND expires>? AND owner<>?""",(time.time(),owner)).fetchone()[0]
+
+
+def collection_window():
+    try:
+        peers = active_peers()
+    except (OSError,sqlite3.Error) as exc:
+        print('Task activity unavailable; collecting ready requests only:',exc,flush=True)
+        peers = 0
+    seconds = BATCH_WINDOW if peers else 0
+    print('Other active Life Compass tasks:',peers,'collection seconds:',seconds,flush=True)
+    if seconds:
+        time.sleep(seconds)
+    return dict(other_active=peers,seconds=seconds)
+
+
 def collect(state, path, request):
     """Snapshot consecutive compatible, live waiters. Never touch their locks."""
     group = [request]
     if not request['deploy']:
         return group
-    # Allow nearly simultaneous submissions to finish registration. Do not
-    # extend the window for each new arrival or hold the registration lock.
-    time.sleep(BATCH_WINDOW)
     with (state/'guard').open('a') as guard:
         fcntl.flock(guard,fcntl.LOCK_EX)
         for other in sorted(state.glob('*.ticket')):
@@ -542,6 +566,9 @@ def dispatch(args, state):
             require(request in result['requests'], 'Missing request in batch receipt')
             print((leader/'report.json').read_text(),flush=True)
             return result['ok']
+        if args.deploy:
+            timing = collection_window()
+            (folder/'collection.json').write_text(json.dumps(timing))
         group = collect(state,path,request)
         args.requests = group
         if len(group) > 1:
@@ -558,9 +585,27 @@ def dispatch(args, state):
         return ok
 
 
+def publish_tools(commit):
+    """GitHub-only maintenance, never a deployment or a batch participant."""
+    require(re.fullmatch('[0-9a-f]{40}',commit), 'Expected a reviewed full SHA')
+    allowed = {'ios/tools/'+name for name in
+               ('LifeCompassRelease.md','life_release.py','test-life-release.py')}
+    with release_slot(STATE):
+        base = upstream()
+        require(run('git','rev-list','--parents','-1',commit).split()==[commit,base],
+                'Review tooling against current main')
+        paths = set(run('git','diff','--no-renames','--name-only',base,commit).splitlines())
+        require(paths and paths <= allowed,'Only release tooling is allowed')
+        with checkout(base) as root:
+            require(publish(root,base,commit)==commit,'Unexpected publication')
+        require(upstream()==commit,'Recheck GitHub main')
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--publish-tools',metavar='SHA',help='Publish only reviewed coordinator tools to GitHub')
     mode.add_argument('--check',action='store_true',help='Read-only status (default)')
     mode.add_argument('--deploy',action='store_true',help='Update the authorized targets')
     parser.add_argument('--publish',metavar='SHA',help='Publish one reviewed commit under the release lock')
@@ -578,6 +623,9 @@ def main():
     STATE.mkdir(mode=0o700,parents=True,exist_ok=True)
     require(not STATE.is_symlink() and STATE.stat().st_uid == os.getuid()
             and not STATE.stat().st_mode & 0o077, 'Expected a private release directory')
+    if args.publish_tools:
+        require(args.targets == list(TARGETS),'Tool publication takes no deployment targets')
+        return publish_tools(args.publish_tools)
     return 0 if dispatch(args,STATE) else 1
 
 
