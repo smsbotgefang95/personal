@@ -464,6 +464,7 @@ body:has(#le-journal[hidden]) #web-save-text { display:none }
 /* The sunrise occupies the left third. Keep the actual date live. */
 #le-journal[data-view="today"] #le-cover {
   --cover-title: #1d4265;
+  & #le-heading h1 { --page-size: 41px; }
   --today-art: url("life-banners/today.webp?v=542fbd32faf9");
   background: #def2ff var(--today-art) center / 100% 100% no-repeat;
   @container (min-width: 900px) {
