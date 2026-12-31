@@ -3729,9 +3729,9 @@
       (saved?'<small>12-Week Plan</small>':'')+
       '<span>'+new Set(all.map(a=>a.area)).size+' of '+defaultAreas.length+' areas planned</span>'+
       btn('ycAdd','+ Add activity','yc-primary',date)+'</div>'+
-      '<div class="yc-keys">'+key+'</div><p class="le-mini">Choose a date to add an activity or a colored block to edit it. '+
-      (state.filterArea?'Showing '+esc(state.filterArea)+'. '+btn('ycFilter','Show all'):'Select an area to filter.')+
-      '</p><div class="yc-scroll">'+header+rows+'</div>'+list+'</section>'
+      '<div class="yc-keys">'+key+'</div>'+
+      (state.filterArea?'<p class="le-mini">Showing '+esc(state.filterArea)+'. '+btn('ycFilter','Show all')+'</p>':'')+
+      '<div class="yc-scroll">'+header+rows+'</div>'+list+'</section>'
   }
 
   function activityDialog(before,date) {
