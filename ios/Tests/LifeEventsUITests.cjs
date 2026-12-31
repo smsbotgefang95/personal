@@ -9948,9 +9948,18 @@ for(const phone of [true,false])test('Today uses the active week and shares comp
 test('Today handles empty weeks, closing days and inactive plans',async t=>{
   const {click,select,action,remote,bridge}=await screen(t,false)
   const id='cycle-'+'b'.repeat(32)
-  for(const age of [-1,0,82,83,84]){
-    await remote(d=>{d.twelveWeekPlans={[id]:{id,start:balanceDate(age),goals:[]}}})
+  for(const age of [-1,0,1,7,45,82,83,84]){
+    await remote(d=>{d.twelveWeekPlans={[id]:{id,start:balanceDate(age),goals:age===1?[]:[{id:'g',title:'Family',tactics:[]}]}}})
     await click('today')
+    const strip=select('.td-strip')
+    assert.equal(!!strip,age>=0 && age<84)
+    if(strip){
+      assert.equal(strip.children.length,12)
+      assert.equal(strip.querySelectorAll('.past').length,age)
+      assert.equal(strip.querySelectorAll('.future').length,83-age)
+      assert.ok(strip.children[Math.floor(age/7)].children[age%7].matches('.current > .today'))
+      assert.equal(select('.td-cycle-head b').textContent,'Day '+(age+1)+' of 84')
+    }
     assert.equal(!!action('weeklyReview'),age===83)
     assert.equal(!!action('finalReview'),age===83)
     if(age===83){
@@ -9959,6 +9968,7 @@ test('Today handles empty weeks, closing days and inactive plans',async t=>{
       await click('back')
     }
     if(age<0||age>83)assert.ok(action('twelveWeekPlan'))
+    else if(age===1)assert.equal(select('.ws-score'),null)
     else assert.equal(select('.ws-score strong').textContent,'—')
     assert.equal(select('.td-journal'),null)
     assert.equal(action('follow'),null)
