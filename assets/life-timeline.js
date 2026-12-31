@@ -14270,7 +14270,7 @@ window.CompassFlow = (() => {
         '<div class="tg-slot">'+check(t,n)+'</div>':
         '<div class="tg-empty">·</div>').join('')+'</div>').join('')
     return top+'<div class="tg-card"><div class="tg-scroll" tabindex="0" aria-label="12-week plan">'+
-      '<div class="tg-grid">'+businessHeader(g)+'<div class="tg-line"><b>12-week plan</b>'+
+      '<div class="tg-grid">'+businessHeader(g)+'<div class="tg-line"><b aria-hidden="true"></b>'+
       weekNumbers.map(n=>'<div'+(week===n?' aria-current="date"':'')+'>W'+n+'</div>').join('')+'</div>'+grid+
       '<div class="tg-line"><strong>Scheduled tactics per week</strong>'+counts.map(c=>'<div>'+c+'</div>').join('')+'</div></div></div>'+
       '<div class="tg-foot">'+action('twTactic','+ Add tactic',g.id)+action('twGoal','Edit goal',g.id)+

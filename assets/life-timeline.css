@@ -4135,11 +4135,15 @@ body {
   margin:4px 0 0; padding:0 var(--goal-inset) 4px;
   background:var(--paper); border:var(--goal-border) solid var(--edge);
 }
-#le-journal .tw-plan .le-look > h3 {
-  font:var(--reading-font); font-weight:600; letter-spacing:normal;
-  margin:0 calc(-1 * var(--goal-inset)); padding:14px var(--goal-inset);
+#le-journal .tw-plan .le-look > h3,
+#le-journal .tw-plan .tg-head {
+  font:var(--reading-font); font-weight:600; letter-spacing:normal; line-height:1.4;
   background:var(--shade); border-radius:var(--radius) var(--radius) 0 0;
-  white-space:pre-wrap; line-height:1.4;
+  padding-block:14px;
+}
+#le-journal .tw-plan .le-look > h3 {
+  margin:0 calc(-1 * var(--goal-inset)); padding-inline:var(--goal-inset);
+  white-space:pre-wrap;
 }
 #le-journal .tw-plan h4 { margin:16px 0 8px; font:650 12px var(--sans); letter-spacing:.1em; text-transform:uppercase; color:var(--body) }
 #le-journal .tw-plan .le-link { min-height:40px }
@@ -4901,25 +4905,24 @@ body {
   & .tg-tabs button { background:none; color:var(--body); border:none; border-radius:22px; padding:8px 12px; font:600 14px var(--sans); min-height:38px }
   & .tg-tabs button[aria-pressed=true] { background:var(--paper); color:var(--blue) }
   & .tg-tabs button:disabled { opacity:.45 }
-  & .tg-card { border:1px solid var(--edge); border-radius:18px; overflow:hidden; background:var(--paper) }
+  & .tg-card { border:var(--goal-border) solid var(--edge); border-radius:var(--radius); overflow:hidden; background:var(--paper) }
   & .tg-scroll { overflow-x:auto }
   & .tg-grid { min-width:800px; font:500 14px/1.4 var(--sans); color:var(--body) }
   & .tg-head, & .tg-line { display:grid; grid-template-columns:37% repeat(12,minmax(0,1fr)); align-items:center }
-  & .tg-head { background:var(--orange); color:white; padding-block:14px; grid-template-columns:37% repeat(3,1fr) }
-  & .tg-head > div { padding:0 clamp(8px,1.4cqw,18px) }
-  & .tg-head > div + div { border-left:1px solid #ffffff66 }
-  & .tg-head > b { grid-column:1/-1; padding-inline:18px; white-space:pre-wrap }
-  & .tg-head b { font:700 clamp(17px,1.85cqw,21px) Georgia,serif; overflow-wrap:anywhere }
-  & .tg-head > div:first-child b { font-size:clamp(20px,2.6cqw,29px) }
-  & .tg-head strong { font:700 18px Georgia,serif; margin-right:6px }
-  & .tg-head em { font:600 clamp(15px,1.6cqw,18px) var(--sans); white-space:nowrap; margin-left:3px }
+  & .tg-head { color:var(--ink); grid-template-columns:37% repeat(3,1fr) }
+  & .tg-head > div { padding-inline:12px }
+  & .tg-head > div:first-child { padding-inline-start:var(--goal-inset) }
+  & .tg-head > div + div { border-left:1px solid var(--edge) }
+  & .tg-head > b { grid-column:1/-1; padding-inline:var(--goal-inset); white-space:pre-wrap }
+  & .tg-head :is(b,strong,em) { font:inherit; overflow-wrap:anywhere }
+  & .tg-head em { white-space:nowrap }
   & .tg-head span { display:flex; gap:5px; margin-top:8px }
-  & .tg-head i { background:currentColor; width:24px; height:5px; border-radius:5px }
+  & .tg-head i { background:var(--orange); width:18px; height:3px; border-radius:5px }
   & .tg-line .tg-name { font-weight:400 }
   & .tg-line .tg-name small { font-weight:500 }
   & .tg-line { min-height:56px; border-bottom:1px solid var(--edge); text-align:center; font-weight:600 }
   & .tg-line > :first-child { text-align:left; padding:10px 14px }
-  & .tg-line > b { font:700 20px Georgia,serif; color:var(--ink) }
+  & .tg-line > b { font:600 15px var(--sans); color:var(--ink) }
   & .tg-line > :is(:nth-child(2),:nth-child(6),:nth-child(10)) { box-shadow:-1px 0 var(--edge) }
   & .tg-line > [aria-current] { color:var(--orange); text-decoration:underline; text-underline-offset:5px }
   & .tg-name, & .tg-check { background:none; color:var(--ink); font:500 15px/1.4 var(--sans); border:none; display:flex; align-items:center; gap:10px; overflow-wrap:anywhere }
@@ -4943,7 +4946,7 @@ body {
   #le-journal .tg .tg-line > :first-child, #le-journal .tg .tg-head > div:first-child {
     position:sticky; left:0; background:var(--paper); padding:10px; font-size:13px; align-self:stretch; box-shadow:1px 0 var(--edge)
   }
-  #le-journal .tg .tg-head > div:first-child { background:var(--orange); padding-block:0 }
+  #le-journal .tg .tg-head > div:first-child { background:var(--shade); padding-block:0; font-size:inherit }
   #le-journal .tg .tg-name small { display:none }
   #le-journal .tg .tg-foot span:first-of-type { margin-left:0 }
 }
