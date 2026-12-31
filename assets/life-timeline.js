@@ -13909,12 +13909,12 @@ window.CompassFlow = (() => {
     const nav='<div class="ws-nav">'+btn('scoreWeek',I('left',16)+'Previous','le-link',week-1,week===1?'disabled':'')+
       btn('scorePlan','This Week','le-ghost',current?.id||'',current?'':'disabled')+
       btn('scoreWeek','Next'+I('right',16),'le-link',week+1,week===12?'disabled':'')+'</div>'
-    const status=week>actual?'':({good:'On track',attention:'Needs attention'})[tone(pct)]
+    const countLabel=selected.total?selected.count+' of '+selected.total+' completed':'No tactics planned'
     const summary='<section class="ws-score" data-tone="'+tone(pct)+'" aria-live="polite">'+
-      '<div class="le-split"><h2>'+(daily?'This Week’s Execution':'Progress')+'</h2><strong>'+percent(pct)+'</strong></div>'+
-      '<div class="ws-track"><span style="width:'+(pct||0)+'%"></span></div>'+
-      (daily?'<div class="le-split"><span>'+(selected.total?selected.count+' of '+selected.total+' completed':'No tactics planned')+
-      '</span>'+(status?'<b>'+status+'</b>':'')+'</div>':'')+'</section>'
+      '<div class="le-split"><h2>'+(daily?'Weekly Progress':'Progress')+'</h2>'+
+      (daily?'<span>'+countLabel+'</span>':'')+'<strong>'+percent(pct)+'</strong></div>'+
+      '<div class="ws-track"'+(daily&&selected.total>1?' style="--segments:'+selected.total+'"':'')+'>'+
+      '<span style="width:'+(pct||0)+'%"></span></div></section>'
     const picker=list.length<2?'':'<details class="tw-picker"><summary>Switch plan</summary>'+
       list.slice().reverse().map(p=>link('scorePlan',cycleLabel(p.start),p.id)).join('')+'</details>'
     if(state.view==='weeklyReview'){
@@ -13928,7 +13928,7 @@ window.CompassFlow = (() => {
         reviewGoals(plan,week,week)+reviewBody(plan,selected,start,percent,pct)+reviewDrafts()+picker+'</div>'
     }
     const goals=selected.groups.map(g=>'<section class="ws-goal"'+goalAccent(g)+'>'+
-      goalLabel(g,cycleGoalLabel(g,!daily && selected.groups.length>1?g.number:null))+
+      goalLabel(g,daily?null:cycleGoalLabel(g,selected.groups.length>1?g.number:null))+
       (daily?'':'<h3>'+esc(g.title)+'</h3>')+
       g.tactics.map(t=>{
         const checked=t.completedWeeks?.includes(week)||false
