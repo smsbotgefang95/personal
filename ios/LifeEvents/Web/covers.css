@@ -196,7 +196,7 @@
 }
 
 #le-journal[data-view="today"] #le-cover {
-  --cover-title: #1d4265;
+  --cover-title: #4d6eb1;
   --today-art: url("life-banners/today.webp");
   background: #def2ff var(--today-art) center / 100% 100% no-repeat;
   @container (min-width: 900px) {
