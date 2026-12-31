@@ -14852,17 +14852,6 @@ window.CompassFlow = (() => {
       '<h2 class="lc-plan-heading">Try an approach</h2><div class="lc-links">'+
       link('rhIdeal','Design my ideal week')+link('xpHome','Try an experiment')+'</div></div>'
   }
-  function dashboardSummary(now){
-    const list=cycles(), plan=activeCycle(list,now)
-    const heading='<h2>My 12-Week Year</h2>'
-    if(!plan){
-      const next=list.find(p=>p.start>now)
-      return heading+'<p>'+(next?'Next cycle starts '+longdate(next.start)+'.':'No active cycle. Open 12-Week Plan to get started.')+'</p>'
-    }
-    const week=cycleWeek(plan,now)
-    return '<div class="lc-summary">'+heading+'<p>'+cycleLabel(plan.start)+'</p>'+
-      '<strong>Week '+week+' of 12</strong></div>'
-  }
   function executionChart(week,weeks,average,percent,review=false,selectedWeek=week){
     const scoreTone=value=>value==null?'':value>=85?'met':'below'
     const marks=weeks.map(({n,percent:value,count})=>{
@@ -15048,8 +15037,7 @@ window.CompassFlow = (() => {
       '<section class="lc-plan-group"><h2 class="lc-plan-heading">'+title+'</h2>'+
       items.map(([key,label,icon,value])=>
         btn(key,I(icon,20)+'<span>'+esc(label)+'</span>'+I('right',17),'lc-tool',value)).join('')+'</section>').join('')
-    if(reviewing)return '<div class="le-length lc-directory">'+steps+'</div>'
-    return '<div class="le-length lc-directory"><section class="lc-cycle">'+dashboardSummary(now)+'</section>'+steps+'</div>'
+    return '<div class="le-length lc-directory">'+steps+'</div>'
   }
   // Use the same commitment history as Goal Health. A shared commitment
   // needs one log lookup even when it supports several goals.
