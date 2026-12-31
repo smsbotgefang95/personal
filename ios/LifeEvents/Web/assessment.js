@@ -325,6 +325,8 @@ window.LifeAssessment = (() => {
     }
     const focus = ranked.filter(a=>r.priority[a.id]==='High' && (ratingsOnly || !r.priorities.includes(a.id)))
     if(focus.length) insights.push((ratingsOnly?'High priority — ':'High priority outside your current focus — ')+focus.map(a=>a.name).join(', ')+'.')
+    // Omit annual goals only from the rendered summary, preserving the saved answer.
+    r = {...r, goals: undefined}
     return `<div class="la-metrics">${metric('Overall',r.overall,' / 10')}${metric('Area average',avg(Object.values(r.scores)))}
        ${full(r)?metric('Dimension avg.',avg(values)):''}</div>`+
       note('Your own satisfaction ratings stand alone. Averages exclude N/A.')+
