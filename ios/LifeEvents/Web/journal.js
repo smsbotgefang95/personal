@@ -70,7 +70,6 @@
   // Reorder display copies only, including older snapshots and filtered lists.
   const defaultAreas = window.lifeAreaOrder
   const orderAreas = window.orderLifeAreas
-  const areaRank = new Map(defaultAreas.map((name, i) => [name, i]))
   // Life Area artwork. Each symbol uses a single compound path on a 24-unit grid.
   const areaArt = new Map([
     ['Health', ['#4da888','#2c6552','#9edbc6','M12 6C12 3 14 1 18 1Q17 6 12 6ZM12 7.7C3 3-1 13 5 21Q8 24 12 21Q16 24 19 21C25 13 21 3 12 7.7ZM8 14a1.2 2.6 0 1 0 2.4 0a1.2 2.6 0 1 0-2.4 0M13.6 14a1.2 2.6 0 1 0 2.4 0a1.2 2.6 0 1 0-2.4 0']],
@@ -199,7 +198,6 @@
     el.style.setProperty('--area', paint[0])
     el.insertAdjacentHTML('afterbegin',areaSymbol(paint,19))
   }
-  const tagAreaTitle = name => areaRank.has(name) ? String(areaRank.get(name)+1).padStart(2,'0') + ' · ' + name : name
   function mountTags(container, value, required, names = tagNames()) {
     return window.JournalPeople.mount(container, {
       recentEntries: () => stories, tagMode: true, tagPaths: hierarchy.paths, tagAreas,
@@ -4627,7 +4625,7 @@ ${esc(earlier)}</textarea></label>
     }
   })
   let tagManager
-  const manager = () => tagManager ??= createTagManager({areaIcon,badgePaint,reviewEntry,timelineTags,areaTitle:tagAreaTitle,areas,replica,btn,esc,cover,render,notify,main})
+  const manager = () => tagManager ??= createTagManager({areaIcon,badgePaint,reviewEntry,timelineTags,areas,replica,btn,esc,cover,render,notify,main})
   const renderers = {
     yearCalendar,twelveWeekPlan,weeklyScore,weeklyReview:weeklyScore,finalReview:weeklyScore,
     lifeAssessment:compassPage,lifePlan:compassPage,

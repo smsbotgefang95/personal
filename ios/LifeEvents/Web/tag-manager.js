@@ -52,7 +52,7 @@ function resolveTagAreas(catalog = []) {
 
 // One reviewed transaction per operation. Keep only the affected IDs and
 // original field values for undo, never a second copy of journal text.
-function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEntry, timelineTags, areaTitle = name => name, areas, replica, btn, esc, cover, render, notify, main }) {
+function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEntry, timelineTags, areas, replica, btn, esc, cover, render, notify, main }) {
   const key = s => s.toLowerCase()
   const visible = (data,includeOlder=false) => data.events.filter(e =>
     (includeOlder || e.entryType === 'journal') && !e.archived && !Journal.hidden(e, data))
@@ -294,7 +294,6 @@ function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEn
     if (sections.has('')) order.push('')
     if (!sections.has(browseArea)) browseArea = '*'
     const plainTitle = a => esc(a==='*' ? 'All areas' : a || 'Unassigned')
-    const title = a => esc(a==='*' ? 'All areas' : a ? areaTitle(a) : 'Unassigned')
     const art = a => a && a!=='*' ? 'data-tm-art="'+esc(a)+'"' : ''
     function branch(nodes,path=[]) {
       const standalone = []
@@ -326,7 +325,7 @@ function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEn
     return `<div class="tm-browse">
       <div class="le-row">${toolbar}${btn('tmStart','Filter tags','le-ghost')}</div>
       <div class="lp-browser">
-        <div class="lp-tools"><select id="tm-jump" aria-label="Life Area">${choices.map(a=>'<option value="'+esc(a)+'" '+(browseArea===a?'selected':'')+'>'+title(a)+'</option>').join('')}</select>
+        <div class="lp-tools"><select id="tm-jump" aria-label="Life Area">${choices.map(a=>'<option value="'+esc(a)+'" '+(browseArea===a?'selected':'')+'>'+plainTitle(a)+'</option>').join('')}</select>
         <input id="tm-query" type="search" aria-label="Search tags" placeholder="Search tags" value="${esc(query)}"></div>
         ${mostUsed}
         <div class="lp-body"><div class="tm-areas" role="navigation" aria-label="Life Areas">${choices.map(a=>btn('tmArea',plainTitle(a),'',a,art(a)+' aria-pressed="'+(a===browseArea)+'"')).join('')}</div>
