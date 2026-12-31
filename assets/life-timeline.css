@@ -4454,6 +4454,11 @@ body {
 #le-journal .yc-mode button { border:0; background:transparent; border-radius:9px; padding:7px 14px; color:inherit }
 #le-journal .yc-mode button[aria-pressed=true] { background:#27554f; color:white; font-weight:600 }
 #le-journal .yc-weeks .yc-row { grid-template-columns:78px repeat(7,minmax(0,1fr)); min-width:480px }
+#le-journal .yc-weeks .yc-month { grid-template-rows:23px 21px 21px 24px }
+#le-journal .yc-weeks .yc-month.yc-planning { grid-template-rows:23px 21px 21px 22px }
+#le-journal .yc-weeks .yc-month strong, #le-journal .yc-weeks .yc-day { grid-row:1/-1 }
+#le-journal .yc-weeks .yc-day { padding-bottom:66px }
+#le-journal .yc-weeks .yc-planning .yc-day { padding-bottom:64px }
 #le-journal .yc-weeks .yc-month strong { width:78px; text-align:center; padding-right:0 }
 #le-journal .yc-weeks .yc-planning { border-top:2px solid #538879; background:#27554f }
 #le-journal .yc-weeks .yc-planning strong { color:white; font-size:12px; line-height:16px; padding:5px 4px }
