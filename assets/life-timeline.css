@@ -4465,9 +4465,20 @@ body {
 #le-journal .lw-modes button[aria-pressed=true] {background:#245e58;color:white}
 .lw-options {display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap}
 .lw[data-mode=all] .lw-scroll {overflow:clip;max-height:none;padding:7px 4px}
-.lw[data-mode=all] .lw-grid {height:55vh;height:min(55dvh,850px);grid-template-rows:16px repeat(90,minmax(0,1fr))}
+.lw[data-mode=all] .lw-grid {height:var(--life-height);grid-template-rows:16px repeat(90,minmax(0,1fr))}
 .lw[data-mode=all] .lw-grid b,.lw[data-mode=all] .lw-grid span {background:none;color:inherit}
-.lw[data-mode=all] .lw-chart {max-width:min(100%,740px);margin:auto}
+/* Reserve room for the app chrome and scale the width with the 52:90 grid. */
+.lw[data-mode=all] {
+  --life-height:clamp(55vh,100vh - 220px,1080px);
+  --life-height:clamp(55dvh,100dvh - 220px,1080px);
+}
+.lw[data-mode=all] {--chart-width:calc(var(--life-height) * .58 + 26px)}
+.lw[data-mode=all]:has(.lw-label) {--chart-width:calc(var(--life-height) * .58 + 206px)}
+.lw[data-mode=all] :is(.lw-scroll,.lw-options) {box-sizing:border-box;margin-inline:auto;width:100%;max-width:var(--chart-width)}
+@media(max-width:600px){
+  .lw[data-mode=all] {--life-height:clamp(55dvh,100dvh - 315px,680px)}
+  .lw[data-mode=all] .lw-scroll:has(.lw-label) .lw-grid {height:min(var(--life-height),58dvh)}
+}
 .lw[data-mode=all] .lw-cell[aria-current] {outline-color:#8040b8;outline-offset:0}
 @media(max-width:540px){
   .lw {padding:4px}
