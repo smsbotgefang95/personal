@@ -111,7 +111,6 @@ window.LifeAssessment = (() => {
   const prompts = {
     direction:['Life direction','If my life continued exactly as it is today for the next five years, how would I feel about it?'],
     giving:['Giving','To what extent am I able to use my financial resources to help others and contribute to causes I care about?'],
-    values:['Core values','Which values do I want to live by this coming year?'],
     vision:['Life vision','What do I want an ordinary day in my future life to look like?'],
     goals:['Annual goals','What would I like to accomplish over the next year?'],
     preserve:['Preserve','What is going well in my life that I want to continue?'],
@@ -147,7 +146,7 @@ window.LifeAssessment = (() => {
     /^\d{4}-\d\d-\d\d$/.test(r.date) && Number.isFinite(Date.parse(r.date)) &&
     new Date(r.date).toISOString().slice(0,10)===r.date && Object.hasOwn(levels,r.level) &&
     ['scores','dimensions','alignment','priority','progress'].every(k=>r[k] && typeof r[k]==='object' && !Array.isArray(r[k])) &&
-    Array.isArray(r.priorities) && Object.keys(prompts).every(k=>
+    Array.isArray(r.priorities) && ['values', ...Object.keys(prompts)].every(k=> // Validate legacy answers too.
       r[k]===undefined || (typeof r[k]==='string' && r[k].length<=1000))
   const valid = r => {
     if (!hasShape(r) || !scored(r.overall) || Object.keys(r.scores).length!==areas.length ||
@@ -352,7 +351,7 @@ window.LifeAssessment = (() => {
     const captions = {
       Quick:'Life satisfaction and 12 area ratings · 3–5 min',
       Full:'Add dimensions, reflections and priorities · 20–30 min',
-      Deep:'Include values, vision and annual goals · 1–2 hours'
+      Deep:'Include vision and annual goals · 1–2 hours'
     }
     const picker = draft ? `<div class="la-insights">${tag('In progress')}${title(draft.level+' assessment',human(draft.date))}
        ${nav(btn('resume','Continue assessment',true),btn('discard','Discard draft'))}
@@ -382,7 +381,7 @@ window.LifeAssessment = (() => {
         'Review your ratings before you reflect. Open any area under Dimension details to see its scores.')+btn('edit-ratings','Edit ratings')+
         (showRatings?`<div class="la-bar" style="flex-wrap:wrap">${result.slice(0,2+applicable(r).length).map((section,i)=>btn('rating:'+i,section.name)).join('')}</div>`:'')+ratings(),
         next:r.level==='Deep'?'Continue to reflection':'Continue to priorities'})
-      if(r.level==='Deep') result.push({name:'Annual review',draw:()=>title('A year ahead')+reference()+['values','vision','goals'].map(k=>comment(r,k)).join('')})
+      if(r.level==='Deep') result.push({name:'Annual review',draw:()=>title('A year ahead')+reference()+['vision','goals'].map(k=>comment(r,k)).join('')})
       result.push({name:'Quarterly priorities',draw:()=>prioritiesPage(r,reference)})
     }
     result.push({name:'Review',draw:()=>title('Review before saving',human(r.date))+summary(snapshot(r))})

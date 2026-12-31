@@ -114,12 +114,24 @@ test('in-progress Deep step 15 shows ratings first and preserves previously type
   assert.match(results,/<small>-3<\/small>/)
   assert.doesNotMatch(results,/Learn every day|Write a book|<textarea|data-la="save"/)
   assert.equal(JSON.stringify(draft),before)
-  const continued=openDraft({...draft,hasResultsStep:true,step:15})
-  assert.match(continued,/<h2>A year ahead<\/h2>/)
-  assert.match(continued,/Learn every day/)
-  assert.match(continued,/Write a book/)
   assert.match(openDraft({...draft,step:15}),/<h2>Looking ahead<\/h2>/)
   assert.match(openDraft({...draft,step:16}),/<h2>Review before saving<\/h2>/)
+})
+
+test('Core values stay hidden in annual review, preview and saved assessments',()=>{
+  const draft={...completedRatings(),values:'Learn every day',goals:'Write a book'}
+  const root={querySelector:()=>null}
+  const before=JSON.stringify(draft)
+  target.window.LifeAssessment.mount(root,{today:draft.date,records:[draft],openId:draft.id})
+  assert.match(root.innerHTML,/Write a book/)
+  assert.doesNotMatch(root.innerHTML,/Core values|Learn every day/)
+  assert.equal(JSON.stringify(draft),before)
+  const continued=openDraft({...draft,hasResultsStep:true,step:15})
+  assert.match(continued,/<h2>A year ahead<\/h2>/)
+  assert.doesNotMatch(continued,/Core values|Learn every day/)
+  assert.doesNotMatch(openDraft({...draft,step:16}),/Core values|Learn every day/)
+  assert.match(continued,/Write a book/)
+
 })
 
 test('Full results follow applicable areas, drop hidden scores and never bypass an unfinished rating',()=>{
