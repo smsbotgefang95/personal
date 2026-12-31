@@ -10119,7 +10119,7 @@ window.LifeAssessment = (() => {
         ${scored(v)&&v>0?`<path d="${arc(radius*v/10)}" fill="${scoreColor(v)}"/>`:''}
         <g class="la-tip" transform="translate(${markX} ${markY})" aria-hidden="true">
           <rect x="-6.4" y="-2.55" width="12.8" height="5.1" rx="2.55" fill="var(--area-ink,var(--body))"/>
-          <text text-anchor="middle" dy=".35em" font-size="3.3" font-weight="650" fill="var(--paper)">${scored(v)?v+' / 10':'N/A'}</text>
+          <text text-anchor="middle" dy=".35em" font-size="3.3" font-weight="400" fill="var(--paper)">${scored(v)?v+' / 10':'N/A'}</text>
         </g></g>`
     }).join('')
     const rings = [2,4,6,8,10].map(n=>`<circle cx="50" cy="50" r="${radius*n/10}"/>`).join('')
