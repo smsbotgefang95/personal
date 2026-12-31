@@ -2722,6 +2722,8 @@ for(const phone of [true,false]) test('Values opens separate lists without chang
   assert.deepEqual(items(),['First','Second'])
   await click('back')
   await click('values','rules')
+  assert.equal(select('.pv-list h2'),null)
+  assert.ok(select('.pv-list [data-do=pvNew]'))
   assert.deepEqual(items(),['Protect time'])
   assert.doesNotMatch(select('.pv-page').textContent,/Past review|Journal link|Separate mission|Alignment|Decision Journal|Living My Values/)
   await click('back')

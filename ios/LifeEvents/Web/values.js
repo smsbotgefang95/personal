@@ -256,7 +256,8 @@ window.LifeValues=function({state,getState,data,stories,areas,plans,goals,livePl
       if(ref && ref!==key)return ''
       const pending=Object.keys(drafts).filter(k=>k.startsWith('values:'+kind+'-') &&
         k!=='values:principle-mission' && !db[k.slice(7)])
-      return '<section class="pv-list"><header><h2>'+esc(titles[key])+'</h2>'+
+      return '<section class="pv-list"><header>'+
+        (ref==='rules'?'':'<h2>'+esc(titles[key])+'</h2>')+
         button('pvNew',kind==='value'?'New value':'New principle',kind,'le-go')+'</header>'+
         (items.length?listOf(items):note(empty))+extra+
         pending.map(k=>row(link('pvEdit','Continue draft · '+(drafts[k].fields.title||drafts[k].fields.date),k.slice(7)))).join('')+'</section>'
