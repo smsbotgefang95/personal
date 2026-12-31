@@ -666,7 +666,11 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
             webView?.setNeedsDisplay()
         }
         #else
-        webView?.isHidden = !active && !(phase == .inactive && timelineVisible)
+        // Hiding an NSView can resign WebKit's text input client while
+        // Character Viewer is delivering the selected emoji. Keep the view
+        // attached beneath the privacy cover during transient inactivity.
+        webView?.isHidden = phase == .background
+        webView?.alphaValue = active || (phase == .inactive && timelineVisible) ? 1 : 0
         #endif
         if active { command("active") }
         #if os(iOS)
@@ -872,7 +876,7 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
             timelineVisible = input["visible"] as? Bool == true
             NearbyPhoto.shared.visible(timelineVisible)
             #if os(macOS)
-            if !active && !timelineVisible { webView?.isHidden = true }
+            if !active && !timelineVisible { webView?.alphaValue = 0 }
             #endif
             replyHandler(true,nil)
             return
