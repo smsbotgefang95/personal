@@ -48,18 +48,14 @@
 .la-review .la-insights,.la-review .la-metrics {border-radius:var(--radius);padding:16px;background:var(--shade)}
 .la-review :is(.la-insights,.la-history,.la-confirm) {display:grid;gap:10px}
 .la-review .la-confirm {margin-top:8px;padding-top:10px;border-top:1px solid var(--edge)}
-.la-review .la-scale {display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:5px;padding-left:68px}
-.la-review .la-score {position:relative;padding-bottom:160px}
+.la-review .la-scale {display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:8px 4px}
+.la-review .la-score {text-align:center}
 #le-journal .la-review .la-score button {width:100%;padding-inline:0;color:var(--rating)}
 .la-review .la-score span {
-  position:absolute;
-  top:calc(100% - 160px);
-  right:50%;
-  transform-origin:right center;
-  transform:rotate(-62deg);
-  white-space:nowrap;
-  font-size:13px;
-  line-height:18px;
+  display:block;
+  margin-top:4px;
+  font:12px/14px Arial,sans-serif;
+  overflow-wrap:anywhere;
   color:var(--body);
 }
 .la-review .la-score button[aria-pressed=true]+span {color:var(--pine);font-weight:600}
@@ -205,12 +201,15 @@
 .la-review .la-trend b {text-align:right;color:var(--pine)}
 .la-review .la-track,.la-review .la-track span {display:block;height:7px;border-radius:6px;background:var(--shade)}
 .la-review .la-track span {background:var(--status-green)}
+@container (max-width:599px) {
+  .la-review .la-scale {grid-template-columns:repeat(5,minmax(0,1fr))}
+}
+@container (max-width:342px), (600px <= width < 720px) {
+  .la-review .la-score span {font-size:11px;letter-spacing:-.35px}
+}
 @container (max-width:590px) {
   #le-journal .la-review .la-levels {grid-auto-flow:row}
   #le-journal .la-review .la-levels button {align-items:center}
-  .la-review .la-scale:not(.la-area-guide) {grid-template-columns:repeat(5,minmax(0,1fr))}
-  .la-review .la-area-guide {gap:2px;padding-left:38px;font-size:13px}
-  .la-review .la-area-guide span {transform:rotate(-74deg);font-size:12px}
   .la-review .la-picks {grid-template-columns:repeat(2,minmax(0,1fr))}
   .la-review .la-metrics {padding:12px;gap:8px}
   .la-review .la-metrics b {font-size:21px}
