@@ -4587,6 +4587,7 @@ body {
 /* Life in weeks */
 .lw {min-width:0;max-width:100%;padding:12px}
 .lw .le-link {display:flex;white-space:normal;overflow-wrap:anywhere}
+#le-journal .lw > .le-link {display:flex;text-align:left}
 .lw-scroll {overflow:auto;max-height:62vh;border-radius:12px;border:1px solid #8885}
 .lw-grid {display:grid;grid-template-columns:36px repeat(52, minmax(16px,1fr));gap:2px;font:11px/22px system-ui, sans-serif;text-align:center;padding:6px;width:100%;box-sizing:border-box}
 .lw-grid :is(span,b) {position:sticky;top:0;background:Canvas;color:CanvasText;z-index:1}
