@@ -289,7 +289,7 @@ body:has(#le-journal[hidden]) #web-save-text { display:none }
   --cover-title: #183731;
 }
 @container (width > 700px) {
-  #le-journal[data-view]:not([data-view="today"], [data-view="timeline"], [data-view="dashboard"], [data-view="reviews"], [data-view="year"]) #le-cover #le-heading {
+  #le-journal[data-view]:not([data-view="today"], [data-view="timeline"], [data-view="dashboard"], [data-view="reviews"], [data-view="year"], [data-view="sync"]) #le-cover #le-heading {
     max-width: 60%;
     overflow-wrap: anywhere;
   }
@@ -357,43 +357,41 @@ body:has(#le-journal[hidden]) #web-save-text { display:none }
 }
 
 /* Settings illustrations share the standard responsive cover layout. */
+/* Reserve the same space for Today and Settings, including a second date line on phones. */
+#le-journal:is([data-view="today"], [data-view="people"], [data-view="areas"], [data-view="tagManager"], [data-view="sync"]) #le-cover {
+  --banner-height: 24.815cqw;
+  min-height: var(--banner-height);
+  @container (max-width: 700px) {
+    --banner-height: calc(36cqw + 108px);
+  }
+  @container (max-width: 500px) {
+    --banner-height: calc(36cqw + 141px);
+  }
+}
 #le-journal[data-view="people"] #le-cover {
   --cover-art: url("life-banners/people-ranking.png");
   background: radial-gradient(ellipse at 48% 60%, #fff8da, #fff1ea 55%, #fbe2dd);
-  &::after { height: clamp(190px, 26cqw, 300px); }
-  @container (max-width: 700px) {
-    &::after { height: 46cqw; }
-  }
 }
 #le-journal[data-view="areas"] #le-cover {
   --cover-art: url("life-banners/areas-balance.png");
   background: radial-gradient(ellipse at 48% 60%, #fff8da, #fff1ea 55%, #fbe2dd);
-  &::after { height: clamp(190px, 26cqw, 300px); }
-  @container (max-width: 700px) {
-    &::after { height: 46cqw; }
-  }
 }
 #le-journal[data-view="tagManager"] #le-cover {
   --cover-art: url("life-banners/tags-auto.png?v=journal-gaze1");
   background: radial-gradient(ellipse at 48% 60%, #fff8da, #fff1ea 55%, #fbe2dd);
-  &::after { height: clamp(190px, 26cqw, 300px); }
-  @container (max-width: 700px) {
-    &::after { height: 46cqw; }
-  }
 }
 #le-journal[data-view="sync"] #le-cover {
   --cover-art: url("life-banners/sync-ballet.png?v=happy1");
   background: radial-gradient(ellipse at 48% 60%, #fff8da, #fff1ea 55%, #fbe2dd);
   display: grid;
   overflow: hidden;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 49.29cqw;
   &::before, &::after {
     content: "";
     grid-area: 1 / 2;
     justify-self: center;
-    width: min(100%, clamp(360px, 49.29cqw, 569px));
-    height: auto;
-    aspect-ratio: 1727 / 911;
+    width: min(100%, 49.29cqw);
+    position: static;
     background: var(--cover-art) center / contain no-repeat;
     filter: brightness(1.1) contrast(1.16);
     mix-blend-mode: multiply;
@@ -419,6 +417,12 @@ body:has(#le-journal[hidden]) #web-save-text { display:none }
 #le-journal:is([data-view="people"], [data-view="areas"], [data-view="tagManager"], [data-view="sync"]) #le-cover {
   --cover-title: #193f39;
   --cover-edge: #e7e7e7;
+  &::before, &::after {
+    height: calc(var(--banner-height) - 16px);
+    @container (max-width: 700px) {
+      height: calc(var(--banner-height) - 132px);
+    }
+  }
   & #le-heading::before {
     content: "Settings";
     display: block;
@@ -477,7 +481,7 @@ body:has(#le-journal[hidden]) #web-save-text { display:none }
     background: var(--today-art) -6.15cqw 0 / 100% 100% no-repeat,
                 #def2ff var(--today-art) right top / 10000% 100% no-repeat;
   }
-  min-height: 24.815cqw;
+
   padding-inline: 3.7cqw 63cqw;
   &::after { display: none; }
   @container (max-width: 700px) {
