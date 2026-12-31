@@ -10534,8 +10534,10 @@ for(const phone of [true,false])test('Year Calendar planning '+phone,async t=>{
 for(const phone of [true,false]) test('Life in weeks preserves events across a range fill and clearing one week, phone='+phone, async t=>{
   const {select,click,data}=await screen(t,phone)
   await click('timeline')
-  await click('lifeWeeks')
-  assert.ok(select('.lw-grid'))
+  assert.equal(select('[data-do=lifeWeeks]'),null)
+  await click('dashboard')
+  assert.equal(select('.lw-grid').closest('.lc-plan-group').querySelector('h2').textContent,'Life in Weeks')
+  assert.equal(select('.lw-grid').querySelectorAll('.lw-cell').length,4680)
   const save=async()=>{
     select('.lw-dialog footer button:last-child').click()
     await new Promise(resolve=>setImmediate(resolve))
@@ -10562,6 +10564,8 @@ for(const phone of [true,false]) test('Life in weeks preserves events across a r
   assert.equal(record().colors[51],'')
   assert.equal(record().colors[52],'#94caff')
   assert.equal(record().events[51],'Graduation\nMoving day')
+  await click('lifeWeeks')
+  assert.equal(select('.lw-label').textContent,'Graduation · Moving day')
 })
 
 for(const phone of [true,false])test('Year Calendar shared 12 weeks '+phone,async t=>{
