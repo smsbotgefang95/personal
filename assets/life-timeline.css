@@ -4457,7 +4457,7 @@ body {
 #le-journal .yc-weeks .yc-month { grid-template-rows:23px 21px 21px 24px }
 #le-journal .yc-weeks .yc-month.yc-planning { grid-template-rows:23px 21px 21px 22px }
 #le-journal .yc-weeks .yc-month strong, #le-journal .yc-weeks .yc-day { grid-row:1/-1 }
-#le-journal .yc-weeks .yc-day { padding-bottom:66px }
+#le-journal .yc-weeks .yc-day { display:flex; align-items:flex-start; justify-content:flex-start; padding:0 0 66px 4px; text-align:left }
 #le-journal .yc-weeks .yc-planning .yc-day { padding-bottom:64px }
 #le-journal .yc-weeks .yc-month strong { width:78px; text-align:center; padding-right:0 }
 #le-journal .yc-weeks .yc-planning { border-top:2px solid #538879; background:#27554f }
@@ -5147,9 +5147,7 @@ body {
   }
   #le-journal .yc-weeks .yc-row.yc-planning { min-height:45px }
   #le-journal .yc-weeks .yc-month .yc-day {
-    display:flex;
-    align-items:flex-start;
-    padding:0;
+    padding-bottom:0;
     line-height:20px;
   }
   #le-journal .yc-weeks .yc-month strong { padding-top:1px }
