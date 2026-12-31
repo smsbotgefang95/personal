@@ -3637,6 +3637,7 @@ body {
 #le-journal .le-review-answer + .le-review-answer { margin-top: .18em; }
 #le-journal .le-review-answer > span:first-child { color: var(--pine); font-weight: 700; }
 #le-journal em.le-review-prompt { font-style: italic; font-weight: 400; }
+#le-journal em.le-review-prompt:not(.fw-slot *) { color: light-dark(#bb4c00, #ffa65c); }
 
 /* Match the reading size of Today’s goals and tactics. */
 #le-journal :is(.fw-page, .wr-fields) .le-field:has(textarea),
