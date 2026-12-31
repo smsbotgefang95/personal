@@ -10143,6 +10143,25 @@ window.LifeAssessment = (() => {
   }
   const metric = (name,value,suffix="") => `<div><small>${esc(name)}</small><b style="color:${scoreColor(Number(value))}">${esc(value)}${suffix}</b></div>`
   const dimensionScores=(r,a)=>(r.dimensions[a.id]||[]).filter((_,i)=>a.dims[i])
+  function dimensionDetails(r) {
+    return `<section class="la-dimensions"><h3>Dimension details</h3>${applicable(r).map(a=>{
+      const k = a.id, value = r.scores[k], mean = avg(dimensionScores(r,a))
+      return `<details class="la-key">
+        <summary style="--rating:${scoreColor(value)}">
+          ${areaName(a)}
+          <span class="la-meter" aria-hidden="true"><span style="width:${value*10}%"></span></span>
+          <span class="la-detail-score">${score(value)}<small>/10</small></span>
+        </summary>
+        <dl>
+          <div><dt>Average</dt><dd style="color:${scoreColor(Number(mean))}">${mean}</dd></div>
+          <div><dt>Alignment</dt><dd style="color:${scoreColor(r.alignment[k])}">${score(r.alignment[k])}</dd></div>
+          <div><dt>Progress</dt><dd>${esc(r.progress[k])}</dd></div>
+          <div><dt>Priority</dt><dd>${esc(r.priority[k])}</dd></div>
+        </dl>
+        ${a.dims.map((d,i)=>!d?'':`<div class="la-line"><span>${d.name} <span lang="zh-Hans">${d.zh}</span></span><span class="la-detail-score" style="color:${scoreColor(r.dimensions[k][i])}">${score(r.dimensions[k][i])}</span></div>`).join('')}
+      </details>`
+    }).join('')}</section>`
+  }
   function summary(r,previous,ratingsOnly=false) {
     const values=applicable(r).flatMap(a=>dimensionScores(r,a))
     const insights = []
@@ -10168,13 +10187,7 @@ window.LifeAssessment = (() => {
       '<h3>Life wheel</h3>'+
       wheel(r,previous)+
       (insights.length?'<div class="la-insights">'+insights.map(note).join('')+'</div>':'')+
-      (full(r)?'<h3>Dimension details</h3>'+applicable(r).map(a=>{
-        const k=a.id
-        const mean=avg(dimensionScores(r,a))
-        return `<details class="la-key"><summary>${areaName(a)} · <span class="la-detail-score" style="color:${scoreColor(r.scores[k])}">${score(r.scores[k])}/10</span></summary>
-          <p class="la-note">Average <span style="color:${scoreColor(Number(mean))}">${mean}</span> · Alignment <span style="color:${scoreColor(r.alignment[k])}">${score(r.alignment[k])}</span> · ${esc(r.progress[k])} · ${esc(r.priority[k])} priority</p>
-          ${a.dims.map((d,i)=>!d?'':`<div class="la-line"><span>${d.name} <span lang="zh-Hans">${d.zh}</span></span><span class="la-detail-score" style="color:${scoreColor(r.dimensions[k][i])}">${score(r.dimensions[k][i])}</span></div>`).join('')}</details>`
-      }).join(''):'')+
+      (full(r)?dimensionDetails(r):'')+
       (!ratingsOnly && r.priorities.length?'<h3>Quarterly priorities</h3>'+'<p class="la-note">'+r.priorities.map(k=>areaName(areas.find(a=>a.id===k))).join(', ')+'</p>':'')+
       (ratingsOnly?['direction','giving']:Object.keys(prompts)).filter(k=>r[k]?.trim()).map(k=>`<div class="la-answer-text"><strong>${prompts[k][0]}</strong><p>${esc(r[k])}</p></div>`).join('')
   }
