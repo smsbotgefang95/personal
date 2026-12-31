@@ -14,7 +14,7 @@ html.life-locked body > :not(#life-locked), html.life-locked dialog:not(#life-lo
   box-sizing: border-box;
 }
 #life-locked::backdrop { background: light-dark(#edf3ef, #0d181d); }
-#life-locked h1 { font: 600 26px/1.2 system-ui, sans-serif; margin: 0; }
+#life-locked h1 { font: 600 26px/1.2 Baskerville, Georgia, "Songti SC", "Life Song", serif; letter-spacing:-.45px; margin: 0; }
 #life-locked input, #life-locked button {
   display: block; width: 100%; min-height: 46px; border-radius: 10px; margin-top: 8px;
   font: 16px system-ui, sans-serif; padding: 10px; box-sizing: border-box;

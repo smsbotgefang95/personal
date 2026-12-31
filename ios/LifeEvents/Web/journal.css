@@ -25,12 +25,13 @@
   --reading-size: 16px;
   --reading-font: 400 var(--reading-size)/1.6 var(--sans);
   --page-size: 26px;
-  --section-size: 20px;
+  --section-size: 24px;
   --entry-size: 18px;
   --control-size: 15px;
   --meta-size: 13px;
   --gutter: clamp(20px, 3.5cqw, 36px);
-  --title: var(--book);
+  --title: Baskerville, Georgia, "Songti SC", "Life Song", serif;
+  --goal-face: Georgia, "Songti SC", "Life Song", serif;
   --radius: 15px;
   position: relative;
   isolation: isolate;
@@ -4076,7 +4077,7 @@ body {
 #le-journal .ws-page [data-tone=low] { --score:var(--status-red) }
 #le-journal .ws-page [data-tone=empty] { --score:var(--sub) }
 #le-journal .ws-score { background:var(--soft); border-radius:var(--radius); padding:clamp(14px,2.5cqw,24px); font:var(--reading-font); color:var(--body) }
-#le-journal .ws-score strong { font:600 var(--section-size)/1.3 var(--sans); color:var(--score) }
+#le-journal .ws-score strong { font:700 19px/1.3 var(--goal-face); color:var(--score) }
 #le-journal .ws-score b { color:var(--score) }
 #le-journal .ws-track { height:9px; margin:14px 0; border-radius:8px; background:var(--edge); position:relative }
 #le-journal .ws-track span { display:block; height:100%; border-radius:inherit; background:var(--score) }
@@ -4201,9 +4202,9 @@ body {
 #le-journal .ws-page h2 { color:var(--section-heading) }
 #le-journal .td-page { padding-top:clamp(16px,2vw,24px); gap:10px }
 #le-journal .td-page .td-dates { color:var(--sub); font:500 13px/19px var(--sans); margin:0 0 6px }
-#le-journal .td-page h2 { color:#eb650c; font:600 20px/1.3 var(--sans); letter-spacing:-.4px; margin:0 }
+#le-journal .td-page h2 { color:#eb650c; font:600 var(--section-size)/1.3 var(--title); letter-spacing:-.45px; margin:0 }
 #le-journal .td-page .td-quarter-goal { margin-top:10px }
-#le-journal .td-page :is(.td-quarter-goal,.ws-goal) > small { font:600 15px/1.2 var(--sans); margin-bottom:3px }
+#le-journal .td-page :is(.td-quarter-goal,.ws-goal) > small { font:600 14px/1.2 var(--sans); margin-bottom:3px }
 #le-journal .td-page .td-quarter-goal p { line-height:1.3 }
 #le-journal .td-page > :is(h2,.ws-score,.td-intentions,.td-follow):not(:first-child) {
   margin-top:10px; padding-top:20px; border-top:1px solid var(--edge);
@@ -4392,7 +4393,7 @@ body {
 #le-journal .td-page .ws-score { padding:0; background:transparent; border-radius:0; color:var(--sub) }
 #le-journal .td-page .ws-score .le-split { justify-content:flex-end; gap:4px 10px; font-size:14px }
 #le-journal .td-page .ws-score h2 { margin-right:auto }
-#le-journal .td-page .ws-score strong { font-size:15px; color:inherit; border-left:1px solid var(--edge); padding-left:10px }
+#le-journal .td-page .ws-score strong { font-size:19px; color:inherit; border-left:1px solid var(--edge); padding-left:10px }
 #le-journal .td-page .ws-track { height:4px; margin:7px 0 0 }
 #le-journal .td-page .ws-track[style] {
   mask:linear-gradient(to right,black calc(100% - 3px),transparent 0) 0 0 / calc(100% / var(--segments)) 100%;
@@ -4672,7 +4673,12 @@ body {
 
 /* Shared type roles. Keep page-specific line heights and compact icon, chart
    and calendar sizing. Rich text retains its inline emphasis. */
-#le-journal :is(h1,h2,h3,.lc-copy strong) {
+#le-journal :is(h1,h2,h3,.lc-copy strong,.lc-plan-heading),
+#le-journal h3 .le-open,
+#le-journal .le-title-rename input,
+#le-journal #le-editor input[name=title] {
+  font-family:var(--title) !important;
+  letter-spacing:-.45px;
   font-weight:600 !important;
 }
 #le-journal h1 { font-size:var(--page-size) !important }
@@ -4702,4 +4708,20 @@ body {
 #le-journal .le-story-time {
   font-size:var(--meta-size);
   font-weight:400;
+}
+
+
+/* Editorial goal text and category labels, distinct from the task list. */
+#le-journal .td-page .td-quarter-goal p,
+#le-journal .review-goals li > span:last-child,
+#le-journal .ws-goal h3 {
+  font-family:var(--goal-face) !important;
+  font-size:17px !important;
+  font-weight:400 !important;
+}
+#le-journal small[data-goal-type] {
+  font-family:var(--sans);
+  font-size:14px !important;
+  font-weight:600 !important;
+  letter-spacing:.35px;
 }
