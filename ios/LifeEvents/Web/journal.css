@@ -4431,7 +4431,8 @@ body {
 .lw-dialog input[type=number] {width:3.5em}
 .lw-dialog input[type=color] {vertical-align:middle;height:40px}
 .lw-dialog footer,.lw-palette {display:flex;gap:6px;justify-content:flex-end;margin-top:16px}
-.lw-palette button {flex:1;aspect-ratio:1}
+.lw-palette {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.lw-palette button {width:100%;aspect-ratio:1}
 .lw-dialog [aria-pressed=true] {outline:2px solid currentColor;outline-offset:1px}
 .lw-dialog footer button {padding:8px 18px}
 .lw-dialog footer button:last-child {background:#70429a;color:white}

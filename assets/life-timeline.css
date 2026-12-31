@@ -4432,7 +4432,8 @@ body {
 .lw-dialog input[type=number] {width:3.5em}
 .lw-dialog input[type=color] {vertical-align:middle;height:40px}
 .lw-dialog footer,.lw-palette {display:flex;gap:6px;justify-content:flex-end;margin-top:16px}
-.lw-palette button {flex:1;aspect-ratio:1}
+.lw-palette {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.lw-palette button {width:100%;aspect-ratio:1}
 .lw-dialog [aria-pressed=true] {outline:2px solid currentColor;outline-offset:1px}
 .lw-dialog footer button {padding:8px 18px}
 .lw-dialog footer button:last-child {background:#70429a;color:white}
@@ -4524,6 +4525,31 @@ body {
   .lw[data-mode=all] .lw-half + .lw-half > :nth-child(-n+53) {display:block}
   .lw[data-mode=all] .lw-half + .lw-half {border-left:1px solid #8885;padding-left:6px}
   #le-journal .lw[data-mode=all] .lw-scroll .lw-cell {border-radius:2px}
+}
+
+/* Share spare height between weeks while keeping wrapped activities readable. */
+@media (min-width: 800px) {
+  #le-journal[data-view=yearCalendar]:has(.yc-weeks) #le-cover { display:none }
+  #le-journal[data-view=yearCalendar]:has(.yc-weeks) #le-content { padding-top:0 }
+  #le-journal .yc-weeks .yc-bar { margin:4px 0 6px }
+  #le-journal .yc-weeks .yc-scroll {
+    display:flex;
+    flex-direction:column;
+    height:calc(100dvh - 225px);
+    min-height:420px;
+    max-height:none;
+  }
+  #le-journal .yc-weeks .yc-head { flex:none }
+  #le-journal .yc-weeks .yc-row.yc-month {
+    flex:1 0 auto;
+    grid-template-rows:20px auto auto 1fr;
+    min-height:29px;
+  }
+  #le-journal .yc-weeks .yc-row.yc-planning { min-height:45px }
+  #le-journal .yc-weeks .yc-month .yc-day {
+    padding-bottom:0;
+    line-height:20px;
+  }
 }
 
 #le-journal .lm-tools {
@@ -5130,28 +5156,3 @@ body {
 }
 #le-journal .cp-view [data-direction]:empty {display:none;}
 #le-journal .cp-view [data-direction] dl {margin:0;overflow-wrap:anywhere;}
-
-/* Share spare height between weeks while keeping wrapped activities readable. */
-@media (min-width: 800px) {
-  #le-journal[data-view=yearCalendar]:has(.yc-weeks) #le-cover { display:none }
-  #le-journal[data-view=yearCalendar]:has(.yc-weeks) #le-content { padding-top:0 }
-  #le-journal .yc-weeks .yc-bar { margin:4px 0 6px }
-  #le-journal .yc-weeks .yc-scroll {
-    display:flex;
-    flex-direction:column;
-    height:calc(100dvh - 225px);
-    min-height:420px;
-    max-height:none;
-  }
-  #le-journal .yc-weeks .yc-head { flex:none }
-  #le-journal .yc-weeks .yc-row.yc-month {
-    flex:1 0 auto;
-    grid-template-rows:20px auto auto 1fr;
-    min-height:29px;
-  }
-  #le-journal .yc-weeks .yc-row.yc-planning { min-height:45px }
-  #le-journal .yc-weeks .yc-month .yc-day {
-    padding-bottom:0;
-    line-height:20px;
-  }
-}

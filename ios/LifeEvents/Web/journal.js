@@ -5272,13 +5272,13 @@ ${esc(earlier)}</textarea></label>
     const birthday=key==='birth', n=Number(key)
     const dialog=document.createElement('dialog')
     dialog.className='lw-dialog'
-    const palette=['#94caff','#61c3ba','#a6db87','#ffe477','#ffb774','#fa909d','#c0abed','#8592b3']
+    const palette=defaultAreas.map(name=>({name,color:activityColor(name)}))
     dialog.innerHTML='<h2>'+(birthday?'Birthday':weekLabel(n))+'</h2>'+
       (birthday?'<p>Rows start on your birthday. Week 52 runs until the next birthday. Changing this date keeps colors and events at the same ages.</p><input type="date" aria-label="Birthday" min="1000-01-01" max="'+today()+'" value="'+esc(birth)+'">':
       (birth?'<p>'+weekDates(birth,n).join(' – ')+'</p>':'')+
-      '<div class="lw-palette">'+palette.map(c=>'<button aria-label="'+c+'" style="background:'+c+'" data-color="'+c+'"></button>').join('')+'</div>'+
-      '<label>Custom color <input type="color" value="'+esc(colors[n]||palette[0])+'"></label>'+
-      '<button data-color="">Clear fill</button><p class="lw-status"></p>'+
+      '<div class="lw-palette">'+palette.map(({name,color})=>'<button aria-label="'+esc(name)+'" title="'+esc(name)+'" style="background:'+color+'" data-color="'+color+'"></button>').join('')+'</div>'+
+      '<label>Custom color <input type="color" value="'+esc(colors[n]||palette[0].color)+'"></label>'+
+      '<button data-color="">Clear fill</button><p class="lw-status" role="status"></p>'+
       '<div>Fill through age <input aria-label="End age" type="number" min="0" max="89" required value="'+Math.floor(n/52)+'"> week <input aria-label="End week" type="number" min="1" max="52" required value="'+(n%52+1)+'"></div>'+
       '<label>Important events for this week<textarea rows="3" maxlength="2000" placeholder="One event per line">'+esc(events[n])+'</textarea></label>')+
       '<div role="alert"></div><footer><button>Cancel</button><button>Save</button></footer>'
@@ -5293,8 +5293,9 @@ ${esc(earlier)}</textarea></label>
       const choose=c=>{
         fill=c
         if(c)picker.value=c
-        find('.lw-status').textContent=c?'Selected fill · '+c:'No fill'
-        dialog.querySelectorAll('[data-color]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.color===c)))
+        const area=palette.find(item=>item.color===c.toLowerCase())
+        find('.lw-status').textContent=area?area.name:c?'Custom color · '+c:'No fill'
+        dialog.querySelectorAll('[data-color]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.color===c.toLowerCase())))
       }
       choose(fill)
       picker.oninput=()=>choose(picker.value)
