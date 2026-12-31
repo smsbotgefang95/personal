@@ -6830,6 +6830,8 @@ ${esc(earlier)}</textarea></label>
     if (v === 'tagManager') {
       manager().filterBrowser()
       for (const el of main.querySelectorAll('[data-tm-art]')) paintTagArea(el,el.dataset.tmArt)
+      const selected = main.querySelector('.tm-areas [aria-pressed="true"][data-tm-art]')
+      if (selected) selected.closest('.lp-browser').style.setProperty('--tag-area', selected.style.getPropertyValue('--area'))
     }
     if (memoryTools && !editor) mountMemoryToolbar()
     if (v==='lifeAssessment'||v==='lifePlan') mountCompass()
