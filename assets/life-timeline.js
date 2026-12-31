@@ -3709,7 +3709,7 @@ window.LifeFocus = function lifeFocus({
     const checklist=intentions.map((x,i)=>{
       if(!canToggle(x))return describe(x)
       const done=x.status==='Completed'
-      return btn('fwToggle',`<span class="fw-today-mark">${done?I('check',15):''}</span><span>${esc(x.title)}</span>`,
+      return btn('fwToggle',`<span class="fw-today-mark">${done?I('check',12):''}</span><span>${esc(x.title)}</span>`,
         'fw-today-check',i,`aria-pressed="${done}" aria-label="${esc(x.title)}"`)+trace(x)
     }).join('')
     // Intentions already include the links of their weekly priority.
@@ -3911,7 +3911,7 @@ window.LifeFocus = function lifeFocus({
         ${isWeek?`<div class="le-pair">${pick('area'+i,'Life area',window.orderLifeAreas(areas).map(a=>[a,a]),x.area,'Optional')}${pick('status'+i,'Progress',statuses.filter(s=>s!=='Rescheduled').map(s=>[s,s]),x.status||'Unfinished','')}</div>`:''}
         ${isWeek?'':pick('tacticLink'+i,'Source',options.map(o=>[o.key,o.label]),x.tacticLink,'Independent',inline)}
         ${inline&&x.id&&canToggle(x)&&!draft?btn('fwToggle',
-          '<span class="fw-today-mark" aria-hidden="true">'+(x.status==='Completed'?I('check',15):'')+'</span>',
+          '<span class="fw-today-mark" aria-hidden="true">'+(x.status==='Completed'?I('check',12):'')+'</span>',
           'fw-complete',order[i],'role="checkbox" aria-checked="'+(x.status==='Completed')+'" aria-label="Complete '+esc(x.title||name)+'"'):''}
         ${hiddenLinks}
         ${x.id?trace(x):''}
@@ -14000,7 +14000,7 @@ window.CompassFlow = (() => {
       (daily?'':'<h3>'+esc(g.title)+'</h3>')+
       g.tactics.map(t=>{
         const checked=t.completedWeeks?.includes(week)||false
-        return btn('scoreCheck','<span>'+(checked?I('check',17):'')+'</span>'+esc(t.title),'ws-task',t.id,
+        return btn('scoreCheck','<span>'+(checked?I('check',12):'')+'</span>'+esc(t.title),'ws-task',t.id,
           'role="checkbox" aria-checked="'+checked+'"')
       }).join('')+'</section>').join('')
     if(daily){
