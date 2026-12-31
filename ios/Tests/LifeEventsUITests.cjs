@@ -9256,6 +9256,7 @@ for (const phone of [false,true]) test('Annual review grouping and original tags
   }
   await click('annual','2020')
   assert.deepEqual([...select('.annual-areas').children].map(b=>b.dataset.value),lifeAreaOrder)
+  assert.deepEqual([...select('.annual-areas').children].map(b=>b.textContent),lifeAreaOrder)
   assert.equal(select('.annual-review').querySelectorAll('details').length,2)
   assert.match(select('.annual-review').textContent,/Sleep · Habit/)
   assert.equal(select('.annual-stats strong').textContent,'80')

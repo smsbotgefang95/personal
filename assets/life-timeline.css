@@ -4000,7 +4000,6 @@ body {
 #le-journal .annual-review { display:grid; grid-template-columns: minmax(165px,22%) minmax(0,1fr); gap:24px; margin:24px 0 }
 #le-journal .annual-areas { display:flex; flex-direction:column; gap:2px }
 #le-journal .annual-areas button { flex:none; justify-content:flex-start; text-align:left; border-radius:10px; padding:8px; white-space:nowrap }
-#le-journal .annual-areas small { margin-right:10px; opacity:.72 }
 #le-journal .annual-areas button[aria-pressed=true] { background:var(--shade); color:var(--pine); font-weight:700 }
 #le-journal .annual-stats { display:flex; background:var(--shade); border-radius:14px; margin:18px 0; padding:16px 0; font-size:13px }
 #le-journal .annual-stats div { flex:1; padding:0 4% }
