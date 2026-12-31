@@ -1,0 +1,239 @@
+"""Isolated release tests. No SSH, production, Xcode, or physical device writes."""
+import argparse
+from contextlib import nullcontext
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from unittest.mock import patch, Mock
+
+import life_release as r
+
+
+class Release(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path = Path(tmp.name)
+        self.mock('phone',return_value='fixture-device')
+        self.args = argparse.Namespace(targets=list(r.TARGETS), deploy=True, publish=None)
+        self.expected = ('1.2.3', 12)
+        self.data = dict(server=7, mac=dict(clean=True,revision=7), iphone=dict(clean=True,revision=7))
+
+    def mock(self, name, **kwargs):
+        p = patch.object(r,name,**kwargs)
+        self.addCleanup(p.stop)
+        return p.start()
+
+    def test_fifo_and_abandoned_ticket(self):
+        script = """import sys,time
+from pathlib import Path
+import life_release as r
+p=Path(sys.argv[1])
+with r.release_slot(p):
+    with (p/'order').open('a') as f: f.write(sys.argv[2])
+    if sys.argv[2]=='a': time.sleep(30)
+"""
+        jobs = []
+        try:
+            for n, label in enumerate('abc',1):
+                jobs.append(subprocess.Popen([sys.executable,'-B','-c',script,self.path,label],
+                    cwd=Path(__file__).parent))
+                deadline=time.monotonic()+5
+                while len(list(self.path.glob('*.ticket'))) < n or not (self.path/'order').exists():
+                    self.assertLess(time.monotonic(),deadline)
+                    time.sleep(.02)
+            self.assertEqual((self.path/'order').read_text(),'a')
+            jobs[0].kill()
+            jobs[0].wait(timeout=5)
+            for child in jobs[1:]:
+                self.assertEqual(child.wait(timeout=5),0)
+            self.assertEqual((self.path/'order').read_text(),'abc')
+            self.assertFalse(list(self.path.glob('*.ticket')))
+        finally:
+            for job in jobs:
+                if job.poll() is None:
+                    job.kill()
+                    job.wait()
+
+    def test_acknowledgments(self):
+        self.assertTrue(r.synced(self.data))
+        for key in ['mac','iphone']:
+            for row in [{},dict(clean=False,revision=7),dict(clean=True,revision=6)]:
+                self.assertFalse(r.synced(dict(self.data,**{key:row})))
+
+    def test_moved_main_rechecks_without_republishing(self):
+        self.args.publish='a'*40
+        self.mock('upstream',side_effect=['old','published','new'])
+        self.mock('run',return_value='published')
+        self.mock('checkout',side_effect=lambda sha:nullcontext(self.path))
+        publish = self.mock('publish',return_value='published')
+        release = self.mock('release',side_effect=[r.Moved('advanced'),None])
+        self.assertTrue(r.coordinate(self.args,self.path))
+        publish.assert_called_once()
+        self.assertEqual([c.args[1] for c in release.call_args_list],['published','new'])
+        self.assertEqual([x['status'] for x in json.loads((self.path/'report.json').read_text())],
+                         ['incomplete','verified'])
+
+    def test_main_keeps_moving(self):
+        self.mock('upstream',return_value='sha')
+        self.mock('checkout',side_effect=lambda sha:nullcontext(self.path))
+        self.mock('release',side_effect=r.Moved('advanced'))
+        self.assertFalse(r.coordinate(self.args,self.path))
+
+    def test_device_safety(self):
+        self.mock('guard_revision')
+        run=self.mock('run')
+        self.mock('validate',return_value=self.expected)
+        device=self.mock('device',return_value=self.expected)
+        build=self.mock('build')
+        r.update('iphone',self.path,'sha',self.expected,self.path,{})
+        build.assert_not_called()
+        device.return_value=('1.2.4',13)
+        with self.assertRaisesRegex(RuntimeError,'downgrade'):
+            r.update('iphone',self.path,'sha',self.expected,self.path,{})
+        device.side_effect=[('1.2.2',11),('1.2.4',13)]
+        with self.assertRaisesRegex(RuntimeError,'Concurrent'):
+            r.update('iphone',self.path,'sha',self.expected,self.path,{})
+        self.assertFalse(any('install' in c.args for c in run.call_args_list))
+
+    def test_iphone_install_and_readback(self):
+        self.mock('guard_revision')
+        run=self.mock('run')
+        self.mock('validate',return_value=self.expected)
+        self.mock('build',return_value='signed.app')
+        self.mock('device',side_effect=[('1.2.2',11),('1.2.2',11),self.expected])
+        r.update('iphone',self.path,'sha',self.expected,self.path,{})
+        run.assert_called_with('xcrun','devicectl','device','install','app','--device',
+                               r.phone(),'signed.app',timeout=300)
+
+    def test_only_retry_identical_dock_build(self):
+        self.mock('guard_revision')
+        self.mock('device',return_value=self.expected)
+        run=self.mock('run')
+        with patch.object(r,'STATE',self.path), patch.object(r.subprocess,'run',
+                side_effect=[Mock(returncode=1),Mock(returncode=0)]) as exe:
+            self.assertIn('retest',r.mac_install(self.path,'app',self.path,self.expected))
+            self.assertIn('--retry',exe.call_args.args[0])
+            run.assert_any_call('diff','-qr',r.MAC,'app')
+            self.assertFalse((self.path/'dock-pending.json').exists())
+
+    def test_versioned_publication(self):
+        project = self.path/r.PROJECT
+        project.parent.mkdir(parents=True)
+        project.write_text(('ASSETCATALOG_COMPILER_APPICON_NAME = PinkBow;\n'
+            'MARKETING_VERSION = 1.2.3;\nCURRENT_PROJECT_VERSION = 12;\n')*2)
+        self.mock('device',return_value=('1.2.3',13))
+        self.mock('guard_revision')
+        self.mock('validate',return_value=self.expected)
+        def fake(*args,**kwargs):
+            if 'diff' in args: return 'ios/LifeEvents/Web/journal.css' if len(args)>3 else ''
+            if 'rev-list' in args: return 'sha parent'
+            return 'parent'
+        run=self.mock('run',side_effect=fake)
+        r.publish(self.path,'parent','a'*40)
+        self.assertEqual(r.version(self.path),('1.2.3',14))
+        run.assert_any_call('git','push','origin','HEAD:refs/heads/main',cwd=self.path)
+
+    def test_local_git_publication_after_another_release(self):
+        # Exercise real cherry-pick, generated assets, versioning and fast-forward
+        # push against a private local bare repository. No external transport.
+        upstream = self.path/'fixture.git'
+        repo = self.path/'repo'
+        repo.mkdir()
+        def git(*args):
+            return subprocess.check_output(['git','-c','protocol.allow=never',
+                '-c','protocol.file.allow=always',*args],cwd=repo,text=True).strip()
+        git('init','-q','--bare',str(upstream))
+        git('init','-q','-b','main')
+        git('config','user.name','Release Test')
+        git('config','user.email','example@example.invalid')
+        git('config','commit.gpgsign','false')
+        git('remote','add','origin',str(upstream))
+        proj=repo/r.PROJECT
+        proj.parent.mkdir(parents=True)
+        proj.write_text(('ASSETCATALOG_COMPILER_APPICON_NAME = PinkBow;\n'
+            'MARKETING_VERSION = 1.2.3;\nCURRENT_PROJECT_VERSION = 12;\n')*2)
+        app=repo/'ios/LifeEvents/Web'
+        app.mkdir(parents=True)
+        (app/'journal.css').write_text('base')
+        (repo/'assets').mkdir()
+        (repo/'assets/life-timeline.css').write_text('base')
+        (repo/'scripts').mkdir()
+        (repo/'scripts/build-life-timeline.cjs').write_text(
+            "const fs=require('fs'), f='assets/life-timeline.css', s=fs.readFileSync('ios/LifeEvents/Web/journal.css');"
+            "if(process.argv.includes('--check')){if(!fs.readFileSync(f).equals(s))process.exit(1)}else fs.writeFileSync(f,s)")
+        tools=repo/'ios/tools'
+        tools.mkdir()
+        guard=tools/'check-life-events-icon.sh'
+        guard.write_text('#!/bin/sh\nexit 0\n')
+        guard.chmod(0o700)
+        git('add','.')
+        git('commit','-qm','base')
+        git('switch','-qc','review')
+        (app/'journal.css').write_text('reviewed')
+        git('commit','-qam','review')
+        commit=git('rev-parse','HEAD')
+        git('switch','-q','main')
+        (repo/'other').write_text('keep')
+        git('add','other')
+        git('commit','-qm','another release')
+        git('push','-q','origin','main')
+        sha=git('rev-parse','HEAD')
+        (repo/'other').write_text('uncommitted')
+        self.mock('device',return_value=self.expected)
+        self.mock('guard_revision')
+        with patch.object(r,'ROOT',repo), patch.dict('os.environ',GIT_ALLOW_PROTOCOL='file'):
+            with r.checkout(sha) as tree:
+                pushed=r.publish(tree,sha,commit)
+                self.assertEqual(r.version(tree),('1.2.3',13))
+        self.assertEqual(git('rev-parse','origin/main'),pushed)
+        self.assertEqual(git('show','origin/main:assets/life-timeline.css'),'reviewed')
+        self.assertEqual(git('show','origin/main:other'),'keep')
+        self.assertEqual((repo/'other').read_text(),'uncommitted')
+        self.assertEqual(git('rev-parse','HEAD'),sha)
+
+    def rehearsal(self):
+        self.mock('guard_revision')
+        self.mock('validate',return_value=self.expected)
+        self.mock('verify_web',return_value={'files':15})
+        self.mock('verify_device',return_value={'build':12})
+        self.mock('device',return_value=self.expected)
+        self.mock('journal',return_value=self.data)
+        self.mock('run')
+        self.mock('update')
+        report={'errors':{}}
+        return report
+
+    def test_check_does_not_install(self):
+        report=self.rehearsal()
+        self.args.deploy=False
+        r.release(self.path,'sha',self.args,self.path,report)
+        r.update.assert_not_called()
+        self.assertFalse(any('ssh' in c.args for c in r.run.call_args_list))
+        self.assertFalse(report['errors'])
+
+    def test_device_only_and_pending_data(self):
+        report=self.rehearsal()
+        self.args.targets=['iphone']
+        self.data['mac']['clean']=False
+        r.release(self.path,'sha',self.args,self.path,report)
+        self.assertEqual(r.update.call_args.args[0],'iphone')
+        r.verify_web.assert_not_called()
+        self.assertEqual(list(report['errors']),['journal'])
+
+    def test_partial_failure_preserves_other_checks(self):
+        report=self.rehearsal()
+        r.update.side_effect=[RuntimeError('locked'),None]
+        r.release(self.path,'sha',self.args,self.path,report)
+        self.assertIn('mac',report['errors'])
+        self.assertIn('iphone',report)
+        self.assertIn('web',report)
+        r.run.assert_any_call('ssh','personal-prod','cd /home/dev1/personal && ./deploy.sh')
+
+
+if __name__ == '__main__':
+    unittest.main()

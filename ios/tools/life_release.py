@@ -1,0 +1,481 @@
+#!/usr/bin/env python3
+"""One Life Compass release at a time across all checkouts on this Mac."""
+import argparse
+import contextlib
+import fcntl
+import json
+import os
+from pathlib import Path
+import plistlib
+import re
+import subprocess
+import sys
+import tempfile
+import time
+from html.parser import HTMLParser
+
+ROOT = Path(__file__).resolve().parents[2]
+HOME = Path.home()
+STATE = HOME / 'Library/Application Support/LifeCompassReleases'
+QUEUE = HOME / '.codex/build-queue/queue'
+MAC = Path('/Applications/Life Compass.app')
+def phone():
+    path = STATE/'iphone-udid'
+    require(path.is_file(), 'Missing local operator iPhone identifier: '+str(path))
+    value = path.read_text().strip()
+    require(re.fullmatch(r'[A-Fa-f0-9]{8}-[A-Fa-f0-9]{16}',value), 'Invalid iPhone identifier')
+    return value
+
+
+BUNDLE = 'com.homehomehooray.personal.LifeEvents'
+TEAM = 'MFXH6TW4WT'
+PROJECT = 'ios/LifeEvents.xcodeproj/project.pbxproj'
+SITE = 'https://personal.homehomehooray.com'
+TARGETS = ('web', 'mac', 'iphone')
+TICKET = None
+
+
+def require(ok, message):
+    if not ok:
+        raise RuntimeError(message)
+
+
+class Moved(Exception):
+    pass
+
+
+def run(*args, cwd=None, stdin=None, timeout=None):
+    result = subprocess.run(args, cwd=cwd or ROOT, input=stdin, text=True, stdout=subprocess.PIPE,
+                            timeout=timeout, pass_fds=(() if TICKET is None else (TICKET,)))
+    if result.returncode:
+        if result.stdout:
+            print(result.stdout[-2000:], file=sys.stderr)
+        raise RuntimeError(f'{args[0]} failed ({result.returncode})')
+    return result.stdout.strip()
+
+
+@contextlib.contextmanager
+def release_slot(state):
+    """Each ticket is held by an open descriptor, never a stale PID or a timer."""
+    global TICKET
+    state.mkdir(mode=0o700, parents=True, exist_ok=True)
+    st = state.lstat()
+    require(not state.is_symlink() and st.st_uid == os.getuid() and not st.st_mode & 0o077,
+            'Expected a private release directory')
+    with (state/'guard').open('a') as guard:
+        fcntl.flock(guard, fcntl.LOCK_EX)
+        number = max((int(p.stem) for p in state.glob('*.ticket')), default=0) + 1
+        path = state/f'{number:020}.ticket'
+        ticket = path.open('x')
+        fcntl.flock(ticket, fcntl.LOCK_EX)
+        older = sorted(p for p in state.glob('*.ticket') if p < path)
+    with ticket:
+        try:
+            for p in older:
+                try:
+                    with p.open() as prior:
+                        print('Waiting for earlier Life Compass release', flush=True)
+                        fcntl.flock(prior, fcntl.LOCK_EX)
+                        # Compare inodes before collecting an abandoned ticket.
+                        with (state/'guard').open('a') as guard:
+                            fcntl.flock(guard, fcntl.LOCK_EX)
+                            if os.path.samestat(os.fstat(prior.fileno()), p.stat()):
+                                p.unlink()
+                except FileNotFoundError:
+                    continue
+            TICKET = ticket.fileno()
+            print('Life Compass release slot reserved', flush=True)
+            yield
+        finally:
+            TICKET = None
+            path.unlink(missing_ok=True)
+
+
+def upstream():
+    remote = run('git','remote','get-url','origin')
+    require(re.fullmatch(r'(?:git@github\.com(?:-personal)?:|https://github\.com/)smsbotgefang95/personal(?:\.git)?',
+                         remote, re.I), 'Unexpected Personal repository origin')
+    require(run('git','remote','get-url','--push','origin') == remote, 'Different push destination')
+    run('git', 'fetch', 'origin', 'refs/heads/main:refs/remotes/origin/main')
+    return run('git', 'rev-parse', 'origin/main')
+
+
+def guard_revision(sha):
+    current = upstream()
+    if current != sha:
+        require(run('git','merge-base',sha,current) == sha, 'GitHub history diverged')
+        raise Moved('GitHub main advanced')
+
+
+@contextlib.contextmanager
+def checkout(sha):
+    with tempfile.TemporaryDirectory(prefix='life-release-') as tmp:
+        root = Path(tmp)/'source'
+        run('git', 'worktree', 'add', '--quiet', '--detach', root, sha)
+        try:
+            yield root
+        finally:
+            # Only remove the disposable worktree created by this invocation.
+            run('git', 'worktree', 'remove', '--force', root)
+
+
+def identity(path):
+    info = plistlib.loads(path.read_bytes())
+    require(info['CFBundleIdentifier'] == BUNDLE, 'Unexpected bundle ID')
+    return info['CFBundleShortVersionString'], int(info['CFBundleVersion'])
+
+
+def device(name):
+    if name == 'mac':
+        return identity(MAC/'Contents/Info.plist')
+    output = run('xcrun', 'devicectl', 'device', 'info', 'apps', '--device', phone(),
+                 '--timeout', '30', timeout=45)
+    hits = re.findall(r'\s'+re.escape(BUNDLE)+r'\s+([\d.]+)\s+(\d+)\s*$', output, re.M)
+    require(len(hits) == 1, 'Cannot identify Life Compass on the paired iPhone')
+    return hits[0][0], int(hits[0][1])
+
+
+def version(root):
+    project = (root/PROJECT).read_text()
+    def field(key):
+        values = re.findall(r'\b'+key+r' = ([^;]+);', project)
+        require(len(values) >= 2 and len(set(values)) == 1, 'Inconsistent '+key)
+        return values[0]
+    require(field('ASSETCATALOG_COMPILER_APPICON_NAME') == 'PinkBow', 'Wrong app icon')
+    return field('MARKETING_VERSION'), int(field('CURRENT_PROJECT_VERSION'))
+
+
+def validate(root):
+    run(ROOT/'ios/tools/check-life-events-icon.sh', root)
+    run('node', 'scripts/build-life-timeline.cjs', '--check', cwd=root)
+    require(not run('git', 'status', '--porcelain', cwd=root), 'Dirty release checkout')
+    return version(root)
+
+
+def publish(root, sha, commit):
+    """Publish only an explicitly reviewed single commit, never the caller's branch."""
+    require(re.fullmatch('[0-9a-f]{40}', commit), 'Pass the full reviewed commit SHA')
+    if run('git', 'merge-base', sha, commit) == commit:
+        return commit
+    require(len(run('git', 'rev-list', '--parents', '-1', commit).split()) == 2,
+            'Supply a single non-merge commit')
+    before = version(root)
+    # Observe both devices before accepting or assigning a native release version.
+    files = run('git','diff','--name-only',commit+'^',commit,cwd=root).splitlines()
+    native = any(p.startswith(('ios/LifeEvents/', 'ios/LifeEvents.xcodeproj/')) for p in files)
+    installed = [device(n)[1] for n in ('mac','iphone')] if native else []
+    if run('git', 'rev-parse', commit+'^') == sha:
+        run('git', 'switch', '--detach', commit, cwd=root)
+    else:
+        run('git', 'cherry-pick', commit, cwd=root)
+    changed = run('git', 'diff', '--name-only', sha, 'HEAD', cwd=root).splitlines()
+    require(changed, 'Empty publication')
+    if native:
+        # Keep generated files out of source-only cherry-picks. Rebuild against
+        # the latest serialized base so another chat's assets are retained.
+        generated = ['assets/life-timeline.js', 'assets/life-timeline.css',
+                     'assets/life-people.js', 'assets/life-people.css', 'assets/life-merge.js',
+                     'life-events.html', 'life-events-table.html',
+                     'assets/fonts/SourceHanSerifCN-Bold.otf', 'assets/fonts/LICENSE.txt',
+                     'ios/LifeEvents/Web/food-reference.js']
+        if not set(changed).intersection(generated):
+            run('node','scripts/build-life-timeline.cjs',cwd=root)
+            updates = run('git','diff','--name-only',cwd=root).splitlines()
+            require(set(updates) <= set(generated), 'Unexpected generated changes')
+            if updates:
+                run('git','commit','-m','Refresh shared Life Compass assets','--',*updates,cwd=root)
+        floor = max(before[1], *installed)
+        planned = version(root)
+        if planned == before:
+            path = root/PROJECT
+            path.write_text(path.read_text().replace(
+                f'CURRENT_PROJECT_VERSION = {before[1]};', f'CURRENT_PROJECT_VERSION = {floor+1};'))
+            run('git', 'commit', '-m', 'Version Life Compass release', '--', PROJECT, cwd=root)
+        require(version(root)[1] > floor, 'Release would reuse an installed or published build')
+    validate(root)
+    guard_revision(sha)
+    tip = run('git', 'rev-parse', 'HEAD', cwd=root)
+    try:
+        run('git', 'push', 'origin', 'HEAD:refs/heads/main', cwd=root)
+    except RuntimeError:
+        current = upstream()
+        if run('git','merge-base',tip,current) != tip:
+            guard_revision(sha)
+            raise
+    print('Published', tip, flush=True)
+    return tip
+
+
+class Assets(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.files = set()
+
+    def handle_starttag(self, tag, attrs):
+        for key, value in attrs:
+            if key in ('src','href') and value and re.fullmatch(
+                    r'assets/[\w.-]+\.(?:css|js)(?:\?v=[\w.-]+)?', value):
+                self.files.add(value)
+
+
+def verify_web(root, sha):
+    status = run('curl', '-fsSI', SITE, timeout=30).splitlines()[0]
+    require(' 200' in status, status)
+    remote = run('ssh', 'personal-prod', 'cd /home/dev1/personal && '
+                 'git rev-parse HEAD origin/main && git merge-base --is-ancestor origin/main HEAD',
+                 timeout=45).splitlines()
+    require(remote[-1] == sha, f'Production tracks {remote[-1]}, expected {sha}')
+    pages = {'life-events.html','life-events-table.html'}
+    parser = Assets()
+    for page in pages:
+        parser.feed((root/page).read_text())
+    require({'assets/life-timeline.js','assets/life-timeline.css'} <=
+            {f.split('?')[0] for f in parser.files}, 'Missing journal assets')
+    for url in sorted(pages | parser.files):
+        data = subprocess.check_output(['curl','-fsS','--max-time','30',SITE+'/'+url])
+        require(data == (root/url.split('?')[0]).read_bytes(), 'Served file differs: '+url)
+    return dict(http=status, production=remote[-2], files=len(pages | parser.files))
+
+
+ACK = """
+import json
+def read(name):
+    with open(name+'.json') as f:
+        return json.load(f)
+devices=read('devices')
+acks=read('sync-dashboard')
+data={'server': read('journal')['revision']}
+for key in ('mac','iphone'):
+    row=acks.get(key,{})
+    if key in devices and row.get('binding')==devices[key]:
+        data[key]={k:row.get(k) for k in ('revision','clean','checked')}
+print(json.dumps(data))
+"""
+
+
+def synced(data):
+    return type(data.get('server')) is int and all(
+        data.get(n,{}).get('revision') == data['server'] and data[n].get('clean') is True
+        for n in ('mac','iphone'))
+
+
+def journal(wait):
+    end = time.monotonic()+wait
+    while True:
+        result = json.loads(run('ssh','personal-prod',
+            'cd /home/dev1/personal-data/life-journal && python3 -', stdin=ACK, timeout=30))
+        if synced(result) or time.monotonic() >= end:
+            return result
+        time.sleep(5)
+
+
+def phone_icon(root, folder):
+    from PIL import Image, ImageChops, ImageStat
+    path = folder/'iphone.png'
+    run('xcrun','devicectl','device','info','appIcon','--device',phone(),
+        '--app-bundle-id',BUNDLE,'--allow-placeholder','false','--destination',path, timeout=45)
+    source = root/'ios/LifeEvents/Assets.xcassets/PinkBow.appiconset/LifeEvents.png'
+    images = [Image.open(p).convert('RGB').resize((96,96)) for p in (source,path)]
+    diff = ImageChops.difference(*images)
+    # Ignore the OS corner mask, but check the bow independently.
+    for box in ((8,8,88,88),(9,9,40,35)):
+        require(max(ImageStat.Stat(diff.crop(box)).mean) < 24, 'Inspect iPhone icon: '+str(path))
+    return str(path)
+
+
+def verify_device(name, root, expected, folder):
+    current = device(name)
+    require(current == expected, f'{name} has {current}, expected {expected}')
+    result = dict(bundle=BUNDLE, version=current[0], build=current[1])
+    if name == 'mac':
+        run('codesign','--verify','--deep','--strict',MAC)
+        run('diff','-qr', root/'ios/LifeEvents/Web', MAC/'Contents/Resources/Web')
+        require((MAC/'Contents/Resources/PinkBow.icns').is_file(), 'Mac icon missing')
+        result['icon'] = 'PinkBow.icns'
+    else:
+        result['icon'] = phone_icon(root, folder)
+    return result
+
+
+def build(root, name, expected, folder):
+    mac = name == 'mac'
+    dest = 'platform=macOS' if mac else 'id='+phone()
+    derived = root.parent/'DerivedData'
+    with (folder/(name+'.log')).open('w') as log:
+        subprocess.run([QUEUE,'run','Life Compass '+name,'xcodebuild',
+            '-project','ios/LifeEvents.xcodeproj','-scheme','LifeEvents',
+            '-configuration','Release','-destination',dest,'-derivedDataPath',derived,
+            'DEVELOPMENT_TEAM='+TEAM,'build'], cwd=root, stdout=log, stderr=subprocess.STDOUT,
+            pass_fds=(TICKET,), check=True)
+    product = 'Release' if mac else 'Release-iphoneos'
+    app = derived/'Build/Products'/product/'Life Compass.app'
+    require(identity(app/('Contents/Info.plist' if mac else 'Info.plist')) == expected,
+            'Unexpected signed product')
+    run('codesign','--verify','--deep','--strict',app)
+    run('diff','-qr',root/'ios/LifeEvents/Web',app/('Contents/Resources/Web' if mac else 'Web'))
+    return app
+
+
+def mac_install(root, app, folder, expected):
+    installer = root/'ios/tools/deploy-life-mac.py'
+    pending = STATE/'dock-pending.json'
+    for n in range(2):
+        args = [installer,'--install',app]
+        if n:
+            require(device('mac') == expected, 'Mac changed during Dock check')
+            run('diff','-qr',MAC,app)
+            guard_revision(run('git','rev-parse','HEAD',cwd=root))
+            run(ROOT/'ios/tools/check-life-events-icon.sh',root)
+            args.append('--retry')
+        log = folder/f'dock-{n}.log'
+        print('Dock verification log:', log, flush=True)
+        pending.write_text(json.dumps(dict(build=expected[1], log=str(log))))
+        with log.open('w') as output:
+            result = subprocess.run(args, cwd=root, stdout=output, stderr=subprocess.STDOUT,
+                                    pass_fds=(TICKET,))
+        print(log.read_text()[-1400:], flush=True)
+        if result.returncode == 0:
+            pending.unlink()
+            return 'passed on identical-build retest' if n else 'passed'
+        if device('mac') != expected:
+            raise RuntimeError('Mac installation stopped. Inspect '+str(log))
+    raise RuntimeError('Dock recording incomplete. Inspect '+str(folder))
+
+
+def update(name, root, sha, expected, folder, report):
+    before = device(name)
+    if before == expected:
+        return
+    require(before[1] < expected[1], f'Refusing downgrade or build number collision on {name}')
+    guard_revision(sha)
+    run(ROOT/'ios/tools/check-life-events-icon.sh', root)
+    app = build(root, name, expected, folder)
+    guard_revision(sha)
+    require(validate(root) == expected, 'Build changed the release checkout')
+    now = device(name)
+    if now == expected:
+        return
+    require(now == before, f'Concurrent {name} update, recheck the device')
+    if name == 'mac':
+        report['dock'] = mac_install(root,app,folder,expected)
+    else:
+        run('xcrun','devicectl','device','install','app','--device',phone(),app,timeout=300)
+    require(device(name) == expected, name+' installation did not verify')
+
+
+def release(root, sha, args, folder, report):
+    expected = validate(root)
+    report.update(commit=sha, version=expected[0], build=expected[1])
+    errors = report['errors']
+    print('Checking',sha,expected,flush=True)
+    for target in args.targets:
+        guard_revision(sha)
+        try:
+            if target == 'web':
+                if args.deploy:
+                    run('ssh','personal-prod','cd /home/dev1/personal && ./deploy.sh')
+                report['web'] = verify_web(root,sha)
+            else:
+                if args.deploy:
+                    update(target,root,sha,expected,folder,report)
+                report[target] = verify_device(target,root,expected,folder)
+                if target == 'mac':
+                    pending = STATE/'dock-pending.json'
+                    if pending.exists() and json.loads(pending.read_text())['build'] == expected[1]:
+                        raise RuntimeError('Unresolved replacement recording: '+pending.read_text())
+                    if args.deploy and 'dock' not in report:
+                        print(run(root/'ios/tools/deploy-life-mac.py','--preview',cwd=root))
+                        report['dock'] = 'already installed, preview passed'
+        except Moved:
+            raise
+        except Exception as exc:
+            guard_revision(sha)
+            errors[target] = str(exc)
+            print(target,'incomplete:',exc,flush=True)
+    try:
+        report['journal'] = journal(60 if args.deploy else 0)
+        require(synced(report['journal']), 'Missing clean confirmation at the server revision')
+    except Exception as exc:
+        errors['journal'] = str(exc)
+    guard_revision(sha)
+    run('git','diff','--exit-code','HEAD','origin/main',cwd=root)
+    for target in args.targets:
+        if target in errors:
+            continue
+        try:
+            if target == 'web':
+                report[target] = verify_web(root,sha)
+            else:
+                require(device(target) == expected, target+' changed during final verification')
+        except Exception as exc:
+            errors[target] = str(exc)
+    if 'journal' not in errors:
+        try:
+            report['journal'] = journal(0)
+            require(synced(report['journal']), 'Journal advanced during verification')
+        except Exception as exc:
+            errors['journal'] = str(exc)
+    guard_revision(sha)
+
+
+def coordinate(args, folder):
+    history = []
+    receipt = folder/'report.json'
+    print('Private release report:',receipt,flush=True)
+    published = None
+    for attempt in range(1,6):
+        stage = folder/str(attempt)
+        stage.mkdir()
+        report = dict(targets=args.targets, errors={}, status='incomplete')
+        history.append(report)
+        try:
+            sha = upstream()
+            report['base'] = sha
+            if args.publish and not published:
+                with checkout(sha) as root:
+                    published = publish(root,sha,args.publish)
+                sha = upstream()
+            if published:
+                report['published'] = published
+                require(run('git','merge-base',published,sha) == published,
+                        'Reviewed release missing from GitHub main')
+            with checkout(sha) as root:
+                release(root,sha,args,stage,report)
+            if not report['errors']:
+                report['status'] = 'verified'
+            return not report['errors']
+        except Moved as exc:
+            report['errors']['main'] = str(exc)
+            print('Rechecking latest main under the same reservation',flush=True)
+        except Exception as exc:
+            report['errors']['release'] = str(exc)
+            return False
+        finally:
+            receipt.write_text(json.dumps(history,indent=2))
+            print(json.dumps(report,indent=2),flush=True)
+    print('Main changed in five consecutive passes. Release incomplete.')
+    return False
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--check',action='store_true',help='Read-only status (default)')
+    mode.add_argument('--deploy',action='store_true',help='Update the authorized targets')
+    parser.add_argument('--publish',metavar='SHA',help='Publish one reviewed commit under the release lock')
+    parser.add_argument('--targets',nargs='+',choices=TARGETS,default=list(TARGETS))
+    args = parser.parse_args()
+    if args.publish and not args.deploy:
+        parser.error('--publish requires --deploy')
+    args.targets = [n for n in TARGETS if n in args.targets]
+    require(not os.getenv('CODEX_QUEUE_JOB'), 'Run outside the build and visual queue')
+    os.umask(0o077)
+    require(not os.getenv('LIFE_RELEASE_ACTIVE'), 'Nested release would deadlock')
+    os.environ['LIFE_RELEASE_ACTIVE'] = '1'
+    with release_slot(STATE):
+        folder = Path(tempfile.mkdtemp(prefix=time.strftime('%Y%m%d-%H%M%S-'),dir=STATE))
+        return 0 if coordinate(args,folder) else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())

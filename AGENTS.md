@@ -31,6 +31,16 @@ For Life Compass (Life Events), when the operator says `deploy`, deploy the webs
 
 For other projects on this site, `deploy` defaults to deploying the website to production.
 
+### Required Life Compass release queue
+
+All chats on this Mac must use `python3 -B ios/tools/life_release.py` for Life Compass releases, including single-target updates. Read `ios/tools/LifeCompassRelease.md` first. Use the current Personal workspace launcher if an older worktree lacks it. Start it outside the build queue and any visual reservation. It owns a separate per-user FIFO from publication through verification. Keep editing and testing outside that release reservation.
+
+- With no release authorization, use `--check` only. It does not publish or deploy.
+- For an authorized change, prepare one reviewed, scoped commit on a fresh branch from GitHub main. Pass `--deploy --publish FULL_REVIEWED_SHA`. Leave version assignment and shared generated assets to the coordinator for native source changes. Do not push the Life Compass change separately. Check the exact commit diff and exclude unrelated work, private data, signing material and secrets.
+- For already published changes, use `--deploy`. The default targets are web, Mac and iPhone. For narrower requests add exactly the authorized targets, for example `--targets mac iphone`. Never broaden scope to fix a mismatch.
+- This entry point supersedes the generic manual push and deploy commands below for Life Compass. Never run a second publisher, direct deployment, or device installer alongside it. Wait for the original queue job. The coordinator uses the standard build queue, deployment script, icon checks and Mac installer.
+- Verify the changed behavior on the served release, inspect icon and recording evidence, and report GitHub revision, each target, journal confirmations and exceptions. A nonzero exit, missed evidence, pending journal confirmation or failed behavior check is incomplete. Correct the cause and resume within the original authorization. Never claim all three match from a limited run. Recheck with `--check` after follow-up validation. Keep the existing release and data safeguards below.
+
 ### Production Details
 
 - Production SSH alias: `personal-prod`

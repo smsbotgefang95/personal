@@ -1,0 +1,50 @@
+# Life Compass releases
+
+Run the coordinator from the Personal repository on the operator’s Mac. All worktrees share one release queue. The default command checks the live system without changing the website, installed apps or journal. It fetches Git references, creates a temporary checkout and saves a private local report.
+
+```sh
+python3 -B ios/tools/life_release.py --check
+```
+
+## Publish a reviewed change
+
+Use only after the operator authorizes deployment. Prepare and test one scoped, non-merge commit in an isolated worktree based on GitHub main. Inspect the full diff. For native UI work commit the canonical source, tests and dependencies. Leave version fields and generated copies out of the commit when possible. Run the generator locally for preview. The coordinator regenerates shared copies inside the release queue for source-only native changes. If the commit includes generated files, ensure the full set passes the generator’s check. Keep private data, secrets, unrelated edits and signing files out of Git.
+
+```sh
+git show --stat HEAD
+git show HEAD
+python3 -B ios/tools/life_release.py --deploy --publish "$(git rev-parse HEAD)"
+```
+
+The SHA must identify exactly the reviewed commit. The caller's branch is never pushed wholesale. The coordinator applies that commit to the current main in a disposable worktree, stops on conflicts, checks both device versions before assigning a native build number, and uses a fast-forward push. It validates the shared assets and approved icon before publishing. Conflicts require reviewing a fresh commit against the new base. After publication, resume with `--deploy` alone to avoid reapplying a cherry-picked change.
+
+## Deploy or catch up from GitHub
+
+```sh
+python3 -B ios/tools/life_release.py --deploy
+python3 -B ios/tools/life_release.py --deploy --targets mac iphone
+python3 -B ios/tools/life_release.py --deploy --targets web
+```
+
+Choose **one** command matching the authorization. Keep Life Compass open and the Mac Dock visible, with the pointer away from it. Use the paired operator iPhone, signed Xcode setup, existing Python/Pillow tools, Node, Git, personal-prod SSH and the shared Codex queue. See [Mac safeguards](LifeCompassMac.md). The operator iPhone UDID is configured privately in `~/Library/Application Support/LifeCompassReleases/iphone-udid` (mode 0600). Never commit it or select an arbitrary connected device. The coordinator never launches iPhone Mirroring or writes journal data.
+
+A release ticket spans publication, the production deploy script, signed builds, installation, verification and any catch-up passes. Only builds and Dock checks consume the shared build/visual queue. Launch the coordinator outside that queue. A second release waits even from another checkout. Do not cancel the first or delete tickets. Kernel locks free abandoned tickets after process exit. Manual commands from other machines or older chats cannot be prevented by a local queue.
+
+The coordinator fetches main during deployment, rebuilds from a clean checkout if upstream advances, skips devices already at the exact version, and refuses a downgrade. After five unstable passes it exits incomplete. A publication already on main remains there if a later step fails. It never rolls back other releases.
+
+## Verification and recovery
+
+Each run prints its private report location under `~/Library/Application Support/LifeCompassReleases/`. Each pass records the commit, target results, and any errors. Build logs, iPhone icon and Mac installer logs are kept privately. The installer log identifies its separate private Dock evidence folder. Never commit those files.
+
+- Check the final pass, earlier failures and any identical-build retry. For a website release verify the feature on the live page in addition to the HTTP, production revision and served asset checks. Use the shared visual queue for visual QA and follow tab cleanup rules.
+- Check each device’s bundle ID, version and build. Inspect the actual iPhone icon, Mac Dock image and recording result. A status check verifies Mac resources but does not replay or certify an earlier installation recording. A failed exchange verification triggers one identical-build retry if still safe. An unresolved recording remains pending. Preserve the evidence and follow the Mac safeguards, never bypass the installer.
+- Journal success requires both paired devices to report the current server revision with clean state. The coordinator reads only confirmation metadata into its report. An offline or dirty device remains pending. Recheck after it reconnects. Do not write journal data to force a confirmation.
+- On failure, resolve the named blocker, fetch the latest status and retry only authorized targets. A limited run does not certify omitted targets. Confirm all three with a final read-only check. Never treat an earlier receipt as current.
+
+## Isolated tests
+
+```sh
+"$HOME/.codex/build-queue/queue" run "Life Compass release tests" python3 -B ios/tools/test-life-release.py
+```
+
+The tests use temporary directories, a disposable local Git remote, subprocesses for FIFO checks and simulated deployment tools. They do not publish to GitHub, deploy the website or install apps.
