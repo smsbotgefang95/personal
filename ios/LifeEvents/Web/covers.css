@@ -83,9 +83,8 @@
   }
 }
 
-/* Settings illustrations share the standard responsive cover layout. */
-/* Reserve the same space for Today and Settings, including a second date line on phones. */
-#le-journal:is([data-view="today"], [data-view="people"], [data-view="areas"], [data-view="tagManager"], [data-view="sync"]) #le-cover {
+/* Reserve room for a second date line on phones. */
+#le-journal:is([data-view="today"], [data-view="dashboard"], [data-view="timeline"], [data-view="people"], [data-view="areas"], [data-view="tagManager"], [data-view="sync"]) #le-cover {
   --banner-height: 24.815cqw;
   min-height: var(--banner-height);
   @container (max-width: 700px) {
@@ -161,9 +160,31 @@
   }
 }
 
+/* Allow the date to use the full row above the artwork on small tablets. */
+@container (500px < width <= 700px) {
+  #le-journal:is([data-view="today"], [data-view="dashboard"]) #le-cover #le-heading .le-deck {
+    max-width: none;
+  }
+}
+
+/* Fit the illustrations around the live heading and month controls. */
+#le-journal:is([data-view="dashboard"], [data-view="timeline"]) #le-cover {
+  height: var(--banner-height);
+}
+#le-journal[data-view="dashboard"] #le-cover::after {
+  height: 100%;
+  @container (max-width: 700px) {
+    height: auto;
+    flex: 1;
+  }
+}
+
 /* Crop the reader from Compass and align the open book over the compass. */
 #le-journal[data-view="timeline"] #le-cover {
   --scene: min(49cqw, 572px);
+  @container (700px < width < 900px) {
+    --scene: min(49cqw, 100cqw - 448px);
+  }
   display: grid;
   grid-template-columns: 1fr var(--scene);
   @container (min-width: 900px) {
@@ -189,7 +210,13 @@
     --scene: 88cqw;
     grid-template-columns: var(--scene);
     justify-content: center;
-    &::before, &::after { grid-area: 2 / 1; }
+    grid-template-rows: auto minmax(0, 1fr);
+    &::before, &::after {
+      grid-area: 2 / 1;
+      place-self: center;
+      width: auto;
+      height: min(100%, 40cqw);
+    }
   }
 }
 
