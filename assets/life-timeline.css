@@ -4359,7 +4359,7 @@ body {
 #le-journal[data-view=yearCalendar] #le-content { max-width:none }
 #le-journal .yc-bar, #le-journal .yc-keys { display:flex; flex-wrap:wrap; gap:6px; align-items:center }
 #le-journal .yc-bar { margin:12px 0; gap:10px }
-#le-journal .yc-bar strong { font: bold 24px var(--book) }
+#le-journal .yc-bar strong { font: bold 14px var(--book) }
 #le-journal .yc-bar button, #le-journal .yc-key {
   border:1px solid var(--edge); padding:7px 11px; border-radius:10px; font-size:14px; background:var(--paper)
 }
@@ -4463,7 +4463,7 @@ body {
 #le-journal .yc-weeks .yc-planning { border-top:2px solid #538879; background:#27554f }
 #le-journal .yc-weeks .yc-planning strong { color:white; font-size:12px; line-height:16px; padding:5px 4px }
 #le-journal .yc-weeks .yc-planning .yc-day:not(.yc-weekend):not(:hover):not([aria-current]) { background:var(--shade) }
-#le-journal .yc-weeks .yc-bar strong { font:600 clamp(13px,2vw,18px) var(--sans) }
+#le-journal .yc-weeks .yc-bar strong { font:600 14px var(--sans) }
 #le-journal .yc-weeks .yc-block { margin-inline:4px }
 #le-journal .yc-weeks .yc-month.yc-single { grid-template-rows:23px 66px; --title-lines:4 }
 #le-journal .yc-weeks .yc-month.yc-double { grid-template-rows:23px 33px 33px; --title-lines:2 }
