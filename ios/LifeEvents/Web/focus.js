@@ -204,10 +204,10 @@ window.LifeFocus = function lifeFocus({
         '<span id="fw-retry" hidden>'+button('fwSave','Retry')+'</span>'+
         (draft?button('fwDiscard',state.discarding===draftKey?'Confirm discard':'Discard draft'):''))}</form>`
 
-    return `<form id="fw-form" class="le-form">${body}
+    return `<form id="fw-form" class="le-form">${body}${inline?'<div class="td-footer">':''}
       <p class="le-mini" id="fw-draft" role="status">${inline?(draft?'Saving…':'✓ All changes saved'):!draftsReadable?'Local drafts are unavailable. Save before leaving.':draft?'Draft restored.':'Valid entries save automatically.'}</p>
       <p class="le-error" role="alert"></p>${row((inline?open('fwEvening','Daily Review',date,'le-go')+'<span id="fw-retry" hidden>'+button('fwSave','Retry')+'</span>':button('fwSave',label,'','le-go')+button('back','Back'))+
-        (draft?button('fwDiscard',state.discarding===draftKey?'Confirm discard':'Discard draft') :''))}</form>`
+        (draft?button('fwDiscard',state.discarding===draftKey?'Confirm discard':'Discard draft') :''))}${inline?'</div>':''}</form>`
   }
   const answers=(questions,values=[])=>questions.map((q,i)=>text('answer'+i,q,values[i],true)).join('')
   function earlier() {
@@ -230,7 +230,10 @@ window.LifeFocus = function lifeFocus({
   const adjustment=priorNotes.includes(adjustmentPrompt+'\n')?priorNotes.split(adjustmentPrompt+'\n').at(-1).replace(/\s+/g,' ').trim():''
   function todayIntentions(){
     state.focusBase=draft?draft.base:store[key]||null
-    return '<section class="fw-page pg td-intentions"><h2>Today’s Intentions</h2>'+planner(state.focusBase)+'</section>'
+    const active=(state.focusBase?.items||[]).filter(x=>x.status!=='Rescheduled')
+    const done=active.filter(x=>x.status==='Completed').length
+    const progress=active.length?`<span class="td-count">${done} of ${active.length} complete${active.map((_,i)=>'<i class="'+(i<done?'filled':'')+'"></i>').join('')}</span>`:''
+    return `<section class="fw-page pg td-intentions"><div class="td-heading"><h2>Today’s Intentions</h2>${progress}</div>`+planner(state.focusBase)+'</section>'
   }
   // Index the original records so progress and links follow each draft move.
   const order=/^(012|021|102|120|201|210)$/.test(draft?.fields?.slotOrder)
@@ -238,7 +241,37 @@ window.LifeFocus = function lifeFocus({
   function moveButtons(i){
     const arrow=(step,label)=>btn('fwMove',I('down',18),'le-icon fw-'+label,i+':'+(i+step),
       'aria-label="Move intention '+(i+1)+' '+label+'" title="Move '+label+'"')
-    return '<div class="fw-moves">'+(i?arrow(-1,'up'):'')+(i<2?arrow(1,'down'):'')+'</div>'
+    const arrows=(i?arrow(-1,'up'):'')+(i<2?arrow(1,'down'):'')
+    if(!inline)return '<div class="fw-moves">'+arrows+'</div>'
+    return `<details class="td-grip"><summary aria-label="Reorder intention ${i+1}" title="Drag or tap to reorder"></summary><div class="fw-moves">${arrows}</div></details>`
+  }
+  function bindGrips(form){
+    const slots=[...form.querySelectorAll('.td-slots .fw-slot')]
+    slots.forEach((slot,index)=>{
+      const grip=slot.querySelector('summary')
+      grip.onpointerdown=e=>{
+        if(e.button!==0||!e.isPrimary)return
+        grip.setPointerCapture(e.pointerId)
+        let target=index
+        const clear=()=>slots.forEach(row=>row.classList.remove('td-target'))
+        grip.onpointermove=event=>{
+          if(event.pointerId!==e.pointerId)return
+          clear()
+          target=slots.findIndex(row=>{
+            const rect=row.getBoundingClientRect()
+            return event.clientY>=rect.top&&event.clientY<rect.bottom&&event.clientX>=rect.left&&event.clientX<=rect.right
+          })
+          if(target>=0&&target!==index)slots[target].classList.add('td-target')
+        }
+        grip.onlostpointercapture=()=>{
+          clear()
+          grip.onpointermove=grip.onpointerup=null
+        }
+        grip.onpointerup=event=>{
+          if(event.pointerId===e.pointerId&&target>=0&&target!==index)run('fwMove',index+':'+target)
+        }
+      }
+    })
   }
   function planner(base) {
     const isWeek=view==='fwWeek'
@@ -486,6 +519,14 @@ window.LifeFocus = function lifeFocus({
       const title=form.elements.namedItem('title'+el.name.slice(-1))
       const sync=()=>{
         const option=options.find(o=>o.key===el.value)
+        if(inline){
+          const label=el.closest('label')
+          label.classList.add('td-link')
+          label.classList.toggle('linked',!!el.value)
+          el.title=el.value?'Linked goal · '+el.selectedOptions[0].textContent:'Link a goal'
+          el.setAttribute('aria-description',el.title)
+          title.placeholder='Add an intention'
+        }
         if(option&&!title.value.trim())title.value=option.t.title
       }
       el.oninput=el.onchange=sync
@@ -501,6 +542,7 @@ window.LifeFocus = function lifeFocus({
       }
     }
     for(const el of form.querySelectorAll('select[name^=tacticLink]'))el.onchange()
+    if(inline)bindGrips(form)
     if(inline&&draft){
       if(failedIntentions.has(draft))saveFailed()
       else scheduleIntentions(draftKey,draft)
@@ -530,16 +572,15 @@ window.LifeFocus = function lifeFocus({
     const values=formValues(form)
     if(move){
       const [a,b]=move
-      const next=[...order]
-      next[a]=order[b]
-      next[b]=order[a]
-      values.set('slotOrder',next.join(''))
+      const indices=[0,1,2]
+      indices.splice(b,0,...indices.splice(a,1))
+      values.set('slotOrder',indices.map(i=>order[i]).join(''))
       for(const key of ['title','goal','priority','plan','tacticLink']){
-        const left=values.get(key+a),right=values.get(key+b)
-        if(right===null)values.delete(key+a)
-        else values.set(key+a,right)
-        if(left===null)values.delete(key+b)
-        else values.set(key+b,left)
+        const reordered=indices.map(i=>values.get(key+i))
+        reordered.forEach((value,i)=>{
+          if(value===null)values.delete(key+i)
+          else values.set(key+i,value)
+        })
       }
     }
     if(!inline && !move && form.savedOrder)values.set('slotOrder',form.savedOrder)
@@ -693,7 +734,8 @@ window.LifeFocus = function lifeFocus({
   }
   async function act(action,value,prepare) {
     if(action==='fwMove'&&view==='fwDay'){
-      if(!['0:1','1:0','1:2','2:1'].includes(value)||!formEl())return
+      const valid=['0:1','1:0','1:2','2:1'].includes(value)||(inline&&['0:2','2:0'].includes(value))
+      if(!valid||!formEl())return
       const move=value.split(':').map(Number)
       remember(move)
       render()

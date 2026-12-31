@@ -4336,62 +4336,74 @@ body {
 }
 #le-journal .td-intentions #fw-draft { margin:0 }
 #le-journal .td-intentions .le-error:empty { display:none }
-@media (pointer:fine) {
-  #le-journal .td-slots { --moves-width:56px }
-  #le-journal .td-slots .fw-moves { grid-template-columns:repeat(2,28px) }
-  #le-journal .td-slots .fw-moves button { width:28px; min-width:0 }
+#le-journal :is(.td-heading,.td-footer,.td-count) {
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;
+  color:var(--sub); font-size:14px;
 }
-#le-journal .td-slots .fw-moves { inset:0 4px auto auto; gap:0 }
-#le-journal .td-slots .le-field { align-items:center; gap:0; min-width:0 }
-#le-journal .td-slots .le-field > span[aria-hidden] { display:none }
-#le-journal .td-slots .le-review-prompt {
-  opacity:0; display:flex; align-items:center; min-height:44px; margin-right:var(--moves-width,88px);
-}
-#le-journal .td-slots .le-field input { min-width:0; width:100%; box-sizing:border-box }
+#le-journal .td-heading { margin-bottom:14px }
+#le-journal .td-heading h2 { margin:0; color:light-dark(#bc490e,#ffab77); font-size:25px }
+#le-journal .td-count { gap:4px }
+#le-journal .td-count i { width:24px; height:5px; background:var(--edge); border-radius:4px }
+#le-journal .td-count i:first-child { margin-left:6px }
+#le-journal .td-count i.filled { background:var(--pine) }
+#le-journal .td-footer { margin-top:8px }
+#le-journal .td-footer #fw-draft { font-size:14px; color:var(--sub) }
+#le-journal .td-footer .le-error:not(:empty) { flex-basis:100%; order:-1 }
+#le-journal .td-footer .le-row { margin:0 0 0 auto }
+#le-journal .td-footer .le-go { background:light-dark(#c94d0a,#a63f08); color:white; border-radius:24px; padding:10px 18px }
+#le-journal .td-footer .le-go::after { content:" →"; margin-left:6px }
 #le-journal .td-intentions .le-form { margin-top:0 }
-#le-journal .td-slots .fw-complete {
-  position:absolute; inset:2px auto auto 0; display:grid; align-items:center; justify-items:start; justify-content:start;
-  width:44px; height:44px; padding:0; background:transparent; border:0;
+#le-journal .td-slots {
+  border:1px solid var(--edge); background:light-dark(white,var(--soft)); border-radius:16px;
+  padding-inline:clamp(8px,2vw,16px) 4px;
 }
+#le-journal .td-slots .fw-slot {
+  position:relative; min-height:55px; align-items:center; align-content:center;
+  grid-template-columns:30px minmax(0,1fr) auto 40px; gap:0; padding:4px 0;
+}
+#le-journal .td-slots .fw-slot.td-target { background:var(--soft); outline:2px solid var(--pine) }
+#le-journal .td-slots .fw-slot > :not(.le-field,.td-grip,.fw-complete) { grid-column:1 / 4 }
+#le-journal .td-slots .le-field { grid-area:1 / 2; display:grid; grid-template-columns:minmax(0,1fr); min-width:0; gap:0 }
+#le-journal .td-slots .le-field > span[aria-hidden] { display:none }
+#le-journal .td-slots .le-field .le-review-prompt { position:absolute; clip-path:inset(50%); pointer-events:none }
+#le-journal .td-slots .le-field input[name^="title"] {
+  padding:5px; min-height:44px; width:100%; min-width:0; box-sizing:border-box; font-weight:500; text-overflow:ellipsis;
+}
+#le-journal .td-slots .fw-complete { grid-area:1 / 1; display:grid; place-items:center start; width:30px; min-width:0; height:44px; padding:0; background:transparent; border:0 }
 #le-journal .fw-complete .fw-today-mark { margin-left:2px; width:22px; height:22px; border-radius:50% }
 #le-journal .fw-complete[aria-checked=true] .fw-today-mark { background:#707070; border-color:#707070; color:white }
-#le-journal .td-slots .fw-slot:has(> .fw-complete) .le-review-prompt { margin-left:40px }
-#le-journal .td-slots select[name^="tacticLink"] {
-  min-width:0; width:100%; box-sizing:border-box; text-overflow:ellipsis;
+#le-journal .td-slots .td-link {
+  grid-area:1 / 3; position:relative; display:flex; align-items:center; justify-content:center;
+  min-width:36px; min-height:36px; color:var(--sub);
 }
-@media (pointer:coarse) {
-  #le-journal { --row-min:44px }
+#le-journal .td-link::before {
+  content:""; width:16px; height:16px; background:currentColor;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M10 14a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2M14 10a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2'/%3E%3C/svg%3E") center/contain;
 }
-@container (min-width:540px) {
-  #le-journal .td-slots .fw-slot:has(> .le-field) {
-    padding:0; min-height:var(--row-min); gap:var(--space-field) 0;
-    grid-template-columns:30px minmax(0,1fr) var(--moves-width,88px);
-    align-items:center;
-  }
-  #le-journal .td-slots .fw-slot > .fw-complete,
-  #le-journal .td-slots .fw-moves button {
-    height:var(--row-min); min-height:var(--row-min);
-  }
-  #le-journal .td-slots .le-field :is(input[name^="title"],select[name^="tacticLink"]) {
-    padding-block:5px; min-height:var(--row-min);
-  }
-  #le-journal .td-slots .fw-slot > .fw-complete { position:static; width:30px; min-width:0; grid-area:1 / 1 }
-  #le-journal .td-slots .fw-slot:has(> .le-field) .fw-moves { position:static; grid-area:1 / -2 }
-  #le-journal .td-slots .le-field:has(> input[name^="title"]) {
-    grid-area:1 / 2; grid-template-columns:minmax(0,1fr);
-  }
-  #le-journal .td-slots .le-field input[name^="title"] { padding-left:5px; margin-right:6px; width:calc(100% - 6px) }
-  #le-journal .td-slots .le-field .le-review-prompt { position:absolute; clip-path:inset(50%); pointer-events:none }
-  #le-journal .td-slots .le-field:has(> select[name^="tacticLink"]) { grid-area:2 / 2 }
-  #le-journal .td-slots .fw-slot > :not(.le-field,.fw-moves,.fw-complete) { grid-column:1 / -1 }
+#le-journal .td-slots .td-link.linked {
+  color:light-dark(#a44818,#ffc19a); background:light-dark(#fff1e4,#50311f); border-radius:18px;
+  padding:0 10px; gap:5px; min-height:28px; font-size:13px; white-space:nowrap;
 }
-@container (min-width:680px) {
-  #le-journal .td-slots .fw-slot:has(> .le-field select[name^="tacticLink"]) {
-    grid-template-columns:30px minmax(0,1.15fr) minmax(0,1fr) var(--moves-width,88px);
-    column-gap:0;
-  }
-  #le-journal .td-slots .le-field:has(> select[name^="tacticLink"]) { grid-area:1 / 3; padding-left:0 }
+#le-journal .td-link.linked::after { content:"Linked goal" }
+#le-journal .td-link select { position:absolute; inset:0; width:100%; height:100%; opacity:0; min-width:0 }
+#le-journal .td-link:focus-within { outline:2px solid var(--pine) }
+#le-journal .td-grip { position:relative; grid-area:1 / 4; padding:0; margin:0; border:0; background:none }
+#le-journal .td-grip summary { display:grid; place-items:center; height:44px; cursor:grab; touch-action:none; user-select:none; list-style:none }
+#le-journal .td-grip summary::-webkit-details-marker { display:none }
+#le-journal .td-grip summary::before { content:""; width:12px; height:18px; background:radial-gradient(circle,#94a49c 1.3px,transparent 1.5px) 0 0/6px 6px }
+#le-journal .td-grip .fw-moves { z-index:3; inset:0 100% auto auto; background:var(--paper); border-radius:12px; box-shadow:0 2px 12px #0002 }
+@container (max-width:480px) {
+  #le-journal .td-link.linked::after { display:none }
+  #le-journal .td-slots .le-field input[name^="title"] { padding-inline:2px; font-size:16px }
+  #le-journal .td-slots .td-link.linked { padding:0 6px; min-width:30px }
 }
+@media (max-width:480px) {
+  #le-journal .td-count i { width:14px }
+}
+@media (hover:hover) {
+  #le-journal .fw-slot:not(:hover,:focus-within) .td-link:not(.linked) { opacity:0 }
+}
+
 
 .le-story .le-timeline-photo { position:relative; min-width:0; align-self:start }
 .le-story .le-timeline-photo:only-child { grid-column:1/-1; width:calc(200% / 3) }
@@ -4568,7 +4580,7 @@ body {
 .lw[data-mode=all] .lw-scroll .lw-grid span {white-space:nowrap;width:max-content;justify-self:center;overflow:visible;line-height:14px}
 .lw[data-mode=all] .lw-scroll .lw-grid b:not(:first-child) {height:0;line-height:0;align-self:center}
 
-#le-journal .td-page .le-go[data-value^="fwEvening:"],
+#le-journal .td-page .le-go[data-value^="fwEvening:"] { font-size:15px; font-weight:600 }
 #le-journal .td-page .lc-rem-row > button.le-link { font-weight:400; font-size:14px; justify-content:flex-end; min-width:40px }
 #le-journal .yc-mode { display:flex; padding:3px; border-radius:12px; background:var(--shade) }
 #le-journal .yc-mode button { border:0; background:transparent; border-radius:9px; padding:7px 14px; color:inherit }
