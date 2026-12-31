@@ -865,13 +865,21 @@
     cover(browser?'Life areas':'Life Areas', totals(allByYear()) + ' in ' + state.year)
     return `<div class="le-split le-headrow"><div><h2>What you recorded</h2>${!browser ? '<div class="le-row">'+dashboardLink()+'</div>' : ''}<p class="le-mini">Each memory counts in every area you tagged.</p></div></div>
       <div class="le-stats"><strong>Life area</strong>
-        <label>Month<span class="le-picker"><span>${names[Number(month) - 1]}</span>${I('down', 14)}${pick('areaMonth', choices, month, 'Month', m => names[Number(m) - 1], true)}</span></label>
+        ${choices.map(m => `<strong class="le-calendar-cell">${names[Number(m)-1].slice(0,3)}</strong>`).join('')}
+        <label class="le-single-month">Month<span class="le-picker"><span>${names[Number(month) - 1]}</span>${I('down', 14)}${pick('areaMonth', choices, month, 'Month', m => names[Number(m) - 1], true)}</span></label>
         <label>Year<span class="le-picker"><span>${esc(state.year)}</span>${I('down', 14)}${pick('year', years(), state.year, 'Year', undefined, true)}</span></label>
       ${rows.map(([i, name]) => {
         const list = allByYear().filter(x => x.tags.includes(i))
-        const count = list.filter(x => x.period === period).length
+        const counts = new Map()
+        for (const x of list) counts.set(x.period, (counts.get(x.period) || 0) + 1)
+        const count = counts.get(period) || 0
         return btn('area', `<span class="le-bubble le-area-icon" style="${badgePaint(i)}">${areaIcon(i, 20)}</span>${esc(name)}`, 'le-area-name', i) +
-          btn('monthArea', count, '', i, `aria-label="${esc(name)}, ${count} in ${period}"`) +
+          choices.map(m => {
+            const n = counts.get(state.year + '-' + m) || 0
+            return btn('monthArea', n || '–', 'le-calendar-cell' + (n ? '' : ' le-zero'), i + ':' + m,
+              `aria-label="${esc(name)}, ${n} in ${names[Number(m)-1]} ${state.year}"`)
+          }).join('') +
+          btn('monthArea', count, 'le-single-month', i, `aria-label="${esc(name)}, ${count} in ${period}"`) +
           btn('area', list.length, '', i, `aria-label="${esc(name)}, ${list.length} in ${state.year}"`)
       }).join('')}</div><div class="le-more">${link('compare', 'Compare years')}</div>`
   }
@@ -7707,8 +7715,8 @@ ${esc(earlier)}</textarea></label>
           change('new', state.view === 'area' ? state.ref : value)
           break
         case 'monthArea': {
-          const month = $('#le-areaMonth').value
-          change('area', value, 'areas')
+          const [area, month = $('#le-areaMonth').value] = value.split(':')
+          change('area', area, 'areas')
           state.areaMonth = month
           break
         }
