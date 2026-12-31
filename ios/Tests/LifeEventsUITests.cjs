@@ -10867,3 +10867,25 @@ for(const phone of [true,false]) test('Chart links dated events and journal entr
   await click('save')
   assert.equal(data().events[0].showOnLifeChart,false)
 })
+
+for(const phone of [true,false]) test('business timeline shares scheduled weeks and checks '+phone,async t=>{
+  const {click,select,remote,data,bridge}=await screen(t,phone)
+  const id='cycle-'+'a'.repeat(32),title='Close 6 deals in Q2 (1 in Apr, 2 in May, 3 in Jun)'
+  await remote(d=>{d.twelveWeekPlans={[id]:{id,start:balanceDate(14),goals:[
+    {id:'g',goalType:'Business',title,tactics:[{id:'a',title:'Example <task>',frequency:'weekly',weeks:[1,3],completedWeeks:[1]}]}
+  ]}}})
+  await openDashboardTools(click)
+  await click('vision','statement')
+  await click('twelveWeekPlan')
+  assert.equal(select('.tg-head').querySelectorAll('i').length,6)
+  assert.equal(select('.tg-grid').querySelectorAll('.tg-slot.first.last').length,2)
+  assert.equal(select('.tg-name').textContent,'1Example <task>')
+  await click('twView','g:List')
+  assert.equal(select('.tw-goal h3').textContent,title)
+  await click('twView','g:This Week')
+  assert.equal(bridge.pushes.length,0)
+  await click('twCheck','3:a')
+  await click('twView','g:Timeline')
+  assert.equal(select('.tg-grid').querySelectorAll('[aria-pressed=true]').length,2)
+  assert.equal(data().twelveWeekPlans[id].goals[0].title,title)
+})

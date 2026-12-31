@@ -4888,3 +4888,63 @@ body {
 
 .lw-dialog form :is(input,select) {display:block;width:100%;box-sizing:border-box;font:inherit;padding:8px}
 .lw-dialog .remove {margin-right:auto;color:#ba3030}
+
+/* Business goals share the weekly scorecard's completion history. */
+#le-journal .tw-plan:has(.tg) { max-width:1220px }
+#le-journal .tg {
+  --blue:light-dark(#4167af,#a8c6ff);
+  --orange:#EB650C;
+  min-width:0; container-type:inline-size;
+  & > .le-split { flex-wrap:wrap; gap:8px; margin-bottom:12px }
+  & .tg-tabs { display:flex; padding:3px; background:var(--soft); border-radius:24px }
+  & .tg-tabs button { background:none; color:var(--body); border:none; border-radius:22px; padding:8px 12px; font:600 14px var(--sans); min-height:38px }
+  & .tg-tabs button[aria-pressed=true] { background:var(--paper); color:var(--blue) }
+  & .tg-tabs button:disabled { opacity:.45 }
+  & .tg-card { border:1px solid var(--edge); border-radius:18px; overflow:hidden; background:var(--paper) }
+  & .tg-scroll { overflow-x:auto }
+  & .tg-grid { min-width:800px; font:500 14px/1.4 var(--sans); color:var(--body) }
+  & .tg-head, & .tg-line { display:grid; grid-template-columns:37% repeat(12,minmax(0,1fr)); align-items:center }
+  & .tg-head { background:#192f4d; color:#d4e2f8; padding-block:22px; grid-template-columns:37% repeat(3,1fr) }
+  & .tg-head > div { padding:0 18px }
+  & .tg-head > div + div { border-left:1px solid #425773 }
+  & .tg-head > b { grid-column:1/-1; padding-inline:18px; white-space:pre-wrap }
+  & .tg-head b { display:block; color:white; font:700 20px Georgia,serif; overflow-wrap:anywhere }
+  & .tg-head > div:first-child b { margin:10px 0; font-size:clamp(23px,3cqw,34px) }
+  & .tg-head strong { color:#ffd1a7; font-size:12px; letter-spacing:.07em }
+  & .tg-head em { color:white; font:700 26px var(--sans) }
+  & .tg-head span { display:flex; gap:5px; margin-top:6px }
+  & .tg-head i { background:#ffb571; width:20%; height:6px; border-radius:5px }
+  & .tg-line { min-height:56px; border-bottom:1px solid var(--edge); text-align:center; font-weight:600 }
+  & .tg-line > :first-child { text-align:left; padding:10px 14px }
+  & .tg-line > b { font:700 20px Georgia,serif; color:var(--ink) }
+  & .tg-line > :is(:nth-child(2),:nth-child(6),:nth-child(10)) { box-shadow:-1px 0 var(--edge) }
+  & .tg-line > [aria-current] { color:var(--orange); text-decoration:underline; text-underline-offset:5px }
+  & .tg-name, & .tg-check { background:none; color:var(--ink); font:500 15px/1.4 var(--sans); border:none; display:flex; align-items:center; gap:10px; overflow-wrap:anywhere }
+  & .tg-name:hover { text-decoration:underline }
+  & .tg-name small { background:var(--soft); color:var(--blue); border-radius:50%; flex:none; width:24px; line-height:24px; text-align:center }
+  & .tg-empty { color:var(--edge); font-size:24px }
+  & .tg-slot { background:var(--orange) }
+  & .tg-slot.single { background:#4167af }
+  & .tg-slot.first { border-radius:18px 0 0 18px; margin-left:4px }
+  & .tg-slot.last { border-top-right-radius:18px; border-bottom-right-radius:18px; margin-right:4px }
+  & .tg-check { padding:0; min-width:0; text-align:left }
+  & .tg-slot .tg-check { justify-content:center; width:100%; height:34px }
+  & .tg-check span { flex:none; border-radius:50%; width:17px; line-height:17px; height:17px; text-align:center; font-weight:bold; background:white; color:#192f4d }
+  & .tw-row .tg-check { grid-column:1; grid-row:1 }
+  & .tw-row .tg-check span { outline:2px solid var(--blue) }
+  & .tg-foot { display:flex; align-items:center; flex-wrap:wrap; gap:4px 20px; padding:10px 16px; color:var(--body); font:500 14px var(--sans) }
+  & .tg-foot span:first-of-type { margin-left:auto }
+  & .tg-foot span:before { content:''; display:inline-block; background:#4167af; width:20px; height:9px; border-radius:6px; margin-right:6px }
+  & .tg-foot span + span:before { background:var(--orange) }
+}
+@container (max-width:680px) {
+  #le-journal .tg .tg-grid { min-width:700px }
+  #le-journal .tg .tg-line, #le-journal .tg .tg-head { grid-template-columns:140px repeat(12,1fr) }
+  #le-journal .tg .tg-head > div:not(:first-child) { grid-column:span 4 }
+  #le-journal .tg .tg-line > :first-child, #le-journal .tg .tg-head > div:first-child {
+    position:sticky; left:0; background:var(--paper); padding:10px; font-size:13px; align-self:stretch; box-shadow:1px 0 var(--edge)
+  }
+  #le-journal .tg .tg-head > div:first-child { background:#192f4d }
+  #le-journal .tg .tg-name small { display:none }
+  #le-journal .tg .tg-foot span:first-of-type { margin-left:0 }
+}

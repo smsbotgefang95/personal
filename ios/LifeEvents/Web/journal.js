@@ -3000,15 +3000,64 @@
     return '<div class="wr-status" role="status">'+
       (draft?(weeklyTimers.has(key)||weeklySaving.has(key)?'Saving…':weeklyRetry()):saved?'Review saved':'')+'</div>'
   }
-  async function scoreCheck(id){
-    const {plan,week,tasks}=state.score
+  async function scoreCheck(id,score=state.score){
+    const {plan,week,tasks}=score
     const tactic=tasks.find(t=>t.id===id)
     if(!tactic||saving)return
     const offset=scroller.scrollTop, screen=state
     if(!await savePlanEdit({type:'tacticCheck',id:plan.id,start:plan.start,week,tactic:id,title:tactic.title,
       done:!tactic.completedWeeks?.includes(week)}) || state!==screen)return
     render(offset)
-    Array.from(main.querySelectorAll('[data-do=scoreCheck]')).find(b=>b.dataset.value===id)?.focus({preventScroll:true})
+    const target=score===screen.score?id:week+':'+id
+    Array.from(main.querySelectorAll('[data-do=scoreCheck],[data-do=twCheck]')).find(b=>b.dataset.value===target)?.focus({preventScroll:true})
+  }
+  function businessHeader(g) {
+    // Derive targets only from an explicit, internally consistent quarterly breakdown.
+    const match=g.title.trim().match(/^(Close (\d+) deals) in (Q[1-4])\s*\((\d+) in ([a-z]+),\s*(\d+) in ([a-z]+),\s*(\d+) in ([a-z]+)\)$/i)
+    const months='January February March April May June July August September October November December'.split(' ')
+    if(match){
+      const names=months.slice((Number(match[3][1])-1)*3,Number(match[3][1])*3)
+      const counts=[+match[4],+match[6],+match[8]]
+      if(counts.reduce((a,b)=>a+b)===+match[2] && names.every((name,i)=>
+        [name,name.slice(0,3)].includes(match[5+i*2]))) {
+        return '<div class="tg-head"><div><strong>'+match[3]+' / BUSINESS GOAL</strong><b>'+match[1]+'</b>Monthly closing targets</div>'+
+          names.map((name,i)=>'<div><b>'+name+'</b><em>'+counts[i]+'</em> '+(counts[i]===1?'deal':'deals')+
+            '<span>'+(counts[i]<=10?'<i></i>'.repeat(counts[i]):'')+'</span></div>').join('')+'</div>'
+      }
+    }
+    return '<div class="tg-head"><b>'+esc(g.title)+'</b></div>'
+  }
+  function businessPlan(g,week,rows,action) {
+    const mode=state.businessViews?.[g.id]||'Timeline'
+    const tabs=['Timeline','List','This Week'].map(name=>btn('twView',name,'',g.id+':'+name,
+      'aria-pressed="'+(name===mode)+'"'+(name==='This Week'&&!weekNumbers.includes(week)?' disabled':''))).join('')
+    const top='<section class="tw-goal tg"'+goalAccent(g)+'><div class="le-split"><h2>Business Goal</h2><div class="tg-tabs">'+tabs+'</div></div>'
+    if(mode!=='Timeline'){
+      const list=mode==='List'?rows:g.tactics.filter(t=>t.weeks.includes(week)).map(t=>
+        '<div class="tw-row">'+check(t,week,esc(t.title))+'<small>'+tacticSchedule(t)+'</small>'+
+          action('twTactic','Edit',g.id+':'+t.id)+'</div>').join('')
+      return top+'<div class="le-look"><h3>'+esc(g.title)+'</h3>'+action('twGoal','Edit',g.id)+
+        '<h4>'+(mode==='List'?'Tactics':'Week '+week)+'</h4>'+(list||'No tactics scheduled.')+
+        action('twTactic','+ Add tactic',g.id)+'</div></section>'
+    }
+    function check(t,n,label=''){
+      const done=!!t.completedWeeks?.includes(n)
+      const hint=esc(t.title+' · Week '+n+' · '+tacticSchedule(t))
+      return btn('twCheck','<span>'+(done?'✓':'')+'</span>'+label,'tg-check',n+':'+t.id,
+        'aria-pressed="'+done+'" aria-label="'+hint+'" title="'+hint+'"')
+    }
+    const counts=weekNumbers.map(n=>g.tactics.filter(t=>t.weeks.includes(n)).length)
+    const last=counts.findLastIndex(Boolean)+1
+    const grid=g.tactics.map((t,i)=>'<div class="tg-line">'+btn('twTactic','<small>'+(i+1)+'</small>'+esc(t.title),'tg-name',g.id+':'+t.id)+
+      weekNumbers.map(n=>t.weeks.includes(n)?
+        '<div class="tg-slot '+(t.frequency==='once'?'single':'repeat')+(!t.weeks.includes(n-1)?' first':'')+(!t.weeks.includes(n+1)?' last':'')+'">'+check(t,n)+'</div>':
+        '<div class="tg-empty">·</div>').join('')+'</div>').join('')
+    return top+'<div class="tg-card"><div class="tg-scroll" tabindex="0" aria-label="12-week plan">'+
+      '<div class="tg-grid">'+businessHeader(g)+'<div class="tg-line"><b>12-week plan</b>'+
+      weekNumbers.map(n=>'<div'+(week===n?' aria-current="date"':'')+'>W'+n+'</div>').join('')+'</div>'+grid+
+      '<div class="tg-line"><strong>Scheduled tactics per week</strong>'+counts.map(c=>'<div>'+c+'</div>').join('')+'</div></div></div>'+
+      '<div class="tg-foot">'+action('twTactic','+ Add tactic',g.id)+action('twGoal','Edit goal',g.id)+
+      '<span>One-time</span><span>Weekly</span>'+(last<11?'Weeks '+(last+1)+'–12 are open':'')+'</div></div></section>'
   }
   function twelveWeekPlan() {
     const list=cycles(),now=today(),edit=state.cycleEdit
@@ -3035,6 +3084,7 @@
           lines.map(line=>'<li>'+esc(line)+'</li>').join('')+'</ol><small>'+tacticSchedule(t)+'</small>'+
           action('twTactic','Edit',g.id+':'+t.id)+'</div>'
       }).join('')
+      if(!edit && g.goalType==='Business')return businessPlan(g,cycleWeek(plan,now),rows,action)
       return '<section class="tw-goal"'+goalAccent(g)+'><div class="le-split"><h2>'+cycleGoalLabel(g)+'</h2>'+action('twGoal','Edit',g.id)+'</div><div class="le-look">'+
         (editing && edit.kind==='goal'?cycleForm():'<h3>'+esc(g.title)+'</h3>')+
         '<h4>Tactics</h4>'+rows+(editing && edit.tactic && edit.add?cycleForm():action('twTactic','+ Add tactic',g.id))+'</div></section>'
@@ -7700,6 +7750,15 @@ ${esc(earlier)}</textarea></label>
         case 'goalSave': return state.editVision?saveVision():saveGoal()
         case 'twDates': case 'twNext': case 'twSelect': case 'twGoal': case 'twTactic':
           return startCycleEdit(action,value)
+        case 'twView': {
+          const [id,mode]=value.split(':')
+          state.businessViews={...state.businessViews,[id]:mode}
+          return render(scroller.scrollTop)
+        }
+        case 'twCheck': {
+          const [n,id]=value.split(':'),week=Number(n),plan=state.cycle
+          return scoreCheck(id,{plan,week,tasks:plan.goals.flatMap(g=>g.tactics).filter(t=>t.weeks.includes(week))})
+        }
         case 'twSave': return saveCycle()
         case 'twDelete': {
           const current=state
