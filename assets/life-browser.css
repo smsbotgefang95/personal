@@ -134,10 +134,10 @@ body [hidden],
 .web-pad h1,
 #web-conflict h2 {
   font:
-    600 26px/1.16 system-ui, sans-serif;
+    600 26px/1.16 Baskerville, Georgia, "Songti SC", "Life Song", serif; letter-spacing:-.45px;
   margin: 0;
 }
-#web-conflict h2 { font-size:20px }
+#web-conflict h2 { font-size:24px }
 .web-pad p,
 #web-conflict p {
   color: var(--web-sub);
