@@ -10116,8 +10116,8 @@ window.LifeAssessment = (() => {
 
   // One sector per area. Unrated areas never get a zero-radius score.
   const scoreColor = v => !Number.isFinite(v) ? 'var(--body)' :
-    v < 4 ? 'var(--la-low)' : v < 8 ? 'var(--la-mid)' : 'var(--status-green)'
-  const wheelArea = v => v < 4 ? 'Love' : v < 8 ? 'Financial' : 'Health'
+    window.lifeAreaColor?.(scoreArea(v)) || (v < 4 ? 'var(--la-low)' : v < 8 ? 'var(--la-mid)' : 'var(--status-green)')
+  const scoreArea = v => v < 4 ? 'Love' : v < 8 ? 'Financial' : 'Health'
   function wheel(r,previous) {
     const radius = 32.6
     const point = (i,d) => {
@@ -10144,10 +10144,10 @@ window.LifeAssessment = (() => {
       const change = previous ? comparison(v,previous.scores[id]) : ''
       return `<g class="la-slice"${window.lifeAreaAccent?.(journal)||''} tabindex="0" role="button" aria-label="${esc(name)}, ${score(v)}${change}">
         <path d="${arc(radius)}" fill="var(--soft)"/>
-        ${scored(v)&&v>0?`<path d="${arc(radius*v/10)}"${window.lifeAreaAccent?.(wheelArea(v))||''} fill="var(--area-accent, var(--body))"/>`:''}
+        ${scored(v)&&v>0?`<path d="${arc(radius*v/10)}"${window.lifeAreaAccent?.(scoreArea(v))||''} fill="var(--area-accent, var(--body))"/>`:''}
         <g class="la-tip" transform="translate(${markX} ${markY})" aria-hidden="true">
-          <rect x="-6.4" y="-2.55" width="12.8" height="5.1" rx="2.55" fill="var(--area-ink,var(--body))"/>
-          <text text-anchor="middle" dy=".35em" font-size="3.3" font-weight="400" fill="var(--paper)">${scored(v)?v+' / 10':'N/A'}</text>
+          <rect x="-6.4" y="-2.55" width="12.8" height="5.1" rx="2.55" fill="var(--paper)" stroke="var(--area-ink,var(--body))" stroke-width=".2"/>
+          <text text-anchor="middle" dy=".35em" font-size="3.3" font-weight="650" fill="${scoreColor(v)}">${scored(v)?v+' / 10':'N/A'}</text>
         </g></g>`
     }).join('')
     const rings = [2,4,6,8,10].map(n=>`<circle cx="50" cy="50" r="${radius*n/10}"/>`).join('')
@@ -11293,6 +11293,7 @@ window.CompassFlow = (() => {
     return paint ? ' data-area-accent style="--area-accent:'+paint[0]+';--area-ink:light-dark('+paint[1]+','+paint[2]+');--area-text:light-dark('+paint[0]+','+paint[2]+')"' : ''
   }
   window.lifeAreaAccent = areaAccent
+  window.lifeAreaColor = name => areaArt.get(name)?.[0]
   window.lifeAreaIcon = name => areaArt.has(name) ? areaSymbol(areaArt.get(name), 17) : ''
   const areaLabel = name => areaArt.has(name)
     ? `<span class="area-name"${areaAccent(name)}>${esc(name)}</span>` : esc(name)
