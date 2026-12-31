@@ -219,3 +219,12 @@
   .la-review .la-picks {grid-template-columns:minmax(0,1fr)}
   #le-journal .la-review .la-select {grid-template-columns:minmax(0,1fr)!important;gap:6px}
 }
+
+.la-dimensions .la-edit-row {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:start;
+  gap:10px;
+}
+.la-edit-row > button {margin-top:2px}
+.la-edit-row .la-detail-name {overflow-wrap:anywhere}

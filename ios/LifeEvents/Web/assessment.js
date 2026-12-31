@@ -285,10 +285,10 @@ window.LifeAssessment = (() => {
   }
   const metric = (name,value,suffix="") => `<div><small>${esc(name)}</small><b style="color:${scoreColor(Number(value))}">${esc(value)}${suffix}</b></div>`
   const dimensionScores=(r,a)=>(r.dimensions[a.id]||[]).filter((_,i)=>a.dims[i])
-  function dimensionDetails(r) {
-    return `<section class="la-dimensions"><h3>Dimension details</h3>${applicable(r).map(a=>{
+  function dimensionDetails(r,edit) {
+    return `<section class="la-dimensions"><h3>Dimension details</h3>${applicable(r).map((a,i)=>{
       const k = a.id, value = r.scores[k], mean = avg(dimensionScores(r,a))
-      return `<details class="la-key">
+      const details=`<details class="la-key">
         <summary style="--rating:${scoreColor(value)}">
           <span class="la-detail-name">${window.lifeAreaIcon?.(a.journal) || ''}${areaName(a)}</span>
           <span class="la-meter" aria-hidden="true"><span style="width:${value*10}%"></span></span>
@@ -302,9 +302,10 @@ window.LifeAssessment = (() => {
         </dl>
         ${a.dims.map((d,i)=>!d?'':`<div class="la-line"><span>${d.name} <span lang="zh-Hans">${d.zh}</span></span><span class="la-detail-score" style="color:${scoreColor(r.dimensions[k][i])}">${score(r.dimensions[k][i])}</span></div>`).join('')}
       </details>`
+      return edit ? `<div class="la-edit-row">${details}<button type="button" class="le-ghost" data-la="edit:${i+2}" aria-label="Edit ${esc(a.name)} dimensions">Edit</button></div>` : details
     }).join('')}</section>`
   }
-  function summary(r,previous,ratingsOnly=false) {
+  function summary(r,previous,ratingsOnly=false,steps) {
     const values=applicable(r).flatMap(a=>dimensionScores(r,a))
     const insights = []
     const ranked = applicable(r).sort((a,b)=>r.scores[b.id]-r.scores[a.id])
@@ -326,10 +327,12 @@ window.LifeAssessment = (() => {
     return `<div class="la-metrics">${metric('Overall',r.overall,' / 10')}${metric('Area average',avg(Object.values(r.scores)))}
        ${full(r)?metric('Dimension avg.',avg(values)):''}</div>`+
       note('Your own satisfaction ratings stand alone. Averages exclude N/A.')+
+      (steps?`<div class="la-nav">${btn('edit:0','Edit overall score')}${btn('edit:1','Edit area scores')}</div>`:'')+
       '<h3>Life wheel</h3>'+
       wheel(r,previous)+
       (insights.length?'<div class="la-insights">'+insights.map(note).join('')+'</div>':'')+
-      (full(r)?dimensionDetails(r):'')+
+      (full(r)?dimensionDetails(r,steps):'')+
+      (steps && full(r)?`<div class="la-nav">${steps.map((step,i)=>['Assessment results','Annual review','Quarterly priorities'].includes(step.name)?btn('edit:'+i,(step.name==='Assessment results'?'View ':'Edit ')+step.name.toLowerCase()):'').join('')}</div>`:'')+
       (!ratingsOnly && r.priorities.length?'<h3>Quarterly priorities</h3>'+'<p class="la-note">'+r.priorities.map(k=>areaName(areas.find(a=>a.id===k))).join(', ')+'</p>':'')+
       (ratingsOnly?['direction','giving']:Object.keys(prompts)).filter(k=>r[k]?.trim()).map(k=>`<div class="la-answer-text"><strong>${prompts[k][0]}</strong><p>${esc(r[k])}</p></div>`).join('')
   }
@@ -384,7 +387,7 @@ window.LifeAssessment = (() => {
       if(r.level==='Deep') result.push({name:'Annual review',draw:()=>title('A year ahead')+reference()+['vision','goals'].map(k=>comment(r,k)).join('')})
       result.push({name:'Quarterly priorities',draw:()=>prioritiesPage(r,reference)})
     }
-    result.push({name:'Review',draw:()=>title('Review before saving',human(r.date))+summary(snapshot(r))})
+    result.push({name:'Review',draw:()=>title('Review before saving',human(r.date))+summary(snapshot(r),null,false,result)})
     return result
   }
   function mount(root,opts) {
@@ -420,12 +423,10 @@ window.LifeAssessment = (() => {
       const resultsIndex=steps.findIndex(s=>s.name==='Assessment results')
       if(r.step>=resultsIndex && r.revising==='ratings') delete r.revising
       const last=r.step===steps.length-1
-      const jump=last?`<label class="le-field">Edit a section
-        <select name="jump">${steps.map((s,i)=>`<option value="${i}" ${i===r.step?'selected':''}>${esc(s.name)}</option>`).join('')}</select></label>`:''
       const status=full(r)&&r.step<2?step.name:'Step '+(r.step+1)+' of '+steps.length
       return `<div class="la-bar">${tag(r.level+' · '+status)}${btn('pause','Save for later')}</div>
         <progress aria-label="Assessment progress" max="${full(r)&&r.step<2?steps.length+areas.length-applicable(r).length:steps.length}" value="${r.step+1}"></progress>
-        ${jump}${step.draw()}
+        ${step.draw()}
         ${nav(r.step?btn('back','Back'):'',r.revising==='ratings'?btn('results','Return to results'):r.revising&&!last?btn('review','Return to review'):'',last?btn('save','Save assessment',true):btn('next',step.next||'Next',true))}`
     }
     function result() {
@@ -471,10 +472,6 @@ window.LifeAssessment = (() => {
       const [field,k,i]=el.name.split(':')
       const value=el.value
       error('')
-      if(field==='jump') {
-        r.revising=true
-        return move(Number(value))
-      }
       if(field==='priorities'){
         if(el.checked && r.priorities.length>=3) {
           el.checked=false
@@ -552,6 +549,10 @@ window.LifeAssessment = (() => {
         render(false)
         find(showRatings?'[data-la="rating:0"]':'[data-la="edit-ratings"]')?.focus()
         return
+      }
+      if(action==='edit') {
+        r.revising=true
+        return move(Number(arg))
       }
       if(action==='rating') {
         r.revising='ratings'

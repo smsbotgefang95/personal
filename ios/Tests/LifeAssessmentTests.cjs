@@ -234,3 +234,19 @@ test('Saved zeros still render and count while unfinished zeros require a new ch
   assert.equal(openDraft(draft).split('Choose (previously 0)').length-1,2)
   assert.equal(JSON.stringify(record),before)
 })
+
+test('Review opens an area directly and returns with the draft intact',async()=>{
+  const draft={...completedRatings(),step:17,hasResultsStep:true,goals:'Keep this'}
+  const root={querySelector:()=>null}
+  let saved
+  target.window.LifeAssessment.mount(root,{today:draft.date,draft,records:[],openId:'draft',onDraft:r=>{saved=r}})
+  assert.doesNotMatch(root.innerHTML,/name="jump"/)
+  const action=root.innerHTML.match(/data-la="(edit:\d+)" aria-label="Edit Career dimensions"/)[1]
+  const click=la=>root.onclick({target:{closest:s=>s===".la-slice"?null:({dataset:{la}})}})
+  await click(action)
+  assert.equal(areas[saved.step-2].id,'career')
+  assert.match(root.innerHTML,/Return to review/)
+  await click('review')
+  assert.match(root.innerHTML,/Review before saving/)
+  assert.equal(saved.goals,'Keep this')
+})
