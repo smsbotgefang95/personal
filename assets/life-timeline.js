@@ -9997,6 +9997,9 @@ window.LifeAssessment = (() => {
     giving:['Giving','To what extent am I able to use my financial resources to help others and contribute to causes I care about?'],
     vision:['Life vision','What do I want an ordinary day in my future life to look like?'],
     goals:['Annual goals','What would I like to accomplish over the next year?'],
+  }
+  const editorPrompts = {
+    ...prompts,
     preserve:['Preserve','What is going well in my life that I want to continue?'],
     improve:['Improve','What would I most like to improve over the next three months?'],
     release:['Release','What should I stop doing, simplify or let go of to make room for what matters?']
@@ -10030,7 +10033,7 @@ window.LifeAssessment = (() => {
     /^\d{4}-\d\d-\d\d$/.test(r.date) && Number.isFinite(Date.parse(r.date)) &&
     new Date(r.date).toISOString().slice(0,10)===r.date && Object.hasOwn(levels,r.level) &&
     ['scores','dimensions','alignment','priority','progress'].every(k=>r[k] && typeof r[k]==='object' && !Array.isArray(r[k])) &&
-    Array.isArray(r.priorities) && ['values', ...Object.keys(prompts)].every(k=> // Validate legacy answers too.
+    Array.isArray(r.priorities) && ['values', ...Object.keys(editorPrompts)].every(k=> // Validate legacy answers too.
       r[k]===undefined || (typeof r[k]==='string' && r[k].length<=1000))
   const valid = r => {
     if (!hasShape(r) || !scored(r.overall) || Object.keys(r.scores).length!==areas.length ||
@@ -10070,8 +10073,8 @@ window.LifeAssessment = (() => {
   const areaName = a => `<span class="area-name"${window.lifeAreaAccent?.(a.journal)||''}>${esc(a.name)}</span>`
   const label = (name,zh='') => '<strong>'+esc(name)+'</strong>'+(zh?' <span lang="zh-Hans">'+esc(zh)+'</span>':'')
   const comment = (r,key) => `<label class="le-field la-field">
-    <span>${label(prompts[key][0])} <small>Optional</small></span>
-    <span>${esc(prompts[key][1])}</span>
+    <span>${label(editorPrompts[key][0])} <small>Optional</small></span>
+    <span>${esc(editorPrompts[key][1])}</span>
     <textarea rows="2" maxlength="1000" name="${key}">${esc(r[key])}</textarea></label>`
   const select = (key, value, values, text, detail='') => {
     const option = (key,v) => `<option value="${key===null?'na':esc(key)}"${value===key?' selected':''}>${esc(v)}</option>`
@@ -10209,13 +10212,15 @@ window.LifeAssessment = (() => {
     }
     const focus = ranked.filter(a=>r.priority[a.id]==='High' && (ratingsOnly || !r.priorities.includes(a.id)))
     if(focus.length) insights.push((ratingsOnly?'High priority — ':'High priority outside your current focus — ')+focus.map(a=>a.name).join(', ')+'.')
+    // Omit annual goals only from the rendered summary, preserving the saved answer.
+    r = {...r, goals: undefined}
     return `<div class="la-metrics">${metric('Overall',r.overall,' / 10')}${metric('Area average',avg(Object.values(r.scores)))}
        ${full(r)?metric('Dimension avg.',avg(values)):''}</div>`+
       note('Your own satisfaction ratings stand alone. Averages exclude N/A.')+
       (steps?`<div class="la-nav">${btn('edit:0','Edit overall score')}${btn('edit:1','Edit area scores')}</div>`:'')+
       '<h3>Life wheel</h3>'+
       wheel(r,previous)+
-      (insights.length?'<div class="la-insights">'+insights.map(note).join('')+'</div>':'')+
+      (ratingsOnly && insights.length?'<div class="la-insights">'+insights.map(note).join('')+'</div>':'')+
       (full(r)?dimensionDetails(r,steps):'')+
       (steps && full(r)?`<div class="la-nav">${steps.map((step,i)=>['Assessment results','Annual review','Quarterly priorities'].includes(step.name)?btn('edit:'+i,(step.name==='Assessment results'?'View ':'Edit ')+step.name.toLowerCase()):'').join('')}</div>`:'')+
       (!ratingsOnly && r.priorities.length?'<h3>Quarterly priorities</h3>'+'<p class="la-note">'+r.priorities.map(k=>areaName(areas.find(a=>a.id===k))).join(', ')+'</p>':'')+
@@ -10372,7 +10377,7 @@ window.LifeAssessment = (() => {
         else if(n==='') delete r[field][k]
         else r[field][k]=n
       } else if(field==='progress'||field==='priority') r[field][k]=value
-      else if(Object.hasOwn(prompts,field)) r[field]=value.slice(0,1000)
+      else if(Object.hasOwn(editorPrompts,field)) r[field]=value.slice(0,1000)
       else return
       remember()
     }
