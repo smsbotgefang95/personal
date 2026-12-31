@@ -4932,7 +4932,7 @@ body {
   & .tg-check { padding:0; min-width:0; text-align:left }
   & .tg-slot .tg-check { justify-content:center; width:100%; height:34px }
   & .tg-check span { flex:none; border-radius:50%; width:17px; line-height:17px; height:17px; text-align:center; font-weight:bold; background:white; color:#192f4d }
-  & .tw-row .tg-check { grid-column:1; grid-row:1 }
+  & .tw-row .tg-check { grid-column:1; grid-row:1; justify-content:flex-start }
   & .tw-row .tg-check span { outline:2px solid var(--blue) }
   & .tg-foot { display:flex; align-items:center; flex-wrap:wrap; gap:4px 20px; padding:10px 16px; color:var(--body); font:500 14px var(--sans) }
   & .tg-foot span:first-of-type { margin-left:auto }
