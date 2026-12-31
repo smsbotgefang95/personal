@@ -586,7 +586,7 @@ window.LifeLegacy=function({learningAreas=[],adjacentReview,reviewPeriod,rhythms
     if(memory)return link('read','Linked memory · '+memory.date,memory.id)
     const m=newMemory(x)
     if(!m)return ''
-    if(state.preview)return box('Preview new memory',[m.title,m.date,m.area,m.notes].filter(Boolean).map(note).join('')+
+    if(state.preview)return box('Preview new memory',[m.title,m.date].filter(Boolean).map(note).join('')+window.lifeAreaLabel(m.area||'')+(m.notes?note(m.notes):'')+
       row(button('lsCreate','Create linked memory',id)+button('lsCancel','Cancel')))
     const related=x.refs.map(k=>k.startsWith('dream:')?data.dreams?.[k.slice(6)]:
       k.startsWith('shared:')?data.relationships?.[k.slice(7)]:null).filter(Boolean)

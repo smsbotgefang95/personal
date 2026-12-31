@@ -222,7 +222,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     const x=db[id]
     if(!mayCreate(x))return wrap(note('Return to your dream to review its links.'))
     const m=memoryFields(x)
-    return wrap(box(m.title,[m.date,m.area,m.people,m.notes,m.lesson].filter(Boolean).map(note).join(''))+
+    return wrap(box(m.title,note(m.date)+window.lifeAreaLabel(m.area||'')+[m.people,m.notes,m.lesson].filter(Boolean).map(note).join(''))+
       note('This creates one life event. Future edits to your dream will not change this memory.')+row(button('drCreate','Create linked memory',id,true)+button('back','Cancel')))
   }
   const finishedOn=x=>x.experienced||x.history.findLast(h=>h.stage==='Experienced')?.date||x.history.at(-1)?.date||x.updated
@@ -356,7 +356,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
   function choices(q=''){
     const index=sources(), refs=state.work.refs, selected=new Set(refs)
     const matches=[...index].filter(([k,s])=>!selected.has(k)&&(s.group===state.group||(state.group==='Memories and journal'&&k.startsWith('m:')))&&s.name.toLowerCase().includes(q.trim().toLowerCase()))
-    const option=(k,name,on)=>'<label class="fw-choice"><input type="checkbox" name="drLink" value="'+esc(k)+'" '+(on?'checked':'')+'>'+esc(name)+'</label>'
+    const option=(k,name,on)=>'<label class="fw-choice"><input type="checkbox" name="drLink" value="'+esc(k)+'" '+(on?'checked':'')+'>'+(k.startsWith('a:')?window.lifeAreaLabel(name):esc(name))+'</label>'
     return refs.map(k=>option(k,index.get(k)?.name||'Unavailable link',true)).join('')+
       matches.slice(0,state.limit||15).map(([k,s])=>option(k,s.name,false)).join('')+
       (matches.length>(state.limit||15)?button('drMore','More results'):'')+(!matches.length?note('No more matching links.'):'')

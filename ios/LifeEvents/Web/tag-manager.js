@@ -385,7 +385,7 @@ function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEn
           ${preview.deletion.untagged ? '<p>'+preview.deletion.untagged+(preview.deletion.untagged===1?' entry':' entries')+(undo?' will regain tags.':' will become untagged. Add a tag the next time you edit them.')+'</p>' : ''}
           ${preview.deletion.links.length ? '<p>Parent links to '+(undo?'restore':'remove')+' · '+preview.deletion.links.map(esc).join(', ')+'</p>' : ''}</div>` : ''}
         ${preview.mergeInfo ? `<div class="le-block"><strong>${undo?'Merged tag being undone':'Merged tag'}</strong>
-          <p>Life Area · ${esc(preview.mergeInfo.area)}</p><p>Parents · ${esc(preview.mergeInfo.parents)}</p>
+          <p>Life Area · ${window.lifeAreaLabel(preview.mergeInfo.area)}</p><p>Parents · ${esc(preview.mergeInfo.parents)}</p>
           <p>Children · ${esc(preview.mergeInfo.children)}</p>
           ${preview.mergeInfo.internal?'<p>Links between merged tags collapse into the same tag.</p>':''}
           <p>Each journal entry stays separate. Hidden and archived entries stay unchanged.</p></div>` : ''}
@@ -433,7 +433,7 @@ function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEn
           <p>Children · ${children(list,source).map(n=>'#'+esc(n)).join(', ') || 'None'}</p>
           <div class="le-row">${btn('tmParents','Edit parents','le-ghost')}${btn('tmChildren','Edit children','le-ghost')}</div></section>
         <div class="le-block">${resolveTagAreas(window.relationshipCatalog(replica.view.data)).inherited.has(key(source))
-          ? '<p>Life Area · '+esc(entry.area)+' · Inherited from parent tags. Edit the parent area or change the links.</p>'
+          ? '<p>Life Area · '+window.lifeAreaLabel(entry.area)+' · Inherited from parent tags. Edit the parent area or change the links.</p>'
           : areaPicker()+btn('tmSave','Preview area change','le-go')}</div>
         ${entry.count ? btn('tmConvert','Convert to People','le-ghost') : ''}
         <label>Rename or merge into<input id="tm-name" maxlength="100" value="${esc(target)}"
@@ -510,7 +510,7 @@ function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEn
             <path d="M2 5V4Q2 2 4 2H8L10 4H16Q18 4 18 6V14Q18 16 16 16H4Q2 16 2 14Z M2 7H18"/>
           </svg><span><span class="tm-sr">Parent tags: </span>${t.parents.map(esc).join(', ')}</span></small>` : ''
         const caption = `<span class="tm-caption"><b><span>#</span>${esc(t.name)}</b>${t.isParent?'<small>Parent tag</small>':''}${parents}</span>
-          <span class="tm-area">${esc(t.area || 'Unassigned')}</span>`
+          <span class="tm-area"${window.lifeAreaAccent?.(t.area)||''}>${esc(t.area || 'Unassigned')}</span>`
         if (!group || t.managedRelationship) return btn('tmSelect',caption+'<strong>'+t.count+' ›</strong>','tm-item',t.name,attrs)
         return `<label class="tm-item" data-value="${esc(t.name)}" ${attrs}><input type="checkbox" data-tag-choice ${group.ids.has(key(t.name))?'checked':''}>${caption}<strong>${t.count}</strong></label>`
       }).join('')}</div>`)

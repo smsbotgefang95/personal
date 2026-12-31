@@ -90,9 +90,12 @@
   // End Life Area artwork
   function areaAccent(name) {
     const paint = areaArt.get(name)
-    return paint ? ' data-area-accent style="--area-accent:'+paint[0]+';--area-text:light-dark('+paint[0]+','+paint[2]+')"' : ''
+    return paint ? ' data-area-accent style="--area-accent:'+paint[0]+';--area-ink:light-dark('+paint[1]+','+paint[2]+');--area-text:light-dark('+paint[0]+','+paint[2]+')"' : ''
   }
   window.lifeAreaAccent = areaAccent
+  const areaLabel = name => areaArt.has(name)
+    ? `<span class="area-name"${areaAccent(name)}>${esc(name)}</span>` : esc(name)
+  window.lifeAreaLabel = areaLabel
   const paintKey = [...areaArt.values()]
   function areaPaint(i) {
     const known = areaArt.get(areas[i])
@@ -888,7 +891,7 @@
           (topic
             ? ' across ' + num(uniq(list.map((x) => x.date.slice(0, 4))).length, 'year')
             : ' in ' + (state.areaMonth ? monthLabel(state.year + '-' + state.areaMonth) : state.year))
-    cover(head, sub)
+    cover(view==='area'?'<h1>'+areaLabel(head)+'</h1>':head, sub, view==='area')
     return `<div class="le-length">${mode ? relationships().profile(ref) : ''}<div class="le-split le-headrow"><h2>${mode ? 'Shared memories' : topic ? 'Over the years' : 'Recorded memories'}${state.areaMonth ? ' · ' + monthLabel(state.year + '-' + state.areaMonth) : ''}</h2>${mode ? `<div class="lm-tools">${btn('rename', I('pen', 15) + 'Edit name', 'le-ghost', ref)}${btn('merge', I('merge', 15) + 'Merge people', 'le-ghost', ref)}</div>` : topic ? btn('compare', I('compare', 15) + 'Compare years', 'le-ghost', ref) : yearSelect()}</div>${mode?'<div class="le-row lc-area-links">'+workLinks('person:'+ref)+'</div>':!browser && view==='area'?areaTools(head):''}${list.length ? list.map((x) => compact(x, true)).join('') : `<div class="le-empty"><div class="le-mini">No memories recorded for ${esc(head)} in ${state.areaMonth ? monthLabel(state.year + '-' + state.areaMonth) : state.year}.</div>${link('new', 'Add a memory', view === 'area' ? ref : '')}</div>`}</div>`
   }
   const reviewKinds = ['Weekly', 'Monthly', 'Quarterly', 'Yearly']
@@ -966,7 +969,7 @@
       weeks.get(start).push(x)
     }
     const table = (label,rows) => `<table><thead><tr><th scope="col">${label}</th><th scope="col">Memories</th></tr></thead>
-      <tbody>${rows.map(([key,items]) => `<tr><th scope="row">${esc(key)}</th>
+      <tbody>${rows.map(([key,items]) => `<tr><th scope="row">${label==='Area'?areaLabel(key):esc(key)}</th>
         <td>${items.length}</td></tr>`).join('')}</tbody></table>`
     const byArea = orderAreas(mentions(list,x=>x.tags), ([i])=>areas[i]).map(([i])=>[areas[i],list.filter(x=>x.tags.includes(i))])
     return `<details class="le-revisit le-history"><summary>Memories by week and life area</summary>
@@ -983,8 +986,9 @@
     const legacy = legacyKey && reflections[legacyKey]
     const ranked = (names, isArea=false) => {
       const top = mentions(list, names).slice(0, 3)
-      return (isArea ? orderAreas(top, ([name])=>name) : top).map(([name,n]) => name + ' (' + n + ')').join(' · ') || '—'
+      return (isArea ? orderAreas(top, ([name])=>name) : top).map(([name,n]) => (isArea?areaLabel(name):esc(name)) + ' (' + n + ')').join(' · ') || '—'
     }
+    // Review statistics contain escaped label markup.
     const stats = {
       Memories: String(list.length),
       'Top areas': ranked(x => x.tags.map(i => areas[i]), true),
@@ -1011,7 +1015,7 @@
         <input type="date" id="le-other-date" value="${anchor}"></label>
       ${same ? '<p>Choose a different period.</p>' : `
         <table><thead><tr><th scope="col">Recorded</th>${pairs.map(s => `<th scope="col">${esc(s.period.label)}</th>`).join('')}</tr></thead>
-        <tbody>${Object.keys(current.stats).map(key => `<tr><th scope="row">${key}</th>${pairs.map(s => `<td>${esc(s.stats[key])}</td>`).join('')}</tr>`).join('')}</tbody></table>
+        <tbody>${Object.keys(current.stats).map(key => `<tr><th scope="row">${key}</th>${pairs.map(s => `<td>${s.stats[key]}</td>`).join('')}</tr>`).join('')}</tbody></table>
         <p class="le-mini">Counts show entries per tag. Periods may be incomplete.</p>
         <h3>Reflections over time</h3>
         <div class="le-review-pair">${pairs.map(s => `<section><strong>${esc(s.period.label)}</strong>
@@ -1156,7 +1160,7 @@
   function quarterGoals(q,live) {
     return `<p class="le-mini">Quarterly consistency uses complete tracking periods within the quarter while the goal and link were active. We skip partial periods, pauses and mid-period target changes. At least 80% met is On track, 50–79% Needs attention and under 50% At risk. Fewer than two periods means Building history. You decide when a goal is achieved.</p>`+
       q.objectives.map(g=>`<article><h4 class="area-heading"${areaAccent(g.area)}>${esc(g.title)}</h4>
-        <p class="le-mini">${esc([g.area,g.horizon,g.deadline,g.status].filter(Boolean).join(' · '))}</p>
+        <p class="le-mini">${[areaLabel(g.area),...[g.horizon,g.deadline,g.status].map(esc)].filter(Boolean).join(' · ')}</p>
         <strong>${esc(g.health)}</strong> · ${esc(g.consistency)}
         ${g.milestones.map(m=>`<p>${m.date?'✓ '+esc(m.date):'○'} · ${esc(m.text)}</p>`).join('')}
         ${g.support.map(key=>{
@@ -1246,7 +1250,7 @@
   function annualCard(year, notes) {
     const names = orderAreas(uniq(notes.flatMap(x => x.tags.map(i => areas[i]))))
     return btn('annual', `<span><span class="le-name">${esc(year)} Annual Review</span>
-      <span class="le-mini">${notes.length} yearly note${notes.length===1?'':'s'} · ${names.map(esc).join(' · ')}</span>
+      <span class="le-mini">${notes.length} yearly note${notes.length===1?'':'s'} · ${names.map(areaLabel).join(' · ')}</span>
       </span>${I('right',16)}`, 'le-compact', year)
   }
 
@@ -1279,7 +1283,7 @@
     const list = grouped.get(selected)
     const menu = [...grouped.keys()].map((name,i) => btn('annualArea',
       '<small>'+String(i+1).padStart(2,'0')+'</small>'+esc(name),'',name,
-      'aria-pressed="'+(selected===name)+'"')).join('')
+      'aria-pressed="'+(selected===name)+'"'+areaAccent(name))).join('')
     const rows = list.map((x,i) => {
       const key = 'annual-'+x.id
       const open = state.groups?.[key] ?? (i===0)
@@ -1290,7 +1294,7 @@
     }).join('')
     return `<section class="annual-review"><div class="annual-areas" role="group" aria-label="Life areas">${menu}</div>
       <div><h2>${esc(year)} Annual Review</h2>${annualStats(list)}
-      <div class="le-split"><h3>${esc(selected)} · ${list.length}</h3>
+      <div class="le-split"><h3>${areaLabel(selected)} · ${list.length}</h3>
       ${list.length>1?btn('annualToggle','Expand all','le-ghost'):''}</div>
       ${rows || '<p class="le-mini">No yearly notes in this area.</p>'}</div></section>`
   }
@@ -1323,7 +1327,7 @@
         ${disclosureRow('questions','Questions to explore','<div class="le-questions">'+
           reflectionQuestions(period,list).map(([label,q],i) => btn('begin', `<span><strong>${label}</strong>${Journal.periodPrompt(period.kind,label,q,esc)}</span>${I('pen')}`, 'le-question', String(i))).join('')+'</div>')}
         ${list.length ? disclosureRow('recorded','Recorded this period',`<section class="le-recap">
-          ${Object.entries(stats).slice(1).map(([key,v]) => `<p><strong>${key}</strong> · ${esc(v)}</p>`).join('')}
+          ${Object.entries(stats).slice(1).map(([key,v]) => `<p><strong>${key}</strong> · ${v}</p>`).join('')}
           <p class="le-mini">Area and people counts use tagged entries.</p>
           ${monthlyPatterns(period,list)}${reviewSources(list)}</section>`) : ''}
         ${saved.length || summary.legacy ? '<h3>Saved reflections</h3>' + reviewNotes(summary) : ''}
@@ -1353,7 +1357,7 @@
     const rank=(list,keys,min=1)=>{
       const rows=group(list,keys).filter(([,a])=>a.length>=min)
       .sort((a,b)=>b[1].length-a[1].length)
-      return (keys===areaNames ? orderAreas(rows,([name])=>name) : rows).map(([k,a])=>detail(esc(k),a)).join('')
+      return (keys===areaNames ? orderAreas(rows,([name])=>name) : rows).map(([k,a])=>detail(keys===areaNames?areaLabel(k):esc(k),a)).join('')
     }
     const areaNames=x=>x.tags.map(i=>areas[i])
     const normalize=s=>s.trim().toLowerCase().replace(/\s+/g,' ').replace(/[.!。]+$/,'')
@@ -1619,7 +1623,7 @@
       ' Only saved preferences sync with Life Compass. Time Tracker stays unchanged.</p>'+
       '<form id="tt-editor">'+state.names.map((name,i)=>{
         const old=prior.find(m=>(mapping?m.name:m.area)===name)
-        return '<article class="lc-box"><h3>'+esc(name)+'</h3>'+(mapping?
+        return '<article class="lc-box"><h3>'+(mapping?esc(name):areaLabel(name))+'</h3>'+(mapping?
           pick('Life area',state.options,old?.area)+pick('Time type',timeTypes,old?.type)+pick('Focus',timeFocus,old?.focus):
           '<label class="le-field">Planned hours<input inputmode="decimal" type="number" min="0" step="any" value="'+esc(old?.hours??'')+'"></label>')+'</article>'
       }).join('')+'</form>'+wellRow(wellBtn('ttSave','Done','',true)+wellBtn('back','Back')))
@@ -1859,7 +1863,7 @@
   function balanceAreaView() {
     const report = balanceData(state.days,state.anchor)
     state.asOf = today()
-    cover(state.ref,report.range)
+    cover('<h1>'+areaLabel(state.ref)+'</h1>',report.range,true)
     const row = report.rows.find(r => r.name === state.ref)
     if (!row) return '<p>This area is no longer visible.</p>'
     const period = (label,range,items,share) => `<section class="le-block">
@@ -2070,7 +2074,7 @@
       ${p.purpose ? `<p>${esc(p.purpose)}</p>` : ''}
       ${supportingGoals(id,p)}
       <div class="le-plan-count"><strong>${count} / ${p.target}</strong> done</div>
-      <div class="le-track"><span style="width:${Math.min(100,100*count/p.target)}%"></span></div>
+      <div class="le-track"${areaAccent(p.area)}><span style="width:${Math.min(100,100*count/p.target)}%"></span></div>
       <p class="le-mini">${span}</p>
       <div class="le-row">
         ${active && now >= p.start ? btn('planLog',phase === 'Ended' ? 'Log past completion' : 'Log completion','le-go',id) : ''}
@@ -2585,7 +2589,7 @@
       const count = progress(r,now).logs.filter(([,x])=>x.date>=span.start && x.date<=now && x.date>=p.start && (!p.end || x.date<=p.end)).length
       const past = consistency(r,id,now)
       return {active,past,html:'<article>'+btn('seePlan',esc(p.title),'le-ghost',key)+
-        '<p>'+esc(p.area||'')+' · '+(active?'Active':p.status==='Active'?(now<p.start?'Upcoming':'Ended'):p.status)+' · '+p.frequency+' · '+span.label+' · '+count+' / '+p.target+'</p>'+
+        '<p>'+areaLabel(p.area||'')+' · '+(active?'Active':p.status==='Active'?(now<p.start?'Upcoming':'Ended'):p.status)+' · '+p.frequency+' · '+span.label+' · '+count+' / '+p.target+'</p>'+
         past.map(x=>'<p class="le-mini">'+x.start+' – '+x.end+' · '+x.count+' / '+x.target+(x.count>=x.target?' · Met':' · Below target')+'</p>').join('')+
         btn('detach','Unlink','le-ghost',key+':'+id)+'</article>'}
     })
@@ -2609,7 +2613,7 @@
   }
   function supportingGoals(key,p) {
     const a = aligned(p)
-    return '<h4>Supporting Goals</h4>'+esc(p.area||'')+
+    return '<h4>Supporting Goals</h4>'+areaLabel(p.area||'')+
       a.ids.map(id=>btn('seeGoal',esc(goals()[id]?.title||id),'le-ghost',id)+btn('detach','Unlink','le-ghost',key+':'+id)).join('')+
       (!a.ids.length?btn('independent',a.independent?'Independent · undo':'Mark independent','le-ghost',key):'')+
       '<details><summary>Link a goal</summary>'+(goalIds().filter(id=>!supports(p,id)).map(id=>btn('attach',esc(goals()[id].title),'le-ghost',key+':'+id)).join('')||'No other goals')+'</details>'+
@@ -2622,7 +2626,7 @@
       '</details><details><summary>Alignment history</summary>'+plans().map(([,r])=>alignmentHistory(r.plan,id)).join('')+'</details>'
   }
   function goalSummary(p) {
-    return `<p class="le-mini">${esc([p.area,p.horizon,p.deadline,p.status].filter(Boolean).join(' · '))}</p>
+    return `<p class="le-mini">${[areaLabel(p.area),...[p.horizon,p.deadline,p.status].map(esc)].filter(Boolean).join(' · ')}</p>
       <h3 class="area-heading"${areaAccent(p.area)}>${esc(p.title)}</h3>
       ${p.why ? '<p><strong>Why it matters</strong><br>'+esc(p.why)+'</p>' : ''}
       ${p.strategy ? '<p class="lc-strategy"><strong>Strategy</strong><br>'+esc(p.strategy)+'</p>' : ''}
@@ -3393,7 +3397,7 @@
   const dashboardLink = () => link('dashboard','Compass')
   function areaTools(area) {
     const keys=Object.hasOwn(areaLinks,area)?areaLinks[area]:[]
-    return '<div class="le-row lc-area-links">'+keys.map(k=>link(k,centers[k]||navs[k])).join('')+dashboardLink()+'</div>'
+    return '<div class="le-row lc-area-links"'+areaAccent(area)+'>'+keys.map(k=>link(k,centers[k]||navs[k])).join('')+dashboardLink()+'</div>'
   }
   // Reminder content stays in EventKit and the current view, outside the journal replica.
   const reminderCall=(action,fields={})=>native({op:'reminders',action,...fields})
@@ -3725,7 +3729,7 @@
     }).join('')
     const list = visible.map(a=>btn('ycEdit',
       '<i style="background:'+activityColor(a.area)+'"></i><span>'+esc(a.title)+'</span><small>'+
-      esc(a.area)+' · '+a.start+(a.end===a.start?'':' – '+a.end)+'</small>','yc-item',a.id)).join('')
+      areaLabel(a.area)+' · '+a.start+(a.end===a.start?'':' – '+a.end)+'</small>','yc-item',a.id)).join('')
     const date = today()>=begin && today()<=end ? today() : begin
     const unit = weekly?'cycle':'year'
     const toggle = '<div class="yc-mode" role="group" aria-label="Calendar view">'+
@@ -3738,7 +3742,7 @@
       btn('ycAdd','+ Add activity','yc-primary',date)+'</div>'+
       '<div class="yc-keys">'+key+
       '<span class="yc-planned">'+new Set(all.map(a=>a.area)).size+' of '+defaultAreas.length+' areas planned</span></div>'+
-      (state.filterArea?'<p class="le-mini">Showing '+esc(state.filterArea)+'. '+btn('ycFilter','Show all')+'</p>':'')+
+      (state.filterArea?'<p class="le-mini">Showing '+areaLabel(state.filterArea)+'. '+btn('ycFilter','Show all')+'</p>':'')+
       '<div class="yc-scroll">'+header+rows+'</div>'+list+'</section>'
   }
 
@@ -3759,6 +3763,7 @@
     app.append(dialog)
     dialog.onclose=()=>dialog.remove()
     const form=dialog.querySelector('form')
+    paintAreaSelect(form.elements.area)
     const {start,end,activity}=form.elements
     end.min=start.value
     start.onchange=()=>{
@@ -6721,6 +6726,23 @@ ${esc(earlier)}</textarea></label>
   })
   main.addEventListener('click',prepareFormat,true)
 
+  // Color only explicit area controls, never a person or free-text tag with the same name.
+  const areaControls = [
+    'select[name="area"]','select[data-filter="areaFilter"]',
+    'select[name="area0"]','select[name="area1"]','select[name="area2"]',
+    '#tm-area-filter','#tm-destination','#tm-merge-area','#tm-jump',
+    '#tt-editor .le-field:first-of-type select'
+  ].join(',')
+  function paintAreaSelect(el) {
+    const area = el.closest('.cp-view') ? LifeAssessment.areas.find(a=>a.id===el.value)?.journal : el.value
+    const paint = areaArt.get(area)
+    if (paint) el.style.setProperty('--area-accent',paint[0])
+    else el.style.removeProperty('--area-accent')
+    el.classList.toggle('le-area-select',!!paint)
+  }
+  app.addEventListener('change',event=>{
+    if (event.target.matches(areaControls)) paintAreaSelect(event.target)
+  })
   function render(offset = 0) {
     cancelEditTimer()
     composing = false
@@ -6765,6 +6787,7 @@ ${esc(earlier)}</textarea></label>
     const weekX=previousWeeks?.scrollLeft,weekY=previousWeeks?.scrollTop
     weekObserver?.disconnect()
     main.innerHTML = renderers[v]()
+    main.querySelectorAll(areaControls).forEach(paintAreaSelect)
     const chart=main.querySelector('.lw-chart')
     if(chart){
       if(state.weekZoom){
