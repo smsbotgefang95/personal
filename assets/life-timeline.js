@@ -3700,6 +3700,7 @@ window.LifeFocus = function lifeFocus({
   // Today shows current results. The reflection's original snapshot stays in the journal.
   const featuredPrompt=0
   const retiredPrompts=[2,3,4,6,7,8,9,10] // Preserve saved answer numbers and existing drafts.
+  const canMoveTomorrow=x=>inline&&date===now&&tomorrow&&x.id&&!x.to&&['Unfinished','Partially completed'].includes(x.status)
   const canToggle=x=>!x.to&&['Unfinished','Completed'].includes(x.status)
   function today() {
     state.asOf=now
@@ -3925,6 +3926,8 @@ window.LifeFocus = function lifeFocus({
         ${inline&&date<=now&&x.id&&canToggle(x)&&!draft?btn('fwToggle',
           '<span class="fw-today-mark" aria-hidden="true">'+(x.status==='Completed'?I('check',12):'')+'</span>',
           'fw-complete',order[i],'role="checkbox" aria-checked="'+(x.status==='Completed')+'" aria-label="Complete '+esc(x.title||name)+'"'):''}
+        ${canMoveTomorrow(x)&&!draft?btn('fwTomorrow','Move to Tomorrow','td-tomorrow',x.id,
+          'aria-label="Move to Tomorrow: '+esc(x.title)+'"'):''}
         ${hiddenLinks}
         ${x.id?trace(x):''}
         ${x.from?note('Moved from '+x.from):''}${x.fromPriority?note('Carried forward from last week'):''}</div>`
@@ -4441,20 +4444,22 @@ window.LifeFocus = function lifeFocus({
       delete state.fromGoal
       delete state.discarding
     } else {
-      const i=Number(value)
+      const quick=action==='fwTomorrow'
+      const i=quick?intentions.findIndex(item=>item.id===value):Number(value)
       const x=intentions[i]
       if(!x||x.to||!Journal.equal(state.focusBase,day)) return notify('This intention changed. Reopen it to continue.')
-      if(action==='fwStatus'||action==='fwToggle') {
+      if(quick||action==='fwStatus'||action==='fwToggle') {
+        if(quick&&!canMoveTomorrow(x))return
         const toggle=action==='fwToggle'
         if(toggle&&(!inline||state.asOf!==now||!canToggle(x)))return
-        const group=toggle?null:document.getElementById('fw-item-'+i)
-        const status=toggle?(x.status==='Completed'?'Unfinished':'Completed'):group.querySelector('[name=status]').value
+        const group=quick||toggle?null:document.getElementById('fw-item-'+i)
+        const status=quick?'Rescheduled':toggle?(x.status==='Completed'?'Unfinished':'Completed'):group.querySelector('[name=status]').value
         if(!statuses.includes(status)||status===x.status) return
         if(date>now && ['Completed','Partially completed'].includes(status)) return notify('Record progress on or after the planned date.')
         const update={...x,status}
         const changes={}
         if(status==='Rescheduled') {
-          const to=group.querySelector('[name=move]').value
+          const to=quick?tomorrow:group.querySelector('[name=move]').value
           if(!Journal.validDate(to)||to<=date||to>'9999-12-24') return notify('Choose a later date.')
           const target=store[dayKey(to)]
           if(target?.items.length>=3) return notify('That day already has three intentions.')
@@ -18222,13 +18227,13 @@ ${esc(earlier)}</textarea></label>
         if(drafts[key])return
       }
     }
-    if(state.view==='today'&&action!=='fwMove'&&(intentionTimer||['fwOpen','fwToggle','fwBrowse'].includes(action))){
+    if(state.view==='today'&&action!=='fwMove'&&(intentionTimer||['fwOpen','fwToggle','fwTomorrow','fwBrowse'].includes(action))){
       clearTimeout(intentionTimer)
       intentionTimer=null
       const key='focus:fwDay:'+(state.intentionsDate||state.asOf||today())
       if(drafts[key]&&$('#fw-form')&&!['fwSave','fwDiscard'].includes(action)){
         await lifeFocus().act('fwSave')
-        if(drafts[key]&&['fwOpen','fwToggle','fwBrowse'].includes(action))return
+        if(drafts[key]&&['fwOpen','fwToggle','fwTomorrow','fwBrowse'].includes(action))return
       }
     }
     if (pendingEdits.has(draftKey)) await pendingEdits.get(draftKey)
