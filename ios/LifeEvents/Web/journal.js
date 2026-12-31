@@ -2860,7 +2860,7 @@
       (daily?'':'<h3>'+esc(g.title)+'</h3>')+
       g.tactics.map(t=>{
         const checked=t.completedWeeks?.includes(week)||false
-        return btn('scoreCheck','<span>'+(checked?I('check',17):'')+'</span>'+esc(t.title),'ws-task',t.id,
+        return btn('scoreCheck','<span>'+(checked?I('check',12):'')+'</span>'+esc(t.title),'ws-task',t.id,
           'role="checkbox" aria-checked="'+checked+'"')
       }).join('')+'</section>').join('')
     if(daily){

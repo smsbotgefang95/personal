@@ -98,7 +98,7 @@ window.LifeFocus = function lifeFocus({
     const checklist=intentions.map((x,i)=>{
       if(!canToggle(x))return describe(x)
       const done=x.status==='Completed'
-      return btn('fwToggle',`<span class="fw-today-mark">${done?I('check',15):''}</span><span>${esc(x.title)}</span>`,
+      return btn('fwToggle',`<span class="fw-today-mark">${done?I('check',12):''}</span><span>${esc(x.title)}</span>`,
         'fw-today-check',i,`aria-pressed="${done}" aria-label="${esc(x.title)}"`)+trace(x)
     }).join('')
     // Intentions already include the links of their weekly priority.
@@ -300,7 +300,7 @@ window.LifeFocus = function lifeFocus({
         ${isWeek?`<div class="le-pair">${pick('area'+i,'Life area',window.orderLifeAreas(areas).map(a=>[a,a]),x.area,'Optional')}${pick('status'+i,'Progress',statuses.filter(s=>s!=='Rescheduled').map(s=>[s,s]),x.status||'Unfinished','')}</div>`:''}
         ${isWeek?'':pick('tacticLink'+i,'Source',options.map(o=>[o.key,o.label]),x.tacticLink,'Independent',inline)}
         ${inline&&x.id&&canToggle(x)&&!draft?btn('fwToggle',
-          '<span class="fw-today-mark" aria-hidden="true">'+(x.status==='Completed'?I('check',15):'')+'</span>',
+          '<span class="fw-today-mark" aria-hidden="true">'+(x.status==='Completed'?I('check',12):'')+'</span>',
           'fw-complete',order[i],'role="checkbox" aria-checked="'+(x.status==='Completed')+'" aria-label="Complete '+esc(x.title||name)+'"'):''}
         ${hiddenLinks}
         ${x.id?trace(x):''}
