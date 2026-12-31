@@ -5,7 +5,7 @@
   gap:12px;
   align-items:start;
 }
-#le-journal .cp-view { gap:16px; container-type:inline-size; }
+#le-journal .cp-view { gap:var(--space-section); container-type:inline-size; }
 #le-journal .cp-view :is(.cp-line,.cp-buttons,.cp-add) {
   display:flex;
   gap:8px;

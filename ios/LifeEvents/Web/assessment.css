@@ -2,7 +2,7 @@
 #le-journal .la-review {
   display:grid;
   grid-template-columns:minmax(0,1fr);
-  gap:14px;
+  gap:var(--space-section);
   max-width:760px;
   margin-inline:auto;
   container-type:inline-size;
