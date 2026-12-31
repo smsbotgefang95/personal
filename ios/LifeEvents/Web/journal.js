@@ -4561,7 +4561,7 @@ ${esc(earlier)}</textarea></label>
     clearTimeout(intentionTimer)
     intentionTimer=setTimeout(async()=>{
       intentionTimer=null
-      if(state.view!=='today'||key!=='focus:fwDay:'+(state.asOf||today())||
+      if(state.view!=='today'||key!=='focus:fwDay:'+(state.intentionsDate||state.asOf||today())||
          drafts[key]!==pending||!$('#fw-form'))return
       if(saving)return scheduleIntentions(key,pending)
       const input=document.activeElement
@@ -7039,7 +7039,7 @@ ${esc(earlier)}</textarea></label>
     if(state.view==='today'&&action!=='fwMove'&&(intentionTimer||['fwOpen','fwToggle','fwBrowse'].includes(action))){
       clearTimeout(intentionTimer)
       intentionTimer=null
-      const key='focus:fwDay:'+(state.asOf||today())
+      const key='focus:fwDay:'+(state.intentionsDate||state.asOf||today())
       if(drafts[key]&&$('#fw-form')&&!['fwSave','fwDiscard'].includes(action)){
         await lifeFocus().act('fwSave')
         if(drafts[key]&&['fwOpen','fwToggle','fwBrowse'].includes(action))return
