@@ -4905,22 +4905,23 @@ body {
   & .tg-scroll { overflow-x:auto }
   & .tg-grid { min-width:800px; font:500 14px/1.4 var(--sans); color:var(--body) }
   & .tg-head, & .tg-line { display:grid; grid-template-columns:37% repeat(12,minmax(0,1fr)); align-items:center }
-  & .tg-head { background:#192f4d; color:#d4e2f8; padding-block:22px; grid-template-columns:37% repeat(3,1fr) }
+  & .tg-head { background:var(--orange); color:#17191d; padding-block:22px; grid-template-columns:37% repeat(3,1fr) }
   & .tg-head > div { padding:0 18px }
-  & .tg-head > div + div { border-left:1px solid #425773 }
+  & .tg-head > div + div { border-left:1px solid #17191d55 }
   & .tg-head > b { grid-column:1/-1; padding-inline:18px; white-space:pre-wrap }
-  & .tg-head b { display:block; color:white; font:700 20px Georgia,serif; overflow-wrap:anywhere }
+  & .tg-head b { display:block; font:700 20px Georgia,serif; overflow-wrap:anywhere }
   & .tg-head > div:first-child b { margin:10px 0; font-size:clamp(23px,3cqw,34px) }
-  & .tg-head strong { color:#ffd1a7; font-size:12px; letter-spacing:.07em }
-  & .tg-head em { color:white; font:700 26px var(--sans) }
+  & .tg-head strong { font-size:12px; letter-spacing:.07em }
+  & .tg-head em { font:700 26px var(--sans) }
   & .tg-head span { display:flex; gap:5px; margin-top:6px }
-  & .tg-head i { background:#ffb571; width:20%; height:6px; border-radius:5px }
+  & .tg-head i { background:currentColor; width:20%; height:6px; border-radius:5px }
   & .tg-line { min-height:56px; border-bottom:1px solid var(--edge); text-align:center; font-weight:600 }
   & .tg-line > :first-child { text-align:left; padding:10px 14px }
   & .tg-line > b { font:700 20px Georgia,serif; color:var(--ink) }
   & .tg-line > :is(:nth-child(2),:nth-child(6),:nth-child(10)) { box-shadow:-1px 0 var(--edge) }
   & .tg-line > [aria-current] { color:var(--orange); text-decoration:underline; text-underline-offset:5px }
   & .tg-name, & .tg-check { background:none; color:var(--ink); font:500 15px/1.4 var(--sans); border:none; display:flex; align-items:center; gap:10px; overflow-wrap:anywhere }
+  & .tg-name { justify-content:flex-start }
   & .tg-name:hover { text-decoration:underline }
   & .tg-name small { background:var(--soft); color:var(--blue); border-radius:50%; flex:none; width:24px; line-height:24px; text-align:center }
   & .tg-empty { color:var(--edge); font-size:24px }
@@ -4945,7 +4946,7 @@ body {
   #le-journal .tg .tg-line > :first-child, #le-journal .tg .tg-head > div:first-child {
     position:sticky; left:0; background:var(--paper); padding:10px; font-size:13px; align-self:stretch; box-shadow:1px 0 var(--edge)
   }
-  #le-journal .tg .tg-head > div:first-child { background:#192f4d }
+  #le-journal .tg .tg-head > div:first-child { background:var(--orange) }
   #le-journal .tg .tg-name small { display:none }
   #le-journal .tg .tg-foot span:first-of-type { margin-left:0 }
 }
