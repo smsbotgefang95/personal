@@ -10464,7 +10464,9 @@ test('Yearly Review autosave waits for composition and handles repeated edits',a
 for(const phone of [true,false])test('Year Calendar planning '+phone,async t=>{
   const {click,select,data}=await screen(t,phone)
   await click('dashboard')
+  assert.equal(select('[data-do="yearCalendar"]').textContent.trim(),'Calendar')
   await click('yearCalendar')
+  assert.equal(select('#le-heading').textContent.trim(),'Calendar')
   assert.equal(select('.yc-mode button').textContent,'12 Weeks')
   assert.equal(select('.yc-mode button').getAttribute('aria-pressed'),'true')
   assert.equal(select('.yc').querySelectorAll('.yc-day').length,84)
@@ -10586,7 +10588,9 @@ for(const phone of [true,false])test('Year Calendar shared 12 weeks '+phone,asyn
     d.yearActivities={trip:{id:'trip',area:'Quality of Life',title:'Trip',start:'2027-04-12',end:'2027-04-23'}}
   })
   await click('dashboard')
+  assert.equal(select('[data-do="yearCalendar"]').textContent.trim(),'Calendar')
   await click('yearCalendar')
+  assert.equal(select('#le-heading').textContent.trim(),'Calendar')
   assert.equal(select('.yc-mode button').textContent,'12 Weeks')
   assert.equal(select('.yc-mode button').getAttribute('aria-pressed'),'true')
   assert.equal(select('.yc').querySelectorAll('.yc-day').length,84)
