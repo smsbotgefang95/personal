@@ -2892,7 +2892,7 @@
     const final=state.view==='finalReview'
     const fields=Object.fromEntries((final?finalQuestions:reviewQuestions).map(([name])=>[name,main.querySelector('.wr-fields [name="'+name+'"]').value]))
     if(final){
-      fields.outcomes=Object.fromEntries(Array.from(main.querySelectorAll('.cr-outcome input:checked'),el=>[el.name,el.value]))
+      fields.outcomes=Object.fromEntries(Array.from(main.querySelectorAll('.cr-outcome input[data-outcome]'),el=>[el.name,el.dataset.outcome]))
     }
     return fields
   }
@@ -2918,10 +2918,14 @@
         total++
         if(t.completedWeeks?.includes(w))count++
       }
-      const options=[['yes','Achieved'],['partial','Partially achieved'],['no','Not achieved']]
-      return '<section class="ws-goal cr-outcome"'+goalAccent(g)+'><small>'+cycleGoalLabel(g)+' · Execution '+percent(total?100*count/total:null)+'</small>'+
-        '<h3>'+esc(g.title)+'</h3><fieldset><legend>Did I achieve this goal?</legend><div>'+
-        options.map(([v,label])=>'<label><input type="checkbox" name="'+esc(g.id)+'" value="'+v+'"'+(fields.outcomes?.[g.id]===v?' checked':'')+'><span>'+label+'</span></label>').join('')+'</div></fieldset></section>'
+      const outcome=fields.outcomes?.[g.id]
+      const detail=g.title.match(/\s+\((\d+ in [^()]+)\)$/i)
+      const title=detail?g.title.slice(0,detail.index):g.title
+      return '<label class="cr-outcome"'+goalAccent(g)+'>'+
+        '<input type="checkbox" name="'+esc(g.id)+'" aria-label="'+esc(g.title)+'"'+
+        (outcome?' data-outcome="'+esc(outcome)+'"':'')+(outcome==='yes'?' checked':'')+'>'+
+        '<span><strong>'+esc(title)+'</strong><small><b>'+cycleGoalLabel(g)+'</b> · Execution '+percent(total?100*count/total:null)+'</small>'+
+        (detail?'<small>'+esc(detail[1].replace(/,\s*/g,' · '))+'</small>':'')+'</span></label>'
     }).join('')
     const notes=weekNumbers.map(n=>{
       const review=replica.view.data.cycleReviews?.[id+':'+n]
@@ -8067,9 +8071,8 @@ ${esc(earlier)}</textarea></label>
   })
   app.addEventListener('input', (event) => {
     if(['weeklyReview','finalReview'].includes(state.view) && event.target.closest('.wr-fields, .cr-outcome')){
-      if(event.target.checked && event.target.closest('.cr-outcome')){
-        for(const other of event.target.closest('fieldset').querySelectorAll('input'))if(other!==event.target)other.checked=false
-      }
+      // Keep untouched legacy partial and unanswered outcomes intact during autosave.
+      if(event.target.matches('.cr-outcome input'))event.target.dataset.outcome=event.target.checked?'yes':'no'
       const {id,key,before,label}=state.review
       state.ref=state.score.plan.id
       state.week=state.score.week

@@ -4188,18 +4188,17 @@ body {
 #le-journal .cr-bar[aria-current] i { outline:1px solid var(--pine); outline-offset:1px }
 #le-journal .cr-page .ws-history h2 { margin-bottom:12px }
 #le-journal .cr-page .wr-next h2 { margin-bottom:8px }
-#le-journal .cr-outcome { padding:16px; border:1px solid var(--edge); border-radius:var(--radius); overflow-wrap:anywhere }
-#le-journal .cr-outcome fieldset { min-width:0; border:0; margin:0; padding:0 }
-#le-journal .cr-outcome legend { padding:0 0 8px; color:var(--body); font-size:var(--reading-size) }
-#le-journal .cr-outcome fieldset div { display:flex; gap:6px; flex-wrap:wrap }
-#le-journal .cr-outcome label { position:relative; flex:1 1 auto; cursor:pointer }
-#le-journal .cr-outcome input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer }
-#le-journal .cr-outcome span { display:grid; place-items:center; text-align:center; border-radius:10px; background:var(--soft); min-height:44px; padding:0 10px; font-size:var(--reading-size); font-weight:600 }
-@container (max-width:540px) {
-  #le-journal .cr-outcome label { flex-basis:100% }
+#le-journal .cr-page label.cr-outcome {
+  display:flex; align-items:flex-start; min-height:44px; cursor:pointer;
+  font:var(--reading-font); overflow-wrap:anywhere;
 }
-#le-journal .cr-outcome input:checked + span { background:var(--pine); color:var(--on-tangerine) }
-#le-journal .cr-outcome input:focus-visible + span { outline:2px solid var(--gold); outline-offset:2px }
+#le-journal .cr-outcome + .cr-outcome { border-top:1px solid var(--edge); padding-top:16px }
+#le-journal .cr-outcome input[type=checkbox] { margin-block:calc((1lh - 19px)/2) 0; font:inherit }
+#le-journal .cr-outcome strong { white-space:pre-wrap; font-weight:600 }
+#le-journal .cr-outcome small { display:block; margin-top:3px; color:var(--sub); font:14px/1.4 var(--sans) }
+#le-journal .cr-outcome small b { color:var(--area-text,var(--sub)); font-weight:600 }
+#le-journal .cr-outcome small b::before { content:""; display:inline-block; width:.55em; height:.55em; background:currentColor; border-radius:50%; margin-right:.4em; vertical-align:.08em }
+#le-journal .cr-outcome input:focus-visible { outline:2px solid var(--gold); outline-offset:2px }
 #le-journal .cr-notes section { padding:10px 0; border-top:1px solid var(--edge) }
 #le-journal .cr-notes strong { display:block; margin-top:12px }
 #le-journal .cr-notes p { white-space:pre-wrap; overflow-wrap:anywhere; margin:4px 0 }
@@ -4850,24 +4849,24 @@ body {
 #le-journal .dr-check[aria-checked=true] { color:#707070 }
 #le-journal .dr-check[aria-checked=true]::before { border-color:#707070 }
 /* Reserve 16px plus a 10px label gap without narrowing the clickable input. */
-#le-journal label:not(.tm-item):has(> input[type=checkbox]:first-child):where(:not(.tw-weeks *, .cr-outcome *)) { column-gap:0 }
-#le-journal label:not(.tm-item) > input[type=checkbox]:first-child:where(:not(.tw-weeks *, .cr-outcome *)) {
+#le-journal label:not(.tm-item):has(> input[type=checkbox]:first-child):where(:not(.tw-weeks *)) { column-gap:0 }
+#le-journal label:not(.tm-item) > input[type=checkbox]:first-child:where(:not(.tw-weeks *)) {
   justify-items:start; margin-inline:0 7px;
 }
 #le-journal .pv-page label.fw-choice > input[type=checkbox]:first-child { margin-inline-end:6px }
 #le-journal .wb-page label.fw-choice > input[type=checkbox]:first-child { margin-inline-end:5px }
 #le-journal .tm label.tc-entry > input[type=checkbox]:first-child { margin-inline-end:4px }
 /* Keep the input's hit area independent of the visible completion circle. */
-#le-journal input[type=checkbox]:where(:not(.tw-weeks *, .cr-outcome *)) {
+#le-journal input[type=checkbox]:where(:not(.tw-weeks *)) {
   -webkit-appearance:none; appearance:none; box-sizing:border-box; flex:none;
   width:19px; height:19px; padding:0; border:0; display:inline-grid; place-items:center;
   border-radius:50%; background:transparent; vertical-align:middle;
 }
-#le-journal input[type=checkbox]:where(:not(.tw-weeks *, .cr-outcome *))::before {
+#le-journal input[type=checkbox]:where(:not(.tw-weeks *))::before {
   content:""; box-sizing:border-box; width:16px; height:16px;
   border:1.25px solid #909090; border-radius:50%;
 }
-#le-journal input[type=checkbox]:checked:where(:not(.tw-weeks *, .cr-outcome *))::before {
+#le-journal input[type=checkbox]:checked:where(:not(.tw-weeks *))::before {
   border-color:#707070;
   background:#707070 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8l3 3 7-7' fill='none' stroke='white' stroke-width='2'/%3E%3C/svg%3E") center/90% no-repeat;
 }
