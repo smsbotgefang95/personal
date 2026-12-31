@@ -2139,7 +2139,7 @@ body {
   text-align: left;
   color: var(--ink);
 }
-#le-journal .le-stats .le-bubble { width: 26px; height: 26px; flex: none }
+#le-journal .le-stats .le-bubble { width: 26px; height: 26px; flex: none; background: transparent }
 @container (max-width: 365px) {
   #le-journal .le-stats .le-bubble { width: 21px; height: 21px }
   #le-journal .le-stats .le-area-symbol { width: 16px; height: 16px }
