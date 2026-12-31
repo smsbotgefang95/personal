@@ -3052,8 +3052,8 @@ body {
 #le-journal .dr-wish { display:grid; grid-template-columns:44px minmax(0,1fr) auto; align-items:center; gap:8px; padding:12px 0; border-bottom:1px solid var(--edge) }
 #le-journal .dr-wish-heading { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:baseline; gap:8px; overflow-wrap:anywhere }
 #le-journal .dr-wish p { margin:4px 0 0; white-space:pre-wrap }
-#le-journal .dr-check { position:relative; display:grid; place-items:center; width:44px; height:44px; padding:0; color:#909090; font-size:17px; background:transparent }
-#le-journal .dr-check::before { content:''; position:absolute; width:23px; height:23px; border:2px solid #909090; border-radius:50% }
+#le-journal .dr-check { position:relative; display:grid; place-items:center; width:44px; height:44px; padding:0; color:#909090; font-size:12px; background:transparent }
+#le-journal .dr-check::before { content:''; position:absolute; box-sizing:border-box; width:16px; height:16px; border:1.5px solid #909090; border-radius:50% }
 #le-journal .dr-done summary { color:var(--status-green); padding:12px 0; font-weight:600; cursor:pointer }
 #le-journal .dr-page .le-row { flex-wrap:wrap }
 #le-journal .dr-page .le-link { white-space:normal; text-align:left; overflow-wrap:anywhere }
@@ -3333,7 +3333,7 @@ body {
   border-radius:0; border-bottom:1px solid var(--edge);
 }
 #le-journal .fw-today-mark {
-  flex:none; display:grid; place-items:center; width:21px; height:21px;
+  flex:none; display:grid; place-items:center; width:16px; height:16px; margin-inline:2.5px;
   border:1.5px solid #909090; border-radius:50%;
 }
 #le-journal .fw-today-check[aria-pressed=true] .fw-today-mark { background:#707070; border-color:#707070; color:white }
@@ -4104,7 +4104,7 @@ body {
 #le-journal .tt-line[data-area-accent] .le-track span { background:var(--area-accent) }
 #le-journal .ws-goal h3 { font:var(--reading-font); letter-spacing:normal; margin:0 0 12px; white-space:pre-wrap }
 #le-journal .ws-task { width:100%; padding:6px 2px; min-height:var(--row-min); display:flex; justify-content:flex-start; gap:12px; text-align:left; white-space:pre-wrap; overflow-wrap:anywhere; border-top:1px solid var(--edge); border-radius:0; font-size:var(--reading-size); line-height:1.5 }
-#le-journal .ws-task span { display:grid; place-items:center; border:1.5px solid #909090; border-radius:50%; width:22px; height:22px; flex:none }
+#le-journal .ws-task span { display:grid; place-items:center; border:1.5px solid #909090; border-radius:50%; width:16px; height:16px; margin-inline:3px; flex:none }
 #le-journal .ws-task[aria-checked=true] span { color:white; border-color:#707070; background:#707070 }
 #le-journal .ws-history p { color:var(--body); margin:4px 0 12px }
 #le-journal .ws-history > div { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:7px }
@@ -4296,12 +4296,10 @@ body {
 }
 #le-journal .lc-rem-row input[type=checkbox] {
   appearance:none; flex:none; display:grid; place-items:center; width:22px; height:22px;
-  padding:0; margin:0; background:transparent; border:1.5px solid #909090; border-radius:50%; cursor:pointer;
+  padding:0; margin:0; cursor:pointer;
 }
-#le-journal .lc-rem-row input:checked { background:#707070; border-color:#707070 }
-.lc-rem-row input:checked::before { content:"✓"; color:white; font-size:15px }
 @media (pointer:coarse) {
-  #le-journal .lc-rem-row input[type=checkbox] { border:11px solid transparent; width:44px; height:44px; background-clip:content-box; box-shadow:inset 0 0 0 1.5px #909090 }
+  #le-journal .lc-rem-row input[type=checkbox] { width:44px; height:44px }
   .lc-rem-row { gap:4px }
   #le-journal .td-page .lc-rem-row > button.le-link { min-width:44px; min-height:44px }
 }
@@ -4369,7 +4367,7 @@ body {
   padding:5px; min-height:44px; width:100%; min-width:0; box-sizing:border-box; font-weight:500; text-overflow:ellipsis;
 }
 #le-journal .td-slots .fw-complete { grid-area:1 / 1; display:grid; place-items:center start; width:30px; min-width:0; height:44px; padding:0; background:transparent; border:0 }
-#le-journal .fw-complete .fw-today-mark { margin-left:2px; width:22px; height:22px; border-radius:50% }
+#le-journal .fw-complete .fw-today-mark { margin-inline:5px 3px }
 #le-journal .fw-complete[aria-checked=true] .fw-today-mark { background:#707070; border-color:#707070; color:white }
 #le-journal .td-slots .td-link {
   grid-area:1 / 3; position:relative; display:flex; align-items:center; justify-content:center;
@@ -4773,12 +4771,17 @@ body {
 
 #le-journal .dr-check[aria-checked=true] { color:#707070 }
 #le-journal .dr-check[aria-checked=true]::before { border-color:#707070 }
-#le-journal input[type=checkbox]:where(:not(.lc-rem-row *, .tw-weeks *, .cr-outcome *)) {
+/* Keep the input's hit area independent of the visible completion circle. */
+#le-journal input[type=checkbox]:where(:not(.tw-weeks *, .cr-outcome *)) {
   -webkit-appearance:none; appearance:none; box-sizing:border-box; flex:none;
-  width:19px; height:19px; padding:0; border:1.5px solid #909090;
+  width:19px; height:19px; padding:0; border:0; display:inline-grid; place-items:center;
   border-radius:50%; background:transparent; vertical-align:middle;
 }
-#le-journal input[type=checkbox]:checked:where(:not(.lc-rem-row *, .tw-weeks *, .cr-outcome *)) {
+#le-journal input[type=checkbox]:where(:not(.tw-weeks *, .cr-outcome *))::before {
+  content:""; box-sizing:border-box; width:16px; height:16px;
+  border:1.5px solid #909090; border-radius:50%;
+}
+#le-journal input[type=checkbox]:checked:where(:not(.tw-weeks *, .cr-outcome *))::before {
   border-color:#707070;
   background:#707070 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8l3 3 7-7' fill='none' stroke='white' stroke-width='2'/%3E%3C/svg%3E") center/90% no-repeat;
 }
