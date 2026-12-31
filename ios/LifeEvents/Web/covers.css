@@ -84,7 +84,7 @@
 }
 
 /* Reserve room for a second date line on phones. */
-#le-journal:is([data-view="today"], [data-view="dashboard"], [data-view="timeline"], [data-view="people"], [data-view="areas"], [data-view="tagManager"], [data-view="sync"]) #le-cover {
+#le-journal:is([data-view="today"], [data-view="dashboard"], [data-view="reviews"], [data-view="timeline"], [data-view="people"], [data-view="areas"], [data-view="tagManager"], [data-view="sync"]) #le-cover {
   --banner-height: 24.815cqw;
   min-height: var(--banner-height);
   @container (max-width: 700px) {
@@ -162,16 +162,16 @@
 
 /* Allow the date to use the full row above the artwork on small tablets. */
 @container (500px < width <= 700px) {
-  #le-journal:is([data-view="today"], [data-view="dashboard"]) #le-cover #le-heading .le-deck {
+  #le-journal:is([data-view="today"], [data-view="dashboard"], [data-view="reviews"]) #le-cover #le-heading .le-deck {
     max-width: none;
   }
 }
 
 /* Fit the illustrations around the live heading and month controls. */
-#le-journal:is([data-view="dashboard"], [data-view="timeline"]) #le-cover {
+#le-journal:is([data-view="dashboard"], [data-view="reviews"], [data-view="timeline"]) #le-cover {
   height: var(--banner-height);
 }
-#le-journal[data-view="dashboard"] #le-cover::after {
+#le-journal:is([data-view="dashboard"], [data-view="reviews"]) #le-cover::after {
   height: 100%;
   @container (max-width: 700px) {
     height: auto;
