@@ -14228,7 +14228,9 @@ window.CompassFlow = (() => {
     const target=score===screen.score?id:week+':'+id
     Array.from(main.querySelectorAll('[data-do=scoreCheck],[data-do=twCheck]')).find(b=>b.dataset.value===target)?.focus({preventScroll:true})
   }
-  function businessHeader(g) {
+  function businessHeader(g,week) {
+    const weeks='<div class="tg-weeks">'+weekNumbers.map(n=>
+      '<div'+(week===n?' aria-current="date"':'')+'>W'+n+'</div>').join('')+'</div>'
     // Derive targets only from an explicit, internally consistent quarterly breakdown.
     const match=g.title.trim().match(/^(Close (\d+) deals) in (Q[1-4])\s*\((\d+) in ([a-z]+),\s*(\d+) in ([a-z]+),\s*(\d+) in ([a-z]+)\)$/i)
     const months='January February March April May June July August September October November December'.split(' ')
@@ -14239,10 +14241,10 @@ window.CompassFlow = (() => {
         [name,name.slice(0,3)].includes(match[5+i*2]))) {
         return '<div class="tg-head"><div><strong>'+match[3]+'</strong> <b>'+match[1]+'</b></div>'+
           names.map((name,i)=>'<div><b>'+name+'</b> <em>'+counts[i]+' '+(counts[i]===1?'deal':'deals')+'</em>'+
-            '<span>'+(counts[i]<=10?'<i></i>'.repeat(counts[i]):'')+'</span></div>').join('')+'</div>'
+            '<span>'+(counts[i]<=10?'<i></i>'.repeat(counts[i]):'')+'</span></div>').join('')+weeks+'</div>'
       }
     }
-    return '<div class="tg-head"><b>'+esc(g.title)+'</b></div>'
+    return '<div class="tg-head"><div><b>'+esc(g.title)+'</b></div>'+weeks+'</div>'
   }
   function businessPlan(g,week,rows,action) {
     const mode=state.businessViews?.[g.id]||'Timeline'
@@ -14270,8 +14272,7 @@ window.CompassFlow = (() => {
         '<div class="tg-slot">'+check(t,n)+'</div>':
         '<div class="tg-empty">·</div>').join('')+'</div>').join('')
     return top+'<div class="tg-card"><div class="tg-scroll" tabindex="0" aria-label="12-week plan">'+
-      '<div class="tg-grid">'+businessHeader(g)+'<div class="tg-line"><b aria-hidden="true"></b>'+
-      weekNumbers.map(n=>'<div'+(week===n?' aria-current="date"':'')+'>W'+n+'</div>').join('')+'</div>'+grid+
+      '<div class="tg-grid">'+businessHeader(g,week)+grid+
       '<div class="tg-line"><strong>Scheduled tactics per week</strong>'+counts.map(c=>'<div>'+c+'</div>').join('')+'</div></div></div>'+
       '<div class="tg-foot">'+action('twTactic','+ Add tactic',g.id)+action('twGoal','Edit goal',g.id)+
       (last<11?'<span>Weeks '+(last+1)+'–12 are open</span>':'')+'</div></div></section>'
