@@ -7035,13 +7035,13 @@ ${esc(earlier)}</textarea></label>
         if(drafts[key])return
       }
     }
-    if(state.view==='today'&&action!=='fwMove'&&(intentionTimer||action==='fwOpen'||action==='fwToggle')){
+    if(state.view==='today'&&action!=='fwMove'&&(intentionTimer||['fwOpen','fwToggle','fwBrowse'].includes(action))){
       clearTimeout(intentionTimer)
       intentionTimer=null
       const key='focus:fwDay:'+(state.asOf||today())
       if(drafts[key]&&$('#fw-form')&&!['fwSave','fwDiscard'].includes(action)){
         await lifeFocus().act('fwSave')
-        if(drafts[key]&&['fwOpen','fwToggle'].includes(action))return
+        if(drafts[key]&&['fwOpen','fwToggle','fwBrowse'].includes(action))return
       }
     }
     if (pendingEdits.has(draftKey)) await pendingEdits.get(draftKey)
