@@ -14786,8 +14786,7 @@ window.CompassFlow = (() => {
     cover(stepTitles[state.view],'')
     if(state.view==='actionPlan') {
       const periods=actionPeriods.map(h=>link('vision',goalLabels[h],h)).join('')
-      if(reviewing)return '<div class="le-length lc-directory">'+steps+'</div>'
-    return '<div class="le-length lc-directory"><div class="lc-links">'+periods+'</div>'+
+      return '<div class="le-length lc-directory"><div class="lc-links">'+periods+'</div>'+
         '<h2 class="lc-plan-heading">Follow through</h2><div class="lc-links">'+
         link('fwOpen','Day & week','fwHome:'+state.asOf)+link('commitments','Commitments')+'</div></div>'
     }
