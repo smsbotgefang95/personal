@@ -5241,7 +5241,7 @@ ${esc(earlier)}</textarea></label>
       return positions.map(({x,y,top,end,mid},i)=>{
         if(top<0)return ''
         labels[i].style.top=top+'px'
-        const color=['#096881','#843c91','#ac452b','#225a9e','#9c345e'][i%5]
+        const color=cells[Number(labels[i].dataset.value)].style.backgroundColor || '#096881'
         labels[i].style.setProperty('--ink',color)
         const points=x+','+y+' '+(end+(left?14:-14))+','+mid+' '+end+','+mid
         return '<g stroke="'+color+'" fill="none"><polyline points="'+points+'" stroke="white" stroke-width="3"/>'+
