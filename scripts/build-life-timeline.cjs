@@ -42,7 +42,7 @@ emit(
 
 const block = /(<!-- Shared journal [^>]+-->)[\s\S]*?(<!-- End shared journal -->)/
 const shell = read('life-events.html')
-const ui = shared('index.html').split('<body>')[1].split('</body>')[0]
+const ui = shared('index.html').split('<body>')[1].split('</body>')[0].replace('href="life-pink-bow.png"', 'href="assets/life-pink-bow.png"')
 if (!block.test(shell) || !ui.includes('id="le-journal"')) throw new Error('Missing shared journal shell')
 const version = (_, asset) =>
   asset + '?v=' + crypto.createHash('sha256').update(read(asset)).digest('hex').slice(0, 12)

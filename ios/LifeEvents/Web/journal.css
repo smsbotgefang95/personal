@@ -2158,7 +2158,7 @@ body {
     gap: 0;
     font-size: 0;
   }
-  #le-journal .le-stats .le-picker { width: 100%; font-size: 14px; font-weight: 700 }
+  #le-journal .le-stats .le-picker { width: 100%; font-size: 14px; font-weight: 400 }
   #le-journal .le-stats > strong { font-size: 14px; color: var(--body) }
   #le-journal .le-stats .le-calendar-cell {
     display: grid;
@@ -2171,7 +2171,7 @@ body {
   #le-journal .le-stats button.le-zero { color: color-mix(in srgb, var(--body) 40%, transparent) }
   #le-journal .le-stats button[data-do="area"]:not(.le-area-name) {
     background: color-mix(in srgb, var(--pine) 6%, transparent);
-    font-weight: 700;
+    font-weight: 400;
   }
   #le-journal .le-stats button:hover { background: var(--shade) }
 }
