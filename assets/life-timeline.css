@@ -3774,6 +3774,7 @@ body {
   align-items:flex-start;
   gap:6px;
 }
+#le-journal .le-entry-links :is(.le-tag, .le-person) { font-weight:400 }
 #le-journal .le-entry-links .le-trail { flex-flow:row nowrap }
 #le-journal .le-entry-links .le-person + .le-person:before { content:none }
 #le-journal .le-entry-links .le-peers { margin:0; max-width:100%; flex-wrap:nowrap; align-items:flex-start }
