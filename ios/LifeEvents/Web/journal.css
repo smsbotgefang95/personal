@@ -4431,19 +4431,19 @@ body {
 .lw-dialog footer button {padding:8px 18px}
 .lw-dialog footer button:last-child {background:#70429a;color:white}
 .lw-scroll {margin-top:10px}
-#lw-fit:checked ~ .lw-scroll .lw-grid {width:100%;grid-template-columns:24px repeat(52,minmax(0,1fr));gap:1px;line-height:1;font-size:9px;padding:2px}
-#lw-fit:checked ~ .lw-scroll .lw-grid b:not(:first-child):not(:nth-child(265n + 54)) {font-size:0}
-#lw-fit:checked ~ .lw-scroll .lw-grid span:not(:nth-child(10n + 1)):not(:nth-child(2)) {font-size:0}
-#le-journal #lw-fit:checked ~ .lw-scroll .lw-cell {border-radius:1px;font-size:6px;overflow:hidden}
+.lw[data-mode=all] .lw-scroll .lw-grid {width:100%;grid-template-columns:24px repeat(52,minmax(0,1fr));gap:1px;line-height:1;font-size:9px;padding:2px}
+.lw[data-mode=all] .lw-scroll .lw-grid b:not(:first-child):not(:nth-child(265n + 54)) {font-size:0}
+.lw[data-mode=all] .lw-scroll .lw-grid span:not(:nth-child(10n + 1)):not(:nth-child(2)) {font-size:0}
+#le-journal .lw[data-mode=all] .lw-scroll .lw-cell {border-radius:1px;font-size:0;overflow:hidden;aspect-ratio:auto;height:100%;border:0;background:#899b9940}
 
-.lw-chart {position:relative;width:max(976px,100%);box-sizing:border-box}
+.lw-chart {position:relative;width:max(1660px,100%);box-sizing:border-box}
 .lw-chart:has(.lw-label) {--rail:clamp(104px,24%,190px);padding-right:var(--rail)}
-#lw-fit:checked ~ .lw-scroll .lw-chart {width:100%}
+.lw[data-mode=all] .lw-scroll .lw-chart {width:100%}
 .lw-lines {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
 #le-journal .lw-chart .lw-label {position:absolute;right:0;width:calc(var(--rail) - 16px);padding:5px 8px;text-align:left;white-space:normal;overflow-wrap:anywhere;border:0;border-left:3px solid var(--ink);border-radius:0 6px 6px 0;color:var(--ink);background:color-mix(in srgb,var(--ink) 8%,white);font:600 13px/1.3 system-ui}
 @media(max-width:600px){#le-journal .lw-chart .lw-label {font-size:11px;padding:4px}}
-#lw-fit:checked ~ .lw-scroll .lw-grid span {white-space:nowrap;width:max-content;justify-self:center;overflow:visible;line-height:14px}
-#lw-fit:checked ~ .lw-scroll .lw-grid b:not(:first-child) {height:0;line-height:0;align-self:center}
+.lw[data-mode=all] .lw-scroll .lw-grid span {white-space:nowrap;width:max-content;justify-self:center;overflow:visible;line-height:14px}
+.lw[data-mode=all] .lw-scroll .lw-grid b:not(:first-child) {height:0;line-height:0;align-self:center}
 
 #le-journal .td-page .le-go[data-value^="fwEvening:"],
 #le-journal .td-page .lc-rem-row > button.le-link { font-weight:400 }
@@ -4457,4 +4457,19 @@ body {
 @media(max-width:600px){
   #le-journal .yc-weeks .yc-mode { flex-basis:100% }
   #le-journal .yc-weeks .yc-mode button { flex:1 }
+}
+
+.lw-modes {display:flex;padding:3px;border-radius:12px;background:#81999422;margin:0 auto 8px;max-width:360px}
+#le-journal .lw-modes button {flex:1;min-height:38px;border-radius:10px;font:600 14px system-ui;color:inherit}
+#le-journal .lw-modes button[aria-pressed=true] {background:#245e58;color:white}
+.lw-options {display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.lw[data-mode=all] .lw-scroll {overflow:clip;max-height:none;padding:7px 4px}
+.lw[data-mode=all] .lw-grid {height:55vh;height:min(55dvh,850px);grid-template-rows:16px repeat(90,minmax(0,1fr))}
+.lw[data-mode=all] .lw-grid b,.lw[data-mode=all] .lw-grid span {background:none;color:inherit}
+.lw[data-mode=all] .lw-chart {max-width:min(100%,740px);margin:auto}
+.lw[data-mode=all] .lw-cell[aria-current] {outline-color:#8040b8;outline-offset:0}
+@media(max-width:540px){
+  .lw {padding:4px}
+  #le-journal .lw-options .le-link {font-size:12px}
+  .lw[data-mode=all] .lw-chart:has(.lw-label) {--rail:96px}
 }
