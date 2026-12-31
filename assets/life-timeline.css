@@ -5241,6 +5241,40 @@ body {
 .la-review .la-key div {padding-block:6px}
 .la-review .la-key strong {display:inline-block;width:30px}
 .la-review .la-key[open] {padding-bottom:10px}
+#le-journal .la-dimensions h3 {margin-bottom:8px}
+.la-review .la-dimensions summary {
+  display:grid;grid-template-columns:minmax(0,1fr) 34% 48px 14px;align-items:center;
+  gap:clamp(8px,2cqw,16px);padding:12px 4px;list-style:none;line-height:1.35
+}
+.la-dimensions summary::-webkit-details-marker {display:none}
+.la-dimensions summary::after {
+  content:"";width:7px;height:7px;border:solid var(--sub);border-width:0 1.6px 1.6px 0;
+  transform:rotate(-45deg);justify-self:center
+}
+.la-dimensions details[open] summary::after {transform:rotate(45deg)}
+#le-journal .la-dimensions .area-name[data-area-accent] {
+  color:color-mix(in srgb,var(--area-text) 38%,var(--area-ink))
+}
+.la-dimensions .la-meter {height:6px;border-radius:6px;background:var(--edge);overflow:hidden}
+.la-dimensions .la-meter span {display:block;height:100%;border-radius:inherit;background:var(--rating)}
+.la-review .la-dimensions .la-detail-score {color:var(--rating);font-weight:650;text-align:right}
+.la-dimensions summary small {font-size:13px;color:var(--sub);font-weight:400;margin-left:2px}
+.la-dimensions dl {
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0 0 6px;
+  padding:5px 12px;gap:0 10px;background:var(--soft);border-radius:10px
+}
+.la-dimensions dt {color:var(--sub);font-size:13px}
+.la-dimensions dd {font-size:15px;font-weight:550;margin:0;overflow-wrap:anywhere}
+.la-review .la-dimensions .la-line {display:grid;grid-template-columns:1fr auto;padding:7px 6px;font-size:15px}
+.la-dimensions [lang=zh-Hans] {color:var(--sub);font-size:.9em;margin-left:4px}
+@container (max-width:440px) {
+  .la-review .la-dimensions summary {grid-template-columns:minmax(0,1fr) 22% 44px 12px;padding-inline:0}
+  .la-dimensions dl {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container (max-width:310px) {
+  .la-review .la-dimensions summary {grid-template-columns:minmax(0,1fr) 44px 12px}
+  .la-dimensions .la-meter {display:none}
+}
 .la-review .la-reference {border:1px solid var(--edge);border-radius:var(--radius);background:var(--shade)}
 .la-review .la-reference>summary {cursor:pointer;padding:13px 14px;color:var(--pine);font-weight:600;line-height:1.5}
 .la-review .la-reference>summary span {display:inline-block;font-size:13px;font-weight:500;margin-left:6px;color:var(--body)}
