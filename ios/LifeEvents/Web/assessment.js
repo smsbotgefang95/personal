@@ -235,34 +235,54 @@ window.LifeAssessment = (() => {
   const scoreColor = v => !Number.isFinite(v) ? 'var(--body)' :
     v < 4 ? 'var(--la-low)' : v < 8 ? 'var(--la-mid)' : 'var(--status-green)'
   function wheel(r,previous) {
-    const point = (n,radius) => {
-      const angle = n*Math.PI/6
-      return [(109+radius*Math.sin(angle)).toFixed(2),(109-radius*Math.cos(angle)).toFixed(2)].join(' ')
-    }
-    const sectors = areas.map(({id},i)=>{
-      const v = r.scores[id]
-      const arc = radius => `M 109 109 L ${point(i-.475,radius)} A ${radius} ${radius} 0 0 1 ${point(i+.475,radius)} Z`
-      return `<path d="${arc(86)}" fill="var(--soft)"/>
-        ${scored(v)&&v>0?`<path d="${arc(v*8.6)}" fill="${scoreColor(v)}"/>`:''}`
-    }).join('')
-    // Leave extra space between the three names across the top and bottom.
-    const labels = areas.map(({id,name,journal},i)=>{
+    const radius = 32.6
+    const point = (i,d) => {
       const angle = i*Math.PI/6
-      const nearPole = [1,5,7,11].includes(i)
-      const position = (x,y) => `left:${50+x*Math.sin(angle)}%;top:${50-y*Math.cos(angle)}%`
+      return [50+d*Math.sin(angle),50-d*Math.cos(angle)].map(n=>Number(n.toFixed(3)))
+    }
+    const labels = [], connectors = []
+    const sectors = areas.map(({id,name,journal},i)=>{
       const v = r.scores[id]
-      return `<div class="la-result">
-        <span style="${position(nearPole ? 50 : 39,nearPole ? 38 : 44)}">${areaName({name,journal})}</span>
-        <span class="la-mark" style="${position(24,24)}"><b style="color:${scoreColor(v)}">${score(v)}</b>
-          ${previous?comparison(v,previous.scores[id]):''}</span></div>`
+      const arc = d => `M50 50 L${point(i-.475,d)} A${d} ${d} 0 0 1 ${point(i+.475,d)} Z`
+      const [x,y] = point(i,radius)
+      const side = i===3 || i===9
+      const above = i<3 || i>9
+      const align = side ? (i===3?'right':'left') : (above?'top':'bottom')
+      // Fan the diagonals out so long names clear the rim.
+      const [endX,endY] = point(i,side ? 35 : 39.5)
+      const labelX = endX + ([2,4].includes(i)?3:[8,10].includes(i)?-3:0)
+      const markX = side ? (i===3?92.5:7.5) : labelX
+      const markY = side ? 56 : endY + (above?-7.2:7.2)
+      labels.push(`<div class="la-result la-${align}" style="left:${labelX}%;top:${endY}%">${areaName({name,journal})}</div>`)
+      connectors.push(`<g fill="var(--area-text,var(--body))"${window.lifeAreaAccent?.(journal)||''}>
+        <line x1="${x}" y1="${y}" x2="${labelX}" y2="${endY}" stroke="var(--area-text,var(--body))" stroke-width=".24" stroke-opacity=".8"/>
+        <circle cx="${x}" cy="${y}" r=".64" stroke="var(--paper)" stroke-width=".2"/></g>`)
+      const change = previous ? comparison(v,previous.scores[id]) : ''
+      return `<g class="la-slice"${window.lifeAreaAccent?.(journal)||''} tabindex="0" role="button" aria-label="${esc(name)}, ${score(v)}${change}">
+        <path d="${arc(radius)}" fill="var(--soft)"/>
+        ${scored(v)&&v>0?`<path d="${arc(radius*v/10)}" fill="${scoreColor(v)}"/>`:''}
+        <g class="la-tip" transform="translate(${markX} ${markY})" aria-hidden="true">
+          <rect x="-6.4" y="-2.55" width="12.8" height="5.1" rx="2.55" fill="var(--area-ink,var(--body))"/>
+          <text text-anchor="middle" dy=".35em" font-size="3.3" font-weight="650" fill="var(--paper)">${scored(v)?v+' / 10':'N/A'}</text>
+        </g></g>`
     }).join('')
-    return `<div class="la-wheel"><svg viewBox="23 23 172 172" aria-hidden="true">${sectors}
-      <circle cx="109" cy="109" r="43" fill="none" stroke="var(--edge)"/></svg>${labels}</div>`
+    const rings = [2,4,6,8,10].map(n=>`<circle cx="50" cy="50" r="${radius*n/10}"/>`).join('')
+    return `<div class="la-wheel"><svg viewBox="0 0 100 100">${sectors}
+      <g pointer-events="none"><g fill="none" stroke="var(--edge)" stroke-width=".19" opacity=".64">${rings}</g>
+      ${connectors.join('')}</g></svg>${labels.join('')}</div>`
+  }
+  function wheelInteraction(e) {
+    const slice = e.target.closest('.la-slice')
+    if (!slice) return
+    if (e.key==='Escape') return slice.blur()
+    if (e.type==='keydown' && !['Enter',' '].includes(e.key)) return
+    e.preventDefault()
+    slice.focus({preventScroll:true})
   }
   function comparison(v,previous) {
     if (!scored(v)||!scored(previous)) return ''
     const delta = v-previous
-    return `<small>${delta===0?'Same':(delta>0?'+':'')+delta}</small>`
+    return delta===0 ? ', unchanged' : ', change '+(delta>0?'+':'')+delta
   }
   const metric = (name,value,suffix="") => `<div><small>${esc(name)}</small><b style="color:${scoreColor(Number(value))}">${esc(value)}${suffix}</b></div>`
   const dimensionScores=(r,a)=>(r.dimensions[a.id]||[]).filter((_,i)=>a.dims[i])
@@ -288,7 +308,7 @@ window.LifeAssessment = (() => {
     return `<div class="la-metrics">${metric('Overall',r.overall,' / 10')}${metric('Area average',avg(Object.values(r.scores)))}
        ${full(r)?metric('Dimension avg.',avg(values)):''}</div>`+
       note('Your own satisfaction ratings stand alone. Averages exclude N/A.')+
-      '<h3>Life wheel</h3>'+(previous?note('Change in points since '+human(previous.date)+'.'):'')+
+      '<h3>Life wheel</h3>'+
       wheel(r,previous)+
       (insights.length?'<div class="la-insights">'+insights.map(note).join('')+'</div>':'')+
       (full(r)?'<h3>Dimension details</h3>'+applicable(r).map(a=>{
@@ -540,7 +560,8 @@ window.LifeAssessment = (() => {
       if(action==='results') return move(pages(r).findIndex(s=>s.name==='Assessment results'))
       move(action==='review'?pages(r).length-1:r.step+1)
     }
-    root.onclick=click
+    root.onclick=e=>e.target.closest(".la-slice") ? wheelInteraction(e) : click(e)
+    root.onkeydown=wheelInteraction
     root.oninput=onChange
     root.onchange=onChange
     render(false)
