@@ -534,8 +534,9 @@
   overflow: hidden;
 }
 #le-journal .le-rhead {
-  font-size: var(--reading-size);
-  font-weight: 620;
+  font-family: var(--title);
+  font-size: var(--section-size);
+  font-weight: 600;
   letter-spacing: -0.2px;
 }
 #le-journal .le-flash .le-split {
@@ -729,6 +730,8 @@
   color: var(--sub);
 }
 #le-journal .le-compact .le-name {
+  font-size: var(--entry-size);
+  font-weight: 600;
   display: block;
   margin: 3px 0;
 }
@@ -1521,9 +1524,6 @@
     min-height: 57px;
     padding-block: 16px;
   }
-  #le-journal .le-compact .le-name {
-    font-weight: 590;
-  }
   #le-journal .le-compact .le-quote {
     line-height: 1.58;
   }
@@ -2136,7 +2136,8 @@ body {
   font-weight: 400;
 }
 #le-journal .le-stats .le-area-name {
-  font-weight: 600;
+  font-size: var(--reading-size);
+  font-weight: 400;
   display: flex;
   align-items: center;
   justify-content: flex-start;
@@ -2183,8 +2184,8 @@ body {
   #le-journal .le-stats button:is(.le-area-name, .le-calendar-cell) {
     color: var(--ink);
     font-family: var(--sans);
-    font-size: 16px;
   }
+  #le-journal .le-stats button.le-calendar-cell { font-size: 16px }
   #le-journal .le-stats button { border-radius: 0; background: transparent }
   #le-journal .le-stats button.le-zero {
     color: color-mix(in srgb, var(--body) 26%, transparent);
@@ -4370,7 +4371,7 @@ body {
 #le-journal .td-slots .le-field > span[aria-hidden] { display:none }
 #le-journal .td-slots .le-field .le-review-prompt { position:absolute; clip-path:inset(50%); pointer-events:none }
 #le-journal .td-slots .le-field input[name^="title"] {
-  padding:5px; min-height:44px; width:100%; min-width:0; box-sizing:border-box; font-weight:500; text-overflow:ellipsis;
+  padding:5px; min-height:44px; width:100%; min-width:0; box-sizing:border-box; font-weight:400; text-overflow:ellipsis;
 }
 #le-journal .td-slots .fw-complete { grid-area:1 / 1; display:grid; place-items:center start; width:30px; min-width:0; max-width:none; height:44px; margin-inline-start:-9px; justify-content:start; padding:0 0 0 9px; background:transparent; border:0 }
 #le-journal .fw-complete[aria-checked=true] .fw-today-mark { background:#707070; border-color:#707070; color:white }
@@ -4722,6 +4723,8 @@ body {
 #le-journal h3:where(:not(.le-rich *, .le-story-heading *, .le-flash *, .cp-line *, .lm-selection *, .le-saved *)),
 #le-journal .tw-goal .le-look > h4,
 #le-journal .le-block > h4 { font-size:var(--section-size) !important }
+#le-journal .tw-goal .le-look > h4,
+#le-journal .le-block > h4 { font-weight:600 }
 /* Keep headings inside authored notes at their previous size. */
 #le-journal .le-rich h2 { font-size:24px !important }
 #le-journal :is(.le-rich h3,.le-story-heading h3,.le-flash h3,.cp-line h3,.lm-selection h3,.le-saved h3,
@@ -4748,6 +4751,18 @@ body {
   .lc-tool, .lc-disclosure > summary, .lc-links > .le-link,
   .lc-area-links > .le-link, .lc-plan-links > .le-link, .le-entry[data-do=area] .le-name,
   .pg-menu .lc-copy strong, .tc-menu .tc-card strong, .le-entry-actions .le-entry-option),
+/* Links to other screens share menu typography. Editing and form actions stay controls. */
+#le-journal .le-link:is(
+  [data-cp=direction], [data-do=actionPlan], [data-do=vision], [data-do=twelveWeekPlan],
+  [data-do=dashboard], [data-do=lifeAssessment], [data-do=lifePlan], [data-do=commitments],
+  [data-do=weeklyReview], [data-do=finalReview], [data-do=twSelect], [data-do=compare],
+  [data-do=rhIdeal], [data-do=rhWeek], [data-do=rhReview], [data-do=wbWellbeing], [data-do=wbMeaning],
+  [data-do=fwOpen], [data-do=ttHome], [data-do=relationships], [data-do=rcPage], [data-do=people],
+  [data-do=lsLearning], [data-do=lsJoy], [data-do=lsPage], [data-do=lsJoyPage], [data-do=lsFuturePage],
+  [data-do=legacy], [data-do=growth], [data-do=values], [data-do=pvPage], [data-do=haHome],
+  [data-do=drHome], [data-do=drBoard], [data-do=drAges], [data-do=drTimeline], [data-do=drDetail],
+  [data-do=bkYear], [data-do=bkGo], [data-do=bookshelf], [data-do=xpBoard], [data-do=xpHome], [data-do=xpJournal]
+),
 #web-menu .site-links a {
   font-size:var(--reading-size, 17px) !important;
   font-weight:400 !important;
