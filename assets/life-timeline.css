@@ -2155,11 +2155,19 @@ body {
   #le-journal .le-stats .le-single-month { display: none }
   #le-journal .le-stats label {
     display: flex;
-    margin: 6px 0;
+    margin: 0;
     gap: 0;
     font-size: 0;
   }
-  #le-journal .le-stats .le-picker { width: 100%; font-size: 14px; font-weight: 400 }
+  #le-journal .le-stats .le-picker {
+    width: 100%;
+    border: 0;
+    border-radius: 10px 10px 0 0;
+    background: color-mix(in srgb, var(--pine) 10%, transparent);
+    font-size: 14px;
+    font-weight: 400;
+  }
+  #le-journal .le-stats .le-picker:hover { background: color-mix(in srgb, var(--pine) 16%, transparent) }
   #le-journal .le-stats > strong { font-size: 14px; color: var(--body) }
   #le-journal .le-stats .le-calendar-cell {
     display: grid;
@@ -2174,6 +2182,13 @@ body {
     font-weight: 600;
   }
   #le-journal .le-stats button { border-radius: 0; background: transparent }
+  #le-journal .le-stats button.le-zero {
+    color: color-mix(in srgb, var(--body) 26%, transparent);
+    font-size: 12px;
+    font-weight: 400;
+  }
+  #le-journal .le-stats button.le-zero:is(:hover, :focus-visible) { color: var(--body) }
+  #le-journal .le-stats button:last-child { border-radius: 0 0 10px 10px }
   #le-journal .le-stats button[data-do="area"]:not(.le-area-name) {
     background: color-mix(in srgb, var(--pine) 6%, transparent);
     font-weight: 400;

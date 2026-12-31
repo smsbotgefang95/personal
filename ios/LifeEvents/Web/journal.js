@@ -876,7 +876,7 @@
         return btn('area', `<span class="le-bubble le-area-icon" style="${badgePaint(i)}">${areaIcon(i, 20)}</span>${esc(name)}`, 'le-area-name', i) +
           choices.map(m => {
             const n = counts.get(state.year + '-' + m) || 0
-            return btn('monthArea', n || '–', 'le-calendar-cell' + (n ? '' : ' le-zero'), i + ':' + m,
+            return btn('monthArea', n || '•', 'le-calendar-cell' + (n ? '' : ' le-zero'), i + ':' + m,
               `aria-label="${esc(name)}, ${n} in ${names[Number(m)-1]} ${state.year}"`)
           }).join('') +
           btn('monthArea', count, 'le-single-month', i, `aria-label="${esc(name)}, ${count} in ${period}"`) +
