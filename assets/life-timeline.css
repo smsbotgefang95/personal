@@ -4339,7 +4339,7 @@ body {
   color:var(--sub); font-size:14px;
 }
 #le-journal .td-heading { margin-bottom:14px }
-#le-journal .td-heading h2 { margin:0; color:light-dark(#bc490e,#ffab77); font-size:25px }
+#le-journal .td-heading h2 { margin:0; font-size:25px }
 #le-journal .td-count { gap:4px }
 #le-journal .td-count i { width:24px; height:5px; background:var(--edge); border-radius:4px }
 #le-journal .td-count i:first-child { margin-left:6px }
@@ -4348,7 +4348,7 @@ body {
 #le-journal .td-footer #fw-draft { font-size:14px; color:var(--sub) }
 #le-journal .td-footer .le-error:not(:empty) { flex-basis:100%; order:-1 }
 #le-journal .td-footer .le-row { margin:0 0 0 auto }
-#le-journal .td-footer .le-go { background:light-dark(#c94d0a,#a63f08); color:white; border-radius:24px; padding:10px 18px }
+#le-journal .td-footer .le-go { background:#eb650c; color:white; border-radius:24px; padding:10px 18px }
 #le-journal .td-footer .le-go::after { content:" →"; margin-left:6px }
 #le-journal .td-intentions .le-form { margin-top:0 }
 #le-journal .td-slots {
