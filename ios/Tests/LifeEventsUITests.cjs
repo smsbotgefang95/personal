@@ -10880,7 +10880,7 @@ for(const phone of [true,false]) test('business timeline shares scheduled weeks 
   assert.equal(select('.tg-head > div').textContent,'Q2 Close 6 deals')
   assert.equal(select('.tg-head em').textContent,'1 deal')
   assert.equal(select('.tg-head').querySelectorAll('i').length,6)
-  assert.equal(select('.tg-grid').querySelectorAll('.tg-slot.first.last').length,2)
+  assert.equal(select('.tg-grid').querySelectorAll('.tg-slot').length,2)
   assert.equal(select('.tg-name').textContent,'1Example <task>')
   await click('twView','g:List')
   assert.equal(select('.tw-goal h3').textContent,title)
