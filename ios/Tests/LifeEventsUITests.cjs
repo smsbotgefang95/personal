@@ -3342,7 +3342,11 @@ for (const phone of [false,true]) test('Most Used tags rank direct visible uses 
   await click('tmArea','*')
   assert.equal(tint('Health'),health)
   assert.equal(tint('Intellectual'),intellectual)
-  await click('tmArea','Intellectual')
+  const jump = select('#tm-jump')
+  assert.deepEqual(Array.from(jump.options, o => o.textContent), ['All areas','Health','Intellectual','Unassigned'])
+  jump.value = 'Intellectual'
+  jump.dispatchEvent(new jump.ownerDocument.defaultView.Event('input', {bubbles:true}))
+  assert.equal(select('#tm-jump').value, 'Intellectual')
   assert.equal(select('section[data-section="Intellectual"] h2').textContent, 'Intellectual')
   assert.equal(tint('Intellectual'),select('.tm-areas [aria-pressed=true]').style.getPropertyValue('--area'))
   assert.equal(popularTint('Books'),intellectual)
