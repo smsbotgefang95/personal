@@ -7178,7 +7178,7 @@ function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEn
         <div class="lp-tools"><select id="tm-jump" aria-label="Life Area">${choices.map(a=>'<option value="'+esc(a)+'" '+(browseArea===a?'selected':'')+'>'+title(a)+'</option>').join('')}</select>
         <input id="tm-query" type="search" aria-label="Search tags" placeholder="Search tags" value="${esc(query)}"></div>
         ${mostUsed}
-        <div class="lp-body"><div class="tm-areas" role="navigation" aria-label="Life Areas">${choices.map(a=>btn('tmArea',title(a),'',a,art(a)+' aria-pressed="'+(a===browseArea)+'"')).join('')}</div>
+        <div class="lp-body"><div class="tm-areas" role="navigation" aria-label="Life Areas">${choices.map(a=>btn('tmArea',a && a!=='*' ? esc(a) : title(a),'',a,art(a)+' aria-pressed="'+(a===browseArea)+'"')).join('')}</div>
         <div class="lp-groups">${order.map(a=>`<section data-section="${esc(a)}"><h2 ${art(a)}>${title(a)}</h2>${branch(sections.get(a))}</section>`).join('')}
         <p id="tm-none" hidden>No matching tags</p></div></div>
       </div></div>`
