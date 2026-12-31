@@ -16248,8 +16248,22 @@ ${esc(earlier)}</textarea></label>
         bottom=top+rect.height+6
         return {x,y,top,end:rect.left-box.left,mid:top+rect.height/2}
       })
-      chart.style.minHeight=bottom+'px'
+      const overview=chart.closest('.lw').dataset.mode==='all'
+      const height=grid.getBoundingClientRect().height
+      // Pack late milestones upward. Keep overflow entries in the full list.
+      let edge=height
+      for(let i=positions.length-1;i>=0;i--){
+        const pos=positions[i], h=2*(pos.mid-pos.top)
+        if(overview){
+          pos.top=Math.min(pos.top,edge-h)
+          pos.mid=pos.top+h/2
+          edge=pos.top-5
+        }
+        labels[i].style.visibility=pos.top<0?'hidden':''
+      }
+      chart.style.minHeight=overview?'':bottom+'px'
       svg.innerHTML=positions.map(({x,y,top,end,mid},i)=>{
+        if(top<0)return ''
         labels[i].style.top=top+'px'
         const color=['#096881','#843c91','#ac452b','#225a9e','#9c345e'][i%5]
         labels[i].style.setProperty('--ink',color)
@@ -16289,13 +16303,26 @@ ${esc(earlier)}</textarea></label>
     }
     const labels=Object.keys(events).map(k=>btn('weekEdit',esc(events[k].replaceAll('\n',' · ')),'lw-label',k)).join('')
     const list=Object.keys(events).map(k=>link('weekEdit',weekLabel(+k)+' — '+events[k].replaceAll('\n',' · '),k)).join('')
-    return '<section class="lw">'+link('weekEdit',birth?'Birthday · '+birth:'Set birthday for calendar dates','birth')+
-      (current>=0?link('weekEdit','This week · '+weekLabel(current),current):'')+
-      '<p>Select a box to color weeks or add events. Select an event name to edit it.</p>'+
-      '<input id="lw-fit" type="checkbox" checked><label for="lw-fit"> Fit all 52 weeks</label>'+
+    return '<section class="lw" data-mode="all">'+
+      '<div class="lw-modes" role="group" aria-label="Chart scale">'+
+      btn('weekScale','Entire Life','','all','aria-pressed="true"')+
+      btn('weekScale','Zoom to edit','','edit','aria-pressed="false"')+'</div>'+
+      '<div class="lw-options">'+link('weekEdit',birth?'Birthday · '+birth:'Set birthday for dates','birth')+
+      (current>=0?link('weekEdit','This week · '+weekLabel(current),current):'')+'</div>'+
       '<div class="lw-scroll"><div class="lw-chart"><div class="lw-grid">'+grid+'</div>'+
       (labels?'<svg class="lw-lines" aria-hidden="true"></svg>'+labels:'')+'</div></div>'+
       '<h2>Important events</h2>'+(list||'<p>Events you add will appear here in order.</p>')+'</section>'
+  }
+  function weekScale(mode,center=true){
+    const root=$('.lw'), scroll=root.querySelector('.lw-scroll')
+    state.weekZoom=mode==='edit'
+    root.dataset.mode=mode
+    for(const button of root.querySelectorAll('[data-do=weekScale]'))
+      button.setAttribute('aria-pressed',String(button.dataset.value===mode))
+    const anchor=mode==='edit' && center && root.querySelector('.lw-cell[aria-current]')
+    const box=scroll.getBoundingClientRect(), cell=anchor && anchor.getBoundingClientRect()
+    scroll.scrollLeft=cell?scroll.scrollLeft+cell.left-box.left+(cell.width-box.width)/2:0
+    scroll.scrollTop=cell?scroll.scrollTop+cell.top-box.top+(cell.height-box.height)/2:0
   }
   function editWeek(key) {
     const before=weekData()
@@ -16346,7 +16373,7 @@ ${esc(earlier)}</textarea></label>
         else delete value.events[n]
       }
       const top=scroller.scrollTop, scroll=$('.lw-scroll')
-      const x=scroll?.scrollLeft,y=scroll?.scrollTop,fit=$('#lw-fit')?.checked
+      const x=scroll?.scrollLeft,y=scroll?.scrollTop,mode=$('.lw')?.dataset.mode
       dialog.inert=true
       if(!await savePlanEdit({type:'dashboardSetting',id:'lifeWeeks',before,value})){
         dialog.inert=false
@@ -16356,7 +16383,7 @@ ${esc(earlier)}</textarea></label>
       close()
       render(top)
       const next=$('.lw-scroll')
-      if(next){$('#lw-fit').checked=fit;next.scrollLeft=x;next.scrollTop=y}
+      if(next){weekScale(mode,false);next.scrollLeft=x;next.scrollTop=y}
     }
     dialog.showModal()
   }
@@ -17781,10 +17808,21 @@ ${esc(earlier)}</textarea></label>
     else $('.le-top').insertBefore(nav, $('.le-tools'))
     relatedValues=null
     relatedWork=null
+    const previousWeeks=state.weekZoom && main.querySelector('.lw-scroll')
+    const weekX=previousWeeks?.scrollLeft,weekY=previousWeeks?.scrollTop
     weekObserver?.disconnect()
     main.innerHTML = renderers[v]()
     const chart=main.querySelector('.lw-chart')
-    if(chart)mountWeekLabels(chart)
+    if(chart){
+      if(state.weekZoom){
+        weekScale('edit',!previousWeeks)
+        if(previousWeeks){
+          chart.parentElement.scrollLeft=weekX
+          chart.parentElement.scrollTop=weekY
+        }
+      }
+      mountWeekLabels(chart)
+    }
     if (v==='twelveWeekPlan') mountCycle()
     if($('#year-writing'))$('#year-writing').originalText=reflections[state.year]??null
     mountFormDraft()
@@ -18288,6 +18326,7 @@ ${esc(earlier)}</textarea></label>
           break
         }
         case 'lifeWeeks': change('lifeWeeks'); break
+        case 'weekScale': return weekScale(value)
         case 'weekEdit': return editWeek(value)
         case 'dashRestore':
         case 'dashDefer': {
