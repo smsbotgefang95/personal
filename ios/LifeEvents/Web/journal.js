@@ -93,6 +93,7 @@
     return paint ? ' data-area-accent style="--area-accent:'+paint[0]+';--area-ink:light-dark('+paint[1]+','+paint[2]+');--area-text:light-dark('+paint[0]+','+paint[2]+')"' : ''
   }
   window.lifeAreaAccent = areaAccent
+  window.lifeAreaColor = name => areaArt.get(name)?.[0]
   window.lifeAreaIcon = name => areaArt.has(name) ? areaSymbol(areaArt.get(name), 17) : ''
   const areaLabel = name => areaArt.has(name)
     ? `<span class="area-name"${areaAccent(name)}>${esc(name)}</span>` : esc(name)

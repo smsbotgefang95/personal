@@ -152,15 +152,19 @@ test('Full results follow applicable areas, drop hidden scores and never bypass 
 
 test('Life wheel selects a Life Area accent by score band for every wedge',t=>{
   target.window.lifeAreaAccent = name => ' data-accent="'+name+'"'
-  t.after(()=>{delete target.window.lifeAreaAccent})
-  for (const [value,color] of [[1,'la-low'],[2,'la-low'],[3,'la-low'],[4,'la-mid'],[5,'la-mid'],[6,'la-mid'],[7,'la-mid'],[8,'status-green'],[9,'status-green'],[10,'status-green']]) {
+  const palette = {Love:'#da413c',Financial:'#e5b400',Health:'#4da888'}
+  target.window.lifeAreaColor = name => palette[name]
+  t.after(()=>{delete target.window.lifeAreaAccent; delete target.window.lifeAreaColor})
+  for (let value=1; value<=10; value++) {
+    const accent = value<=3 ? 'Love' : value<=7 ? 'Financial' : 'Health'
+    const color = palette[accent]
     const draft={...completedRatings(),step:14}
     for (const id of Object.keys(draft.scores)) draft.scores[id]=value
     const html=openDraft(draft)
-    assert.equal(html.split(`<summary style="--rating:var(--${color})">`).length-1,12)
-    assert.ok(html.includes(`Area average</small><b style="color:var(--${color})">${value}.0</b>`))
+    assert.equal(html.split(`<summary style="--rating:${color}">`).length-1,12)
+    assert.ok(html.includes(`Area average</small><b style="color:${color}">${value}.0</b>`))
     assert.ok(html.includes(`class="la-detail-score">${value}<small>/10</small>`))
-    const accent = { 'la-low':'Love', 'la-mid':'Financial', 'status-green':'Health' }[color]
+    assert.equal(html.split(`fill="${color}">${value} / 10</text>`).length-1,12)
     assert.equal(html.split(`data-accent="${accent}" fill="var(--area-accent, var(--body))"`).length-1,12)
   }
 })
