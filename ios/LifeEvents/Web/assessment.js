@@ -259,7 +259,7 @@ window.LifeAssessment = (() => {
       const change = previous ? comparison(v,previous.scores[id]) : ''
       return `<g class="la-slice"${window.lifeAreaAccent?.(journal)||''} tabindex="0" role="button" aria-label="${esc(name)}, ${score(v)}${change}">
         <path d="${arc(radius)}" fill="var(--soft)"/>
-        ${scored(v)&&v>0?`<path d="${arc(radius*v/10)}" fill="${scoreColor(v)}"/>`:''}
+        ${scored(v)&&v>0?`<path d="${arc(radius*v/10)}" fill="var(--area-accent, var(--body))"/>`:''}
         <g class="la-tip" transform="translate(${markX} ${markY})" aria-hidden="true">
           <rect x="-6.4" y="-2.55" width="12.8" height="5.1" rx="2.55" fill="var(--area-ink,var(--body))"/>
           <text text-anchor="middle" dy=".35em" font-size="3.3" font-weight="400" fill="var(--paper)">${scored(v)?v+' / 10':'N/A'}</text>

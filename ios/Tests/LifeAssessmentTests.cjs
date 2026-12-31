@@ -150,15 +150,15 @@ test('Full results follow applicable areas, drop hidden scores and never bypass 
   assert.doesNotMatch(incomplete,/Assessment results|data-la="save"/)
 })
 
-test('Life wheel matches wedge and number colors at score boundaries',()=>{
+test('Life wheel uses area colors for wedges and score colors for numbers',()=>{
   for (const [value,color] of [[1,'la-low'],[3,'la-low'],[4,'la-mid'],[5,'la-mid'],[6,'la-mid'],[7,'la-mid'],[8,'status-green'],[10,'status-green']]) {
     const draft={...completedRatings(),step:14}
     for (const id of Object.keys(draft.scores)) draft.scores[id]=value
     const html=openDraft(draft)
-    assert.equal(html.split(`<b style="color:var(--${color})">${value}</b>`).length-1,12)
+    assert.equal(html.split(`<summary style="--rating:var(--${color})">`).length-1,12)
     assert.ok(html.includes(`Area average</small><b style="color:var(--${color})">${value}.0</b>`))
-    assert.ok(html.includes(`class="la-detail-score" style="color:var(--${color})">${value}/10`))
-    assert.equal(html.split(`fill="var(--${color})"`).length-1,value ? 12 : 0)
+    assert.ok(html.includes(`class="la-detail-score">${value}<small>/10</small>`))
+    assert.equal(html.split('fill="var(--area-accent, var(--body))"').length-1,12)
   }
 })
 
