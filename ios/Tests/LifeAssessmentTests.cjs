@@ -150,15 +150,18 @@ test('Full results follow applicable areas, drop hidden scores and never bypass 
   assert.doesNotMatch(incomplete,/Assessment results|data-la="save"/)
 })
 
-test('Life wheel uses area colors for wedges and score colors for numbers',()=>{
-  for (const [value,color] of [[1,'la-low'],[3,'la-low'],[4,'la-mid'],[5,'la-mid'],[6,'la-mid'],[7,'la-mid'],[8,'status-green'],[10,'status-green']]) {
+test('Life wheel selects a Life Area accent by score band for every wedge',t=>{
+  target.window.lifeAreaAccent = name => ' data-accent="'+name+'"'
+  t.after(()=>{delete target.window.lifeAreaAccent})
+  for (const [value,color] of [[1,'la-low'],[2,'la-low'],[3,'la-low'],[4,'la-mid'],[5,'la-mid'],[6,'la-mid'],[7,'la-mid'],[8,'status-green'],[9,'status-green'],[10,'status-green']]) {
     const draft={...completedRatings(),step:14}
     for (const id of Object.keys(draft.scores)) draft.scores[id]=value
     const html=openDraft(draft)
     assert.equal(html.split(`<summary style="--rating:var(--${color})">`).length-1,12)
     assert.ok(html.includes(`Area average</small><b style="color:var(--${color})">${value}.0</b>`))
     assert.ok(html.includes(`class="la-detail-score">${value}<small>/10</small>`))
-    assert.equal(html.split('fill="var(--area-accent, var(--body))"').length-1,12)
+    const accent = { 'la-low':'Love', 'la-mid':'Financial', 'status-green':'Health' }[color]
+    assert.equal(html.split(`data-accent="${accent}" fill="var(--area-accent, var(--body))"`).length-1,12)
   }
 })
 
