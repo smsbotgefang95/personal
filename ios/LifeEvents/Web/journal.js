@@ -3711,7 +3711,8 @@
           'aria-label="'+label+'" title="'+label+'" style="background:'+activityColor(a.area)+
           ';grid-column:'+(offset+from+1)+' / span '+(to-from+1)+';grid-row:'+(lane+2)+'"')
       }).join('')
-      return '<div class="yc-row yc-month'+(planning?' yc-planning':'')+'"><strong style="grid-column:1 / span '+(offset+1)+'">'+month+'</strong>'+cells+blocks+'</div>'
+      const layout = weekly && lanes.length===1 ? ' yc-single' : weekly && lanes.length===2 ? ' yc-double' : ''
+      return '<div class="yc-row yc-month'+(planning?' yc-planning':'')+layout+'"><strong style="grid-column:1 / span '+(offset+1)+'">'+month+'</strong>'+cells+blocks+'</div>'
     }).join('')
     const list = visible.map(a=>btn('ycEdit',
       '<i style="background:'+activityColor(a.area)+'"></i><span>'+esc(a.title)+'</span><small>'+
