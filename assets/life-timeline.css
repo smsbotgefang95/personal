@@ -4359,6 +4359,7 @@ body {
 #le-journal[data-view=yearCalendar] #le-content { max-width:none }
 #le-journal .yc-bar, #le-journal .yc-keys { display:flex; flex-wrap:wrap; gap:6px; align-items:center }
 #le-journal .yc-bar { margin:12px 0; gap:10px }
+#le-journal .yc-keys { margin-bottom:12px }
 #le-journal .yc-bar strong { font: bold 14px var(--book) }
 #le-journal .yc-bar button, #le-journal .yc-key {
   border:1px solid var(--edge); padding:7px 11px; border-radius:10px; font-size:14px; background:var(--paper)
