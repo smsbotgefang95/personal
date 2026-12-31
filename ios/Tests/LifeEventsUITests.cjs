@@ -1957,7 +1957,7 @@ for (const phone of [true,false]) {
 for (const phone of [true,false]) {
   test('Alignment Review sync preserves the yearly draft and selection, phone='+phone,async t=>{
     const {click,remote,select,bridge}=await screen(t,phone)
-    await click('legacyTool',['reviewReflection'])
+    await click('year')
     const field=select('#year-writing [name=thoughts]')
     field.focus()
     changeControl(field,'Unfinished reflection')
@@ -6349,7 +6349,7 @@ for(const phone of [true,false]){
     await click('year')
     assert.deepEqual(current(),['reviews'])
     assert.equal(select('[data-group=periods]'),null)
-    assert.equal(select('#year-writing'),null)
+    assert.ok(select('#year-writing'))
     await click('back')
     assert.equal(root.dataset.view,'reviews')
     assert.equal(action('allTools'),null)
@@ -10421,15 +10421,9 @@ for(const phone of [true,false])test('Yearly Review preserves notes and saves op
   assert.equal(action('guide','Yearly'),null)
   assert.match(select('.review-goals').textContent,/First quarter.*Partially achieved.*Weekly walk.*1 of 2 completed/)
   assert.doesNotMatch(select('.le-review').textContent,/Future quarter goal|memories/i)
-  assert.equal(select('#year-writing'),null)
-  assert.doesNotMatch(select('.le-review').textContent,/My Reflection|What did I accomplish|Existing reflection/)
-  changeControl(select('#le-year'),'2020')
-  assert.equal(select('#year-writing'),null)
-  assert.deepEqual(copy(data()),original)
-  await click('legacyTool',['reviewReflection'])
-  changeControl(select('#le-year'),'2024')
   assert.equal(select('[name=thoughts]').value,'Existing reflection')
   assert.deepEqual(copy(data()),original)
+  assert.doesNotMatch(select('.le-review').textContent,/My Reflection/i)
   const prompts=()=>Array.from(select('#year-writing').querySelectorAll('.le-review-prompt'),el=>el.textContent)
   assert.deepEqual(prompts(),['What did I accomplish?','What did I learn?','What will I do differently next year?'])
   changeControl(select('[name=accomplished]'),'Finish a book')
@@ -10478,13 +10472,13 @@ test('Yearly Review carries older unsaved Looking Ahead answers through a draft 
   controls[3][1]='Read'
   const drafts=JSON.stringify({[id]:{id,initial,fields:{controls},areas:[],originalAreas:[]}})
   const first=await screen(t,true,drafts)
-  await first.click('legacyTool',['reviewReflection'])
+  await first.click('year')
   changeControl(first.select('#le-year'),'2024')
   assert.equal(first.select('[name=thoughts]').value,'Old draft')
   changeControl(first.select('[name=learned]'),'Small steps')
   await new Promise(resolve=>setImmediate(resolve))
   const resumed=await screen(t,true,first.bridge.drafts)
-  await resumed.click('legacyTool',['reviewReflection'])
+  await resumed.click('year')
   changeControl(resumed.select('#le-year'),'2024')
   assert.equal(resumed.select('[name=learned]').value,'Small steps')
   assert.equal(resumed.select('[name=ahead0]'),null)
@@ -10494,7 +10488,7 @@ test('Yearly Review carries older unsaved Looking Ahead answers through a draft 
 
 test('Yearly Review autosave retains a failed write for retry and protects remote edits',async t=>{
   const {select,click,bridge,data,remote}=await screen(t,false)
-  await click('legacyTool',['reviewReflection'])
+  await click('year')
   const year=select('#le-year').value
   bridge.failWrite=true
   const box=typeIn(select,'learned','First answer')
@@ -10555,7 +10549,7 @@ test('Writing autosave updates a saved wish and keeps its history',async t=>{
 
 test('Yearly Review autosave waits for composition and handles repeated edits',async t=>{
   const {click,select,data,bridge}=await screen(t,true)
-  await click('legacyTool',['reviewReflection'])
+  await click('year')
   const year=select('#le-year').value
   const box=select('[name=learned]')
   const emit=type=>box.dispatchEvent(new box.ownerDocument.defaultView.Event(type,{bubbles:true}))
