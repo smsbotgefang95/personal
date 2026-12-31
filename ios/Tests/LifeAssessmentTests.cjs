@@ -101,6 +101,20 @@ function openDraft(draft,records=[]) {
   return root.innerHTML
 }
 
+test('Review and saved assessment keep the wheel without automatic insights',()=>{
+  const record=completedRatings()
+  delete record.step
+  const root={querySelector:()=>null}
+  target.window.LifeAssessment.mount(root,{today:record.date,records:[record],openId:record.id})
+  assert.match(root.innerHTML,/Saved · Deep/)
+  const review=openDraft({...record,step:17,hasResultsStep:true})
+  assert.match(review,/Review before saving/)
+  for(const html of [review,root.innerHTML]) {
+    assert.match(html,/Life wheel/)
+    assert.doesNotMatch(html,/la-insights/)
+  }
+})
+
 test('in-progress Deep step 15 shows ratings first and preserves previously typed answers',()=>{
   const draft={...completedRatings(),step:14,values:'Learn every day',goals:'Write a book'}
   const prior={...completedRatings(),id:'assess-prior',date:'2026-09-30'}

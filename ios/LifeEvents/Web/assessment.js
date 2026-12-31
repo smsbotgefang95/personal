@@ -333,7 +333,7 @@ window.LifeAssessment = (() => {
       (steps?`<div class="la-nav">${btn('edit:0','Edit overall score')}${btn('edit:1','Edit area scores')}</div>`:'')+
       '<h3>Life wheel</h3>'+
       wheel(r,previous)+
-      (insights.length?'<div class="la-insights">'+insights.map(note).join('')+'</div>':'')+
+      (ratingsOnly && insights.length?'<div class="la-insights">'+insights.map(note).join('')+'</div>':'')+
       (full(r)?dimensionDetails(r,steps):'')+
       (steps && full(r)?`<div class="la-nav">${steps.map((step,i)=>['Assessment results','Annual review','Quarterly priorities'].includes(step.name)?btn('edit:'+i,(step.name==='Assessment results'?'View ':'Edit ')+step.name.toLowerCase()):'').join('')}</div>`:'')+
       (!ratingsOnly && r.priorities.length?'<h3>Quarterly priorities</h3>'+'<p class="la-note">'+r.priorities.map(k=>areaName(areas.find(a=>a.id===k))).join(', ')+'</p>':'')+
