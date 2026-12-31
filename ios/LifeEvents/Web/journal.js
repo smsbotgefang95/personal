@@ -863,7 +863,7 @@
     const period = state.year + '-' + month
     const choices = Array.from({length: 12}, (_, i) => String(i + 1).padStart(2, '0'))
     cover(browser?'Life areas':'Life Areas', totals(allByYear()) + ' in ' + state.year)
-    return `<div class="le-split le-headrow"><div><h2>What you recorded</h2>${!browser ? '<div class="le-row">'+dashboardLink()+'</div>' : ''}<p class="le-mini">Each memory counts in every area you tagged.</p></div></div>
+    return `<div class="le-split le-headrow"><div><p class="le-mini">Each memory counts in every area you tagged.</p></div></div>
       <div class="le-stats"><strong>Life area</strong>
         ${choices.map(m => `<strong class="le-calendar-cell">${names[Number(m)-1].slice(0,3)}</strong>`).join('')}
         <label class="le-single-month">Month<span class="le-picker"><span>${names[Number(month) - 1]}</span>${I('down', 14)}${pick('areaMonth', choices, month, 'Month', m => names[Number(m) - 1], true)}</span></label>
