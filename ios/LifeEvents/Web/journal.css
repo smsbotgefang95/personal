@@ -4194,7 +4194,7 @@ body {
 }
 #le-journal .cr-outcome + .cr-outcome { border-top:1px solid var(--edge); padding-top:16px }
 #le-journal .cr-outcome input[type=checkbox] { margin-block:calc((1lh - 19px)/2) 0; font:inherit }
-#le-journal .cr-outcome strong { white-space:pre-wrap; font-weight:600 }
+#le-journal .cr-outcome strong { white-space:pre-wrap; font-weight:400 }
 #le-journal .cr-outcome small { display:block; margin-top:3px; color:var(--sub); font:14px/1.4 var(--sans) }
 #le-journal .cr-outcome small b { color:var(--area-text,var(--sub)); font-weight:600 }
 #le-journal .cr-outcome small b::before { content:""; display:inline-block; width:.55em; height:.55em; background:currentColor; border-radius:50%; margin-right:.4em; vertical-align:.08em }
