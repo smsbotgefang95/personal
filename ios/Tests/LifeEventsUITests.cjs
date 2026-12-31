@@ -3343,6 +3343,7 @@ for (const phone of [false,true]) test('Most Used tags rank direct visible uses 
   assert.equal(tint('Health'),health)
   assert.equal(tint('Intellectual'),intellectual)
   await click('tmArea','Intellectual')
+  assert.equal(select('section[data-section="Intellectual"] h2').textContent, 'Intellectual')
   assert.equal(tint('Intellectual'),select('.tm-areas [aria-pressed=true]').style.getPropertyValue('--area'))
   assert.equal(popularTint('Books'),intellectual)
   assert.deepEqual(ranked(),[['Books','1']])
@@ -9065,7 +9066,7 @@ for (const phone of [false, true]) test('Timeline hashtag search saves the origi
   const search = dialog.querySelector('input[type=search]')
   const heading = dialog.querySelector('.lp-groups h2')
   assert.equal(dialog.querySelector('nav button:nth-child(2)').textContent, 'Intellectual')
-  assert.equal(heading.textContent, '02 · Intellectual')
+  assert.equal(heading.textContent, 'Intellectual')
   assert.equal(heading.style.getPropertyValue('--area'), heading.querySelector('svg').getAttribute('fill'))
   function results(term) {
     search.value = term

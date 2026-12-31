@@ -7143,6 +7143,7 @@ function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEn
     const order = window.orderLifeAreas([...sections.keys()].filter(Boolean))
     if (sections.has('')) order.push('')
     if (!sections.has(browseArea)) browseArea = '*'
+    const plainTitle = a => esc(a==='*' ? 'All areas' : a || 'Unassigned')
     const title = a => esc(a==='*' ? 'All areas' : a ? areaTitle(a) : 'Unassigned')
     const art = a => a && a!=='*' ? 'data-tm-art="'+esc(a)+'"' : ''
     function branch(nodes,path=[]) {
@@ -7178,8 +7179,8 @@ function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEn
         <div class="lp-tools"><select id="tm-jump" aria-label="Life Area">${choices.map(a=>'<option value="'+esc(a)+'" '+(browseArea===a?'selected':'')+'>'+title(a)+'</option>').join('')}</select>
         <input id="tm-query" type="search" aria-label="Search tags" placeholder="Search tags" value="${esc(query)}"></div>
         ${mostUsed}
-        <div class="lp-body"><div class="tm-areas" role="navigation" aria-label="Life Areas">${choices.map(a=>btn('tmArea',a && a!=='*' ? esc(a) : title(a),'',a,art(a)+' aria-pressed="'+(a===browseArea)+'"')).join('')}</div>
-        <div class="lp-groups">${order.map(a=>`<section data-section="${esc(a)}"><h2 ${art(a)}>${title(a)}</h2>${branch(sections.get(a))}</section>`).join('')}
+        <div class="lp-body"><div class="tm-areas" role="navigation" aria-label="Life Areas">${choices.map(a=>btn('tmArea',plainTitle(a),'',a,art(a)+' aria-pressed="'+(a===browseArea)+'"')).join('')}</div>
+        <div class="lp-groups">${order.map(a=>`<section data-section="${esc(a)}"><h2 ${art(a)}>${plainTitle(a)}</h2>${branch(sections.get(a))}</section>`).join('')}
         <p id="tm-none" hidden>No matching tags</p></div></div>
       </div></div>`
   }
@@ -11340,7 +11341,7 @@ window.CompassFlow = (() => {
   function mountTags(container, value, required, names = tagNames()) {
     return window.JournalPeople.mount(container, {
       recentEntries: () => stories, tagMode: true, tagPaths: hierarchy.paths, tagAreas,
-      paintFilter: paintTagArea, areaTitle: tagAreaTitle,
+      paintFilter: paintTagArea,
       label: required ? 'Tags (required)' : 'Tags',
       value, names,
     })

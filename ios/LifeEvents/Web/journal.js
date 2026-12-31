@@ -203,7 +203,7 @@
   function mountTags(container, value, required, names = tagNames()) {
     return window.JournalPeople.mount(container, {
       recentEntries: () => stories, tagMode: true, tagPaths: hierarchy.paths, tagAreas,
-      paintFilter: paintTagArea, areaTitle: tagAreaTitle,
+      paintFilter: paintTagArea,
       label: required ? 'Tags (required)' : 'Tags',
       value, names,
     })
