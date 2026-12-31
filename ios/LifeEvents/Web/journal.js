@@ -3581,7 +3581,7 @@
       <summary><span>${esc(title)}${hint?`<small>${esc(hint)}</small>`:''}</span>${I('down',17)}</summary>
       ${body}</details>`
   }
-  const stepTitles={yearCalendar:'Year Calendar',finalReview:'12-Week Review',weeklyReview:'Weekly Review',weeklyScore:'Weekly Plan',twelveWeekPlan:'12-Week Plan',strategies:'Strategies',actionPlan:'Action Plan',reviewReflection:'Review and Reflection'}
+  const stepTitles={yearCalendar:'Calendar',finalReview:'12-Week Review',weeklyReview:'Weekly Review',weeklyScore:'Weekly Plan',twelveWeekPlan:'12-Week Plan',strategies:'Strategies',actionPlan:'Action Plan',reviewReflection:'Review and Reflection'}
   const visionSteps={statement:'Life Vision',history:'Vision history',goals:'Goals',periods:'All planning periods'}
   const strategicPeriods=Journal.goalHorizons.slice(0,Journal.goalHorizons.indexOf('Annual')+1)
   const actionPeriods=Journal.goalHorizons.slice(strategicPeriods.length)
@@ -3655,7 +3655,7 @@
     return cycleDate(anchor,84*Math.floor((Date.parse(date)-Date.parse(anchor))/(84*86400000)))
   }
   function yearCalendar() {
-    cover('Year Calendar','')
+    cover('Calendar','')
     const year = state.calendarYear ??= Number(today().slice(0,4))
     state.calendarMode ??= 'weeks'
     const weekly = state.calendarMode==='weeks'
@@ -3799,7 +3799,7 @@
         ['year','Yearly Review','clock']]],
     ]:[
       ['Planning',[
-        ['yearCalendar','Year Calendar','calendar'],
+        ['yearCalendar','Calendar','calendar'],
         ['twelveWeekPlan','12-Week Plan','visionTarget'],
         ['weeklyScore','Weekly Plan','trend']]],
       ['Life Foundation',[
