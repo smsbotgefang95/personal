@@ -343,7 +343,7 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
 .lp-people-only #le-person-options { min-height: 0 }
 
 #le-journal:has(.tm-browse) #le-content { padding: 14px 24px }
-.tm-browse > .le-row, .tm-browse > .le-row > .le-row { display: flex; flex-wrap: wrap; gap: 8px }
+.tm-toolbar > .le-row, .tm-toolbar > .le-row > .le-row { display: flex; flex-wrap: wrap; gap: 8px }
 .tm-browse .lp-browser {
   --accent: var(--pine, #EB650C);
   --tint: var(--shade, light-dark(#fdefe7,#242421));
@@ -352,6 +352,7 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
 }
 /* Keep search and the area list within the journal's single scroll view. */
 .tm-browse .lp-browser { --search-height: 64px }
+.tm-toolbar { display: contents }
 .tm-browse .lp-tools {
   position: sticky;
   top: 0;
@@ -359,6 +360,24 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
   height: var(--search-height);
   background: var(--paper);
   box-shadow: 0 1px var(--line);
+}
+@media (min-width: 761px) and (pointer: fine) {
+  .tm-browse { container-type: inline-size }
+  @container (min-width: 860px) {
+    .tm-toolbar {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: var(--paper);
+      box-shadow: 0 1px var(--line);
+    }
+    .tm-toolbar .lp-tools { order: -1; position: static; flex: 1 0 180px; box-shadow: none }
+    .tm-toolbar #tm-query { min-width: 0 }
+  }
 }
 .tm-popular { padding-block: 6px }
 #le-journal .tm-popular summary {

@@ -323,10 +323,12 @@ function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEn
         `data-tm-tint="${esc(tagAreas.get(popular[index]))}" aria-label="${esc(name)}, ${count} direct ${count === 1 ? 'use' : 'uses'}"`)).join('')}</div>
     </details>` : ''
     return `<div class="tm-browse">
-      <div class="le-row">${toolbar}${btn('tmStart','Filter tags','le-ghost')}</div>
       <div class="lp-browser">
-        <div class="lp-tools"><select id="tm-jump" aria-label="Life Area">${choices.map(a=>'<option value="'+esc(a)+'" '+(browseArea===a?'selected':'')+'>'+plainTitle(a)+'</option>').join('')}</select>
+        <div class="tm-toolbar">
+            <div class="le-row">${toolbar}${btn('tmStart','Filter tags','le-ghost')}</div>
+          <div class="lp-tools"><select id="tm-jump" aria-label="Life Area">${choices.map(a=>'<option value="'+esc(a)+'" '+(browseArea===a?'selected':'')+'>'+plainTitle(a)+'</option>').join('')}</select>
         <input id="tm-query" type="search" aria-label="Search tags" placeholder="Search tags" value="${esc(query)}"></div>
+        </div>
         ${mostUsed}
         <div class="lp-body"><div class="tm-areas" role="navigation" aria-label="Life Areas">${choices.map(a=>btn('tmArea',plainTitle(a),'',a,art(a)+' aria-pressed="'+(a===browseArea)+'"')).join('')}</div>
         <div class="lp-groups">${order.map(a=>`<section data-section="${esc(a)}"><h2 ${art(a)}>${plainTitle(a)}</h2>${branch(sections.get(a))}</section>`).join('')}
