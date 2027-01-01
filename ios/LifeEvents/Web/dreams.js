@@ -259,7 +259,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
         (entries.length?'<ul class="dr-wishes">'+entries.map(item).join('')+'</ul>':note(selected?'No matching items.':'No items yet.'))+'</section>'
     }
     const pending=Object.keys(drafts).filter(k=>k.startsWith('dream:')&&(!db[k.slice(6)]||db[k.slice(6)].stage==='No longer interested'))
-    return wrap(row(button('drNew','Add an item','',true)+filter)+
+    return wrap(row(filter+button('drNew','Add an item','',true))+
       pending.map(k=>link('drEdit','Continue draft · '+(drafts[k].fields.title||'Untitled'),k.slice(6))).join('')+
       wishTypes.map(section).join('')+
       '<details class="dr-done" data-group="fulfilled" '+(state.groups?.fulfilled?'open':'')+
