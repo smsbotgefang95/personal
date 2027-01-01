@@ -320,6 +320,10 @@ TOOL_FILES = {'ios/tools/'+name for name in
               ('LifeCompassRelease.md','life_release.py','test-life-release.py')}
 
 
+MAC_RECORDING_FILES = {'ios/tools/'+name for name in
+                       ('DockCapture.swift','deploy-life-mac.py','test-life-dock.py','LifeCompassMac.md')}
+
+
 class WebDrift(RuntimeError):
     pass
 
@@ -331,7 +335,7 @@ def web_revision(tracked, sha):
     require(run('git','merge-base',tracked,sha) == tracked,
             'Production history diverged or advanced')
     changed = run('git','diff','--no-renames','--name-only',tracked,sha).splitlines()
-    if not changed or not set(changed) <= TOOL_FILES:
+    if not changed or not set(changed) <= (TOOL_FILES | MAC_RECORDING_FILES):
         raise WebDrift(f'Production tracks {tracked}, expected {sha}')
     return changed
 
@@ -912,7 +916,8 @@ def publish_tools(commit):
         require(run('git','rev-list','--parents','-1',commit).split()==[commit,base],
                 'Review tooling against current main')
         paths = set(run('git','diff','--no-renames','--name-only',base,commit).splitlines())
-        require(paths and paths <= TOOL_FILES,'Only release tooling is allowed')
+        require(paths and (paths <= TOOL_FILES or paths == MAC_RECORDING_FILES),
+                'Only release tooling is allowed in separate coordinator or Mac recorder commits')
         with checkout(base) as root:
             require(publish(root,base,commit)==commit,'Unexpected publication')
         require(upstream()==commit,'Recheck GitHub main')

@@ -248,6 +248,26 @@ with r.release_slot(state,dict(task=1)):
             r.publish_tools(commit)
         publish.assert_not_called()
 
+    def test_mac_recorder_is_an_independent_complete_tool_set(self):
+        commit='a'*40
+        files=['ios/tools/'+n for n in ('DockCapture.swift','deploy-life-mac.py',
+                                        'test-life-dock.py','LifeCompassMac.md')]
+        self.mock('upstream',side_effect=['base']*4+[commit])
+        run=self.mock('run')
+        self.mock('checkout',return_value=nullcontext(self.path))
+        publish=self.mock('publish',return_value=commit)
+        with patch.object(r,'STATE',self.path):
+            for group in (files[:-1],files+['ios/tools/life_release.py'],files+['deploy.sh']):
+                run.side_effect=[commit+' base','\n'.join(group)]
+                with self.assertRaisesRegex(RuntimeError,'Only release tooling'):
+                    r.publish_tools(commit)
+            publish.assert_not_called()
+            run.side_effect=[commit+' base','\n'.join(files)]
+            self.assertEqual(r.publish_tools(commit),0)
+            publish.assert_called_once_with(self.path,'base',commit)
+            run.side_effect=['b'*40,'\n'.join(files)]
+            self.assertEqual(r.web_revision('b'*40,commit),files)
+
     def test_tools_publication_never_installs(self):
         commit='a'*40
         self.mock('upstream',side_effect=['base',commit])

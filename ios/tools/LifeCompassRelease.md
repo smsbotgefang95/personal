@@ -30,7 +30,7 @@ The first process applies each distinct unpublished SHA in order in an isolated 
 
 The private release folder contains requests.json, report.json and result.json. A follower's leader file points to the shared folder. If the publisher is interrupted, check GitHub history, the original SHAs, and the reports before recovery. Never replay an uncertain publication. Keep branches and reviewed commits until verified. If already published, use --deploy without --publish for authorized outstanding targets only.
 
-For explicitly authorized GitHub-only coordinator maintenance use `--publish-tools FULL_REVIEWED_SHA`. Only the coordinator, its tests and this guide may change. The commit must be directly based on current main. The shared release lock, validation and push checks apply. No app or website installation is performed.
+For explicitly authorized GitHub-only coordinator maintenance use `--publish-tools FULL_REVIEWED_SHA`. A commit may change only the coordinator, its tests and this guide, or separately the complete Mac recording set (DockCapture.swift, deploy-life-mac.py, test-life-dock.py and LifeCompassMac.md). Never mix these groups. The commit must be directly based on current main. The shared release lock, validation and push checks apply. No app or website installation is performed.
 
 ## Publish a reviewed change
 
@@ -72,7 +72,7 @@ The private queue groups reports by repository, exact GitHub revision and paired
 
 ## Website recovery across chats
 
-The production tracking revision may lag GitHub only by changes confined to this guide, life_release.py and test-life-release.py. Verification checks ancestry, compares a SHA-256 manifest of the static nginx tree with the clean checkout, and still checks live HTTP and Life Compass assets. The manifest follows deploy.sh exclusions, ignores generated site-revisions.json and server CPython bytecode caches and checks presence only for the two runtime-managed vocabulary and English data files. The report lists actual revisions and any tooling difference. Never infer that website equivalence verifies native apps.
+The production tracking revision may lag GitHub only by changes confined to the coordinator files and Mac recording set listed above. Verification checks ancestry, compares a SHA-256 manifest of the static nginx tree with the clean checkout, and still checks live HTTP and Life Compass assets. The manifest follows deploy.sh exclusions, ignores generated site-revisions.json and server CPython bytecode caches and checks presence only for the two runtime-managed vocabulary and English data files. The report lists actual revisions and any tooling difference. Never infer that website equivalence verifies native apps.
 
 Website-only recovery without a new commit checks the live result under the same FIFO lock. Compatible waiting chats share a receipt. Later requests verify the existing deployment again and skip deployment if current. A failed network probe or divergent history stops recovery. Do not resubmit another chat’s request.
 
