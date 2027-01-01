@@ -2110,7 +2110,7 @@ body {
 #le-journal .le-look > * + * { margin-top: 10px }
 #le-journal .le-look .le-row { flex-wrap: wrap; gap: 8px }
 #le-journal .le-anniversary strong { color: var(--gold); font-size: 13px }
-#le-journal #le-content p.le-mini.le-area-note { font-size: 14px }
+#le-journal #le-content p.le-mini.le-area-note { margin-top: 12px; font-size: 14px }
 #le-journal .le-stats {
   display: grid;
   grid-template-columns: minmax(0,1fr) minmax(116px,24%) minmax(74px,20%);
