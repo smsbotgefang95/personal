@@ -294,6 +294,7 @@
 #le-journal .la-board :is(.la-list,.la-side) {border:1px solid var(--edge);background:var(--paper);border-radius:16px;padding:14px;min-width:0}
 #le-journal .la-board h3 {display:flex;align-items:center;gap:8px;margin:4px 0;font-size:21px}
 #le-journal .la-board .la-note {font-size:14px;margin:6px 0 12px}
+#le-journal .la-score-head {display:none}
 #le-journal .la-row {display:grid;grid-template-columns:1fr auto;align-items:center;border-top:1px solid var(--edge);scroll-margin-top:12px;padding:4px 0}
 #le-journal .la-row:has([aria-pressed=true]),#le-journal .la-tabs {background:var(--tint);border-radius:10px}
 #le-journal .la-board button {display:flex;align-items:center;justify-content:center;gap:7px;border:0;background:transparent;color:var(--rating-orange);min-height:36px;padding:4px 7px;font:600 14px/1.2 -apple-system,sans-serif;border-radius:8px}
@@ -321,16 +322,28 @@
 #le-journal .la-editor .la-nav {justify-content:space-between}
 #le-journal .la-review:has(.la-board)>.la-nav {position:sticky;bottom:0;z-index:2;background:var(--paper);padding-block:6px}
 @container (min-width:650px) {
-  #le-journal .la-row {grid-template-columns:161px minmax(0,1fr) 80px}
+  #le-journal :is(.la-row,.la-score-head) {grid-template-columns:161px minmax(0,1fr) 80px}
   #le-journal .la-row [role=radiogroup] {grid-area:1/2}
 }
 @container (min-width:1000px) {
-  #le-journal .la-board {grid-template-columns:1.65fr 1fr;align-items:start;padding:14px;border:1px solid var(--edge);border-radius:16px}
+  #le-journal .la-board {position:relative;isolation:isolate;grid-template-columns:1.7fr 1fr;align-items:start;row-gap:0;grid-template-rows:repeat(12,max-content) 1fr}
   #le-journal .la-board .la-list {display:contents}
-  #le-journal .la-board {row-gap:0;grid-template-rows:repeat(13,max-content) 1fr}
-  #le-journal .la-list>* {grid-column:1}
-  #le-journal .la-list .la-row[data-index="0"] {margin-top:var(--details-offset,0px)}
-  #le-journal .la-board .la-side {grid-column:2;grid-row:1/15;margin:0;position:sticky;top:8px}
+  /* The detail panel stays beside the list on desktop and follows the selected row on mobile. */
+  #le-journal .la-board::before {content:"";position:absolute;inset:0;grid-area:1/1/14/2;z-index:-1;border:1px solid var(--edge);border-radius:16px;background:var(--paper);pointer-events:none}
+  #le-journal .la-list>* {grid-column:1;margin-inline:15px}
+  /* Reserve the same inset and tab height as the detail panel. */
+  #le-journal .la-list>.la-score-head {display:grid;align-items:center;text-align:center;min-height:44px;margin:15px 15px 8px;font-weight:650;color:var(--body);background:var(--tint);border-radius:8px}
+  #le-journal .la-score-head>span:first-child {text-align:left;padding-left:7px}
+  #le-journal .la-board .la-tabs {margin-bottom:0}
+  #le-journal .la-editor:not([hidden]) {display:flex;flex-direction:column;position:relative}
+  #le-journal .la-board .la-editor>h3 {margin:8px 0 0;min-height:45px;padding-right:100px}
+  #le-journal .la-editor>small {position:absolute;right:0;top:30.5px;transform:translateY(-50%);font-size:11px}
+  #le-journal .la-editor:has(label)>.la-note:first-of-type {order:1;margin:12px 0 4px}
+  #le-journal .la-editor>.la-nav {order:2}
+  #le-journal .la-editor label:not(.le-field) {box-sizing:border-box;min-height:45px;font:600 14px/1.2 -apple-system,sans-serif}
+  #le-journal .la-editor select {box-sizing:border-box;min-height:36px}
+  #le-journal .la-list>.la-row[data-index="11"] {margin-bottom:15px}
+  #le-journal .la-board .la-side {grid-column:2;grid-row:1/14;margin:0;position:sticky;top:8px}
 }
 #le-journal #le-content:has(.la-board) {max-width:none;padding-inline:clamp(8px,2vw,24px)}
 #le-journal .la-review:has(.la-board)>.la-nav .le-go {margin-left:auto}
