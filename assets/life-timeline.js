@@ -3938,14 +3938,14 @@ window.LifeFocus = function lifeFocus({
           'fw-complete',order[i],'role="checkbox" aria-checked="'+(x.status==='Completed')+'" aria-label="Complete '+esc(x.title||name)+'"'):''}
         ${canMoveTomorrow(x)&&!draft?'<div class="td-tomorrow">'+btn('fwTomorrow','Move to Tomorrow','td-next',x.id,
           'aria-label="Move to Tomorrow: '+esc(x.title)+'"')+
-          (x.status==='Unfinished'?`<details class="td-correct"><summary>Change date</summary>
-            <div>Remove from today’s count and plan for
+          (x.status==='Unfinished'?`<details class="td-correct"><summary>${I('calendar',15)}Change date</summary>
+            <div><span>Remove from today’s count and plan for</span>
               <input type="date" id="td-date-${order[i]}" aria-label="New date for ${esc(x.title)}" min="${tomorrow}" max="9999-12-24">
               ${btn('fwCorrect','Save date','le-link',x.id)}
             </div></details>`:'')+'</div>':''}
         ${hiddenLinks}
         ${x.id?trace(x):''}
-        ${x.from?note('Moved from '+x.from):''}${x.fromPriority?note('Carried forward from last week'):''}</div>`
+        ${x.from?(inline?`<small class="td-origin">Moved from <time datetime="${esc(x.from)}">${esc(x.from)}</time></small>`:note('Moved from '+x.from)):''}${x.fromPriority?note('Carried forward from last week'):''}</div>`
     })
     const slots=fields.join('')+(isWeek?'':'<input type="hidden" name="slotOrder" value="'+order+'">')
     // Keep legacy answers in the form so draft restoration and saves retain them.
@@ -11350,6 +11350,8 @@ window.CompassFlow = (() => {
     grid: 'M4 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM15 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM4 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1ZM15 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1Z',
     journal:
       'M5.5 3H19q1 0 1 1v16q0 1-1 1H5.5Q3 21 3 18.5v-13Q3 3 5.5 3ZM8 3v18M3 7H1.8M3 12H1.8M3 17H1.8M12 7.5h4',
+    mountain:'M12 2l10 19H2z M8 10l4 3 4-3',
+    checklist:'M5 3h14v18H5zM8 9l1.5 1.5L12 7M14 9h2M8 15l1.5 1.5L12 13M14 15h2',
     calendar: 'M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2ZM7 2v5m10-5v5M3 10h18m-13 5 2.8 2.6L16 13',
     plus: 'M12 5v14M5 12h14',
     left: 'm15 6-6 6 6 6',
@@ -11438,7 +11440,7 @@ window.CompassFlow = (() => {
   }
   const ac = (a) =>
     `--dot:${areaPaint(a)[0]};--tint:light-dark(${areaPaint(a)[1]},${areaPaint(a)[2]})`
-  const primaryTabs = {today:'Today',dashboard:'Compass',reviews:'Review',timeline:'Journal'}
+  const primaryTabs = {today:'Today',foundation:'Foundation',assessment:'Assessment',dashboard:'Planning',reviews:'Review',timeline:'Journal'}
   const navs = {...primaryTabs,areas:'Life Areas',people:'People',sync:'Journal sync'}
   const uniq = (arr) => [...new Set(arr)]
   const num = (n, noun, pl = noun + 's') => n + ' ' + (n === 1 ? noun : pl)
@@ -14790,7 +14792,7 @@ window.CompassFlow = (() => {
     Social:['people','relationships'],Emotional:['lsJoy','wbWellbeing'],Spiritual:['values','wbMeaning'],
     'Quality of Life':['drHome','lsJoy'],'Life Vision':['vision','lsFuture','commitments']
   }
-  const dashboardLink = () => link('dashboard','Compass')
+  const dashboardLink = () => link('dashboard','Planning')
   function areaTools(area) {
     const keys=Object.hasOwn(areaLinks,area)?areaLinks[area]:[]
     return '<div class="le-row lc-area-links"'+areaAccent(area)+'>'+keys.map(k=>link(k,centers[k]||navs[k])).join('')+dashboardLink()+'</div>'
@@ -15216,16 +15218,16 @@ window.CompassFlow = (() => {
         ['weeklyReview','Weekly Review','calendar'],
         ['finalReview','12-Week Review','finishFlag'],
         ['year','Yearly Review','clock']]],
-    ]:[
+    ]:state.view==='dashboard'?[
       ['Planning',[
         ['yearCalendar','Calendar','calendar'],
         ['twelveWeekPlan','12-Week Plan','visionTarget'],
-        ['weeklyScore','Weekly Plan','trend']]],
-      ['Life Foundation',[
+        ['weeklyScore','Weekly Plan','trend']]]
+    ]:[
+      ['Foundation',[
         ['lifeWeeks','Life in Weeks','weekDots'],
         ['vision','Life Vision','compass','statement'],
         ['values','My Core Values','heart','core'],['values','My Life Principles','star','rules'],
-        ['lifeAssessment',drafts.lifeAssessment?'Continue assessment':'Life Assessment','pen',drafts.lifeAssessment?'draft':''],
         ['drHome','Bucket List','bookmark']]]
     ]
     const steps=sections.map(([title,items])=>
@@ -15985,7 +15987,7 @@ ${esc(earlier)}</textarea></label>
   const focusPage=()=>lifeFocus().page()
   function lifeDashboard() {
     state.asOf = today()
-    if(state.view==='dashboard'||state.view==='reviews'){
+    if(['foundation','dashboard','reviews'].includes(state.view)){
       cover(primaryTabs[state.view],longdate(state.asOf))
       return dashboardTools(state.asOf)
     }
@@ -16037,7 +16039,7 @@ ${esc(earlier)}</textarea></label>
     xpHome:experimentPage,xpCompare:experimentPage,xpJournal:experimentPage,xpDetail:experimentPage,xpEditor:experimentPage,xpReview:experimentPage,
     drPrepare:dreamPage,drFulfilled:dreamPage,drBoard:dreamPage,drPreview:dreamPage,drMap:dreamPage,drShared:dreamPage,drFamily:dreamPage,drPlace:dreamPage,drHome:dreamPage,drAges:dreamPage,drTimeline:dreamPage,drDetail:dreamPage,drEditor:dreamPage,
     rhIdeal:rhythmIdeal,rhWeek:rhythmWeekPage,rhReview:rhythmReview,rhEditor:rhythmEditor,
-    today: weeklyScore, dashboard: lifeDashboard, reviews: lifeDashboard, dashSection: lifeDashboard,
+    today: weeklyScore, foundation: lifeDashboard, dashboard: lifeDashboard, reviews: lifeDashboard, dashSection: lifeDashboard,
     sync: syncView,
     edit: create,
     timeline, lifeWeeks,
@@ -16123,7 +16125,7 @@ ${esc(earlier)}</textarea></label>
     const thumb = $('canvas[data-art]')
     if (thumb && thumb.clientWidth) paint(thumb, thumb.dataset.art, true)
   }
-  const tabIcons = { today:'sun', dashboard:'compass', reviews:'calendar', timeline:'journal', people:'people', areas:'grid' }
+  const tabIcons = { today:'sun', foundation:'mountain', assessment:'checklist', dashboard:'calendar', reviews:'clock', timeline:'journal', people:'people', areas:'grid' }
   // Match the 1962 × 900 banner. Layer the left rim and two wedges
   // in front of the raised hand and draw the curled fingers over the rim.
   function wheelIcons() {
@@ -16177,7 +16179,8 @@ ${esc(earlier)}</textarea></label>
   function phoneChrome(v) {
     const editor = ['new', 'lesson', 'reflect', 'edit'].includes(v)
     const tagList = v === 'tagManager' && manager().browsing()
-    const child = (!tagList && !Object.hasOwn(navs, v)) || (v==='people' && history.at(-1)?.view==='dashboard')
+    const assessmentRoot = v==='lifeAssessment' && state.tab==='assessment' && !history.length
+    const child = (!tagList && !assessmentRoot && !Object.hasOwn(navs, v)) || (v==='people' && history.at(-1)?.view==='dashboard')
     app.dataset.view = v
     if (v === 'areas' && !app.style.getPropertyValue('--wheel-icons'))
       app.style.setProperty('--wheel-icons', wheelIcons())
@@ -16195,7 +16198,7 @@ ${esc(earlier)}</textarea></label>
       lsExample:'Fictional example',lsSection:'My Life Story',lsDetail:'My Life Story',lsEditor:'My Life Story',
       rcSection:'Relationships',rcEditor:'Relationships',pvRecord:'Values & Principles',pvSection:'Values & Principles',pvEditor:state.ref==='principle-mission'?'Mission':'Values & Principles',
       fwPage:'My Day in One Page',fwOrdinary:'Ordinary Days Worth Remembering',fwPatterns:'Daily Patterns & Discoveries',fwAlign:'Evening alignment',fwHome:'Day & week',fwWeek:'Weekly focus',fwDay:'Daily intentions',fwEvening:'Daily reflection',fwTrack:'Follow-through',
-      ...stepTitles, yearCalendar:'', twelveWeekPlan:'', people:'People', dashboard:'Compass', sync: 'Journal sync', dashSection:'Compass', growthSection:'Personal Growth', growthLesson:'Personal Growth',
+      ...stepTitles, yearCalendar:'', twelveWeekPlan:'', people:'People', dashboard:'Planning', sync: 'Journal sync', dashSection:'Planning', growthSection:'Personal Growth', growthLesson:'Personal Growth',
       new: state.seed?.reviewPeriod ? state.seed.reviewPeriod.kind + ' review' : state.ref === 'journal' ? 'Write in Journal' : 'New event',
       lesson: 'Reflection',
       reflect: 'Reflection',
@@ -16270,6 +16273,7 @@ ${esc(earlier)}</textarea></label>
   function undo() {
     if(healthSession.records||healthSession.feed||healthSession.catalog)healthSession.clear()
     if(state.view.startsWith('fi'))financePrivacy.open=false
+    if (!history.length && state.tab==='assessment') return home('today')
     state = history.pop() || {
       view: state.tab,
       tab: state.tab,
@@ -16286,7 +16290,8 @@ ${esc(earlier)}</textarea></label>
     if (tab === 'timeline' && state.period.slice(0, 4) !== state.year)
       state.period = months().find((m) => m.startsWith(state.year)) || months()[0]
     history = []
-    state = { view: tab, ref: '', tab, period: state.period, year: state.year, flash: state.flash }
+    const assessment = tab === 'assessment'
+    state = { view: assessment ? 'lifeAssessment' : tab, ref: assessment && drafts.lifeAssessment ? 'draft' : '', tab, period: state.period, year: state.year, flash: state.flash }
   }
   function jump(type, p) {
     if (type === 'period') delete state.returnEntry
@@ -16299,7 +16304,7 @@ ${esc(earlier)}</textarea></label>
     const now = new Date()
     return new Date(now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10)
   }
-  let state = { view: 'timeline', tab: 'timeline', period: '', year: '', ref: '', flash: 0 }
+  let state = { view: 'today', tab: 'today', period: '', year: '', ref: '', flash: 0 }
   let history = [],
     selected = [],
     search = '',
@@ -18100,7 +18105,7 @@ ${esc(earlier)}</textarea></label>
           home('people')
           change('merge')
           window.history.replaceState(null, '', location.pathname + location.search)
-        } else home('timeline')
+        } else home('today')
       }
       render(before)
       restoreTimelinePosition(position)
