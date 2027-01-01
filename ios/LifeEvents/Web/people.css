@@ -518,7 +518,11 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
 }
 
 /* People directory */
-#le-journal .le-field.people-filters {
+#le-journal .people-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
   position: sticky;
   top: 0;
   z-index: 2;
@@ -625,7 +629,10 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
 
 #le-journal .le-field.people-filters {
   display: grid;
-  grid-template-columns: minmax(0,1fr) 164px 124px;
+  flex: 1 1 370px;
+  min-width: 0;
+  margin: 0;
+  grid-template-columns: minmax(0,1fr) 144px 104px;
   align-items: center;
   gap: 8px;
 }
@@ -709,3 +716,15 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
 }
 
 .lp-browser h2 { font-family:"Times New Roman", "Songti SC", "Life Song", serif }
+
+#le-journal .people-toolbar > .le-link { margin:0; overflow-wrap:anywhere }
+#le-journal .people-toolbar .lm-tools { margin-inline-start:auto }
+#le-journal .people-toolbar .lm-tools button { padding-inline:8px }
+@media (max-width:839px) {
+  #le-journal .people-toolbar { position:static }
+  #le-journal .people-toolbar .people-filters { flex-basis:100% }
+}
+@media (min-width:840px) {
+  #le-journal .people-toolbar button,
+  #le-journal .people-toolbar .people-filters select { font-size:14px }
+}

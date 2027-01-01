@@ -747,13 +747,16 @@
           'lm-notice',
         )
       : ''
-    return `<div class="le-split le-headrow"><h2>All people</h2><div class="lm-tools">${btn('rcNew', I('plus', 15) + 'Add Person', 'le-go', 'circle')}${btn('merge', I('merge', 15) + 'Merge people', 'le-ghost')}${btn('rcOptions','Relationship options','le-ghost')}</div></div>${suggestion}
-      ${relationships().draftLinks()}
+    return `${suggestion}
+      <div class="people-toolbar">
       <div class="le-field people-filters"><input type="search" id="le-people-filter" autocomplete="off" aria-label="Search names or relationships"
-        placeholder="Search names or relationships" aria-controls="le-directory" value="${esc(state.peopleFilter || '')}">
+        placeholder="Search" aria-controls="le-directory" value="${esc(state.peopleFilter || '')}">
         ${pick('people-group', ['', ...groups], selected, 'Filter by relationship', groupName)}
         ${pick('people-sort', Object.keys(sortLabels), state.peopleSort || 'name', 'Sort people', key=>sortLabels[key])}
         ${btn('peopleFavorites',I('heart',16)+'Favorites','people-favorites','','aria-pressed="'+!!state.favoritesOnly+'"')}</div>
+      ${relationships().draftLinks()}
+      <div class="lm-tools">${btn('rcNew', I('plus', 15) + 'Add Person', 'le-go', 'circle')}${btn('merge', I('merge', 15) + 'Merge people', 'le-ghost')}${btn('rcOptions','Relationship options','le-ghost')}</div>
+      </div>
       <div class="people-layout">
         <div role="navigation" class="people-groups" aria-label="Relationships">
           ${['',...groups].map(group => btn('peopleGroup',
