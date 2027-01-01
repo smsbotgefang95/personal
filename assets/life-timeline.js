@@ -4340,7 +4340,9 @@ window.LifeFocus = function lifeFocus({
       if(info.goal&&info.goal!==x?.goal&&!goalIds.includes(info.goal)) return warn('Choose an available goal or remove its link.')
       if(!isWeek&&!info.goal&&!Object.hasOwn(x||{},'goal')) delete info.goal
       if(!title) {
-        if(x) return warn('Keep a title for existing items. Release items you no longer wish to pursue.')
+        if(x) return warn(isWeek
+          ? 'An existing priority needs a title. To drop it, restore the title and set Progress to “Released”.'
+          : 'An existing intention needs a title. To drop it, restore the title first, then set Result to “Released” in Follow-through.')
         if(Object.values(info).some(Boolean)) return warn('Name each linked item.')
         continue
       }
