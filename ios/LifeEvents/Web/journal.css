@@ -4196,12 +4196,37 @@ body {
 #tw-form [hidden] { display:none }
 #tw-form fieldset { padding:0; border:none; margin:0 }
 #tw-form legend { font-weight:600; padding:0 }
-#tw-form .tw-weeks { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:min(0.7vw,6px) }
+#le-journal #tw-form:has(.tw-weeks) {
+  container-type:inline-size;
+  gap:20px;
+  & .le-field, & legend { color:var(--ink); font-weight:600 }
+  & small { display:inline-block; color:var(--sub); font-size:0.84em; font-weight:400 }
+  & textarea:focus { outline:2px solid #EB650C; outline-offset:1px }
+  & fieldset { min-width:0 }
+  & legend { margin-bottom:10px }
+  & legend small { margin-left:6px }
+  & .le-row { border-top:1px solid var(--edge); padding-top:14px; margin:0; flex-wrap:wrap }
+  & .le-delete { margin-inline-end:auto; padding-inline:0 }
+}
+#tw-form .tw-weeks { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:6px }
+@container (width < 594px) {
+  #tw-form .tw-weeks { grid-template-columns:repeat(6,minmax(0,1fr)) }
+}
+@container (width < 294px) {
+  #tw-form .tw-weeks { grid-template-columns:repeat(4,minmax(0,1fr)) }
+  #le-journal #tw-form .le-row .le-delete { flex-basis:100%; justify-content:flex-start }
+}
 #tw-form .tw-weeks label { position:relative }
-#tw-form .tw-weeks input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer }
-#tw-form .tw-weeks span { display:grid; place-items:center; min-height:42px; background:var(--paper); border-radius:9px }
-#tw-form .tw-weeks input:checked + span { background:var(--pine); color:var(--on-tangerine) }
-#tw-form .tw-weeks input:focus-visible + span { outline:2px solid var(--gold); outline-offset:2px }
+#tw-form .tw-weeks input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer }
+#tw-form .tw-weeks span {
+  display:grid; place-items:center; min-height:44px; border:1px solid var(--edge);
+  background:var(--soft); border-radius:10px; font-variant-numeric:tabular-nums;
+}
+@media (hover:hover) {
+  #tw-form .tw-weeks label:hover span { border-color:#EB650C }
+}
+#tw-form .tw-weeks input:checked + span { background:#EB650C; border-color:#EB650C; color:var(--on-tangerine); font-weight:700 }
+#tw-form .tw-weeks input:focus-visible + span { outline:2px solid var(--ink); outline-offset:2px }
 #tw-form .le-row { justify-content:flex-end }
 #tw-form .le-delete { margin-right:auto; color:var(--gold) }
 @container (max-width:550px) {
