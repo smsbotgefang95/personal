@@ -4717,9 +4717,9 @@ body {
   #le-journal .yc-weeks .yc-mode button { flex:1 }
 }
 
-.lw-controls {display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:8px}
-#le-journal .lw-controls .le-go {background:#EB650C;color:white}
-.lw-modes {display:flex;flex:1;min-width:0;padding:3px;border-radius:12px;background:#81999422;max-width:360px}
+.lw-controls {display:grid;grid-template-columns:1fr minmax(0,360px) minmax(max-content,1fr);align-items:center;gap:10px;margin-bottom:8px}
+#le-journal .lw-controls .le-go {justify-self:end;background:#EB650C;color:white}
+.lw-modes {grid-column:2;display:flex;min-width:0;padding:3px;border-radius:12px;background:#81999422;}
 #le-journal .lw-modes button {flex:1;min-height:38px;border-radius:10px;font:600 14px system-ui, sans-serif;color:inherit}
 #le-journal .lw-modes button[aria-pressed=true] {background:var(--tangerine);color:white}
 @media(max-width:420px){
