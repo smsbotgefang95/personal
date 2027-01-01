@@ -14344,17 +14344,6 @@ window.CompassFlow = (() => {
   function businessHeader(g,week) {
     const weeks='<div class="tg-weeks">'+weekNumbers.map(n=>
       '<div'+(week===n?' aria-current="date"':'')+'>W'+n+'</div>').join('')+'</div>'
-    // Derive targets only from an explicit, internally consistent quarterly breakdown.
-    const match=g.title.trim().match(/^(Close (\d+) deals) in (Q[1-4])\s*\((\d+) in ([a-z]+),\s*(\d+) in ([a-z]+),\s*(\d+) in ([a-z]+)\)$/i)
-    const months='January February March April May June July August September October November December'.split(' ')
-    if(match){
-      const names=months.slice((Number(match[3][1])-1)*3,Number(match[3][1])*3)
-      const counts=[+match[4],+match[6],+match[8]]
-      if(counts.reduce((a,b)=>a+b)===+match[2] && names.every((name,i)=>
-        [name,name.slice(0,3)].includes(match[5+i*2]))) {
-        return '<div class="tg-head"><div><strong>'+match[3]+'</strong> <b>'+match[1]+'</b></div>'+weeks+'</div>'
-      }
-    }
     return '<div class="tg-head"><div><b>'+esc(g.title)+'</b></div>'+weeks+'</div>'
   }
   function businessPlan(g,week,rows,action) {
