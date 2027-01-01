@@ -9096,9 +9096,9 @@ for (const phone of [false, true]) test('Timeline hashtag search saves the origi
   assert.equal(select('dialog[open] button[title="Travel"]').getAttribute('aria-pressed'), 'true')
 })
 
-for (const phone of [false,true]) test('Timeline double activation renames only the title phone='+phone, async t => {
+for (const phone of [false,true]) test('Timeline single click renames only the title phone='+phone, async t => {
   const {remote,click,select,data} = await journalScreen(t,phone)
-  await remote(d => d.events.push({id:'sample',entryType:'journal',title:'Example',notes:'Note',date:'2024-04-11',area:'Health'}))
+  await remote(d => d.events.push({id:'sample',entryType:'journal',entryTime:'14:47',entryTags:'Walk',title:'Example',notes:'Note',date:'2024-04-11',area:'Health'}))
   await click('timeline')
   const w = select('main').ownerDocument.defaultView
   w.lifeMacPicker = !phone
@@ -9107,7 +9107,7 @@ for (const phone of [false,true]) test('Timeline double activation renames only 
   const hit = detail => title().dispatchEvent(new w.MouseEvent('click',{bubbles:true,detail}))
   for (const key of ['Escape','Enter']) {
     hit(1)
-    hit(phone ? 1 : 2)
+    assert.equal(w.document.activeElement.getAttribute("aria-label"),"Rename entry title")
     const field = select('[aria-label="Rename entry title"]')
     assert.equal(field.value,'Example')
     assert.equal(select('#le-editor'),null)
@@ -9121,12 +9121,18 @@ for (const phone of [false,true]) test('Timeline double activation renames only 
     assert.equal(title().textContent,expected)
     assert.deepEqual(copy(data().events.find(x=>x.id==='sample')),{...before,title:expected})
   }
-  for (let i = 0; i < 2; i++) {
-    hit(1)
-    await new Promise(resolve=>setTimeout(resolve,520))
-    assert.equal(select('#le-editor, [aria-label="Rename entry title"]'),null)
-    assert.equal(title().textContent,'中文 New')
-  }
+  const body = select('[data-timeline-body="sample"]')
+  body.focus()
+  assert.ok(select('#le-editor'))
+  body.innerHTML = '<div>Edited note</div>'
+  body.dispatchEvent(new w.Event('input',{bubbles:true}))
+  hit(1)
+  await new Promise(resolve=>setTimeout(resolve,60))
+  assert.equal(data().events.find(x=>x.id==='sample').notes,'Edited note')
+  const field = select('[aria-label="Rename entry title"]')
+  assert.equal(field.value,'中文 New')
+  field.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}))
+  assert.equal(title().textContent,'中文 New')
   await click('quick-more','sample')
   assert.ok(select('.le-inline-story #le-editor'))
 })
