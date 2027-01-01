@@ -4224,6 +4224,7 @@ body {
 #le-journal .tw-row .le-link { min-width:44px; justify-content:center }
 #tw-form { gap:12px; padding:8px 0 }
 #tw-form [hidden] { display:none }
+#le-journal #tw-form select { min-height:44px; width:100%; min-width:0; box-sizing:border-box }
 #tw-form fieldset { padding:0; border:none; margin:0 }
 #tw-form legend { font-weight:600; padding:0 }
 #le-journal #tw-form:has(.tw-weeks) {
