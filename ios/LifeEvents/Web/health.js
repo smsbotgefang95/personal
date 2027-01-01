@@ -298,7 +298,7 @@ window.LifeHealth=function({rhythmSources,reviewPeriod,duration,state,current,se
     const rows=db?Object.values(db).filter(x=>x.kind===k&&x.id).sort((a,b)=>b.date.localeCompare(a.date)||b.created.localeCompare(a.created)):[]
     return wrap(row(b('haExample','Fictional example',k)+b('haReveal',db?'Hide health records':'Reveal health records','',true))+
       (k==='enjoy'?note(dailyPrompt())+(db?enjoy(false):box('Private records hidden',note(privacy))):
-      (state.healthPeriod?note(state.healthPeriod.label):'')+note(intro[k])+connection(rows)+(db?row(b('haNew',draft?'Resume encrypted draft':verbs[k],'',true))+(rows.length?'':note('No saved records on this device.'))+
+      (state.healthPeriod?note(state.healthPeriod.label):'')+note(intro[k])+connection(rows)+(db?row(btn('haNew',esc(draft?'Resume encrypted draft':verbs[k]),k==='history'&&!draft?'le-go le-list-add':'le-go'))+(rows.length?'':note('No saved records on this device.'))+
       (k==='history'?note('Attachments up to 12 MB. The original file stays where you selected it.'):'')+show(rows):box('Private records hidden',note(privacy)))))
   }
   function example(){

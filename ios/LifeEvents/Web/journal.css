@@ -2775,6 +2775,29 @@ body {
 #le-journal .pv-list li::before { content:counter(pv-item); font-weight:400; color:var(--pine) }
 #le-journal .pv-item { flex:1; min-width:0; padding-block:12px; white-space:pre-wrap }
 #le-journal .pv-item button { flex:none; max-width:42%; white-space:normal }
+/* Keep list creation actions at the trailing edge, even on a wrapped line. */
+#le-journal .pv-list > header button[data-do="pvNew"],
+#le-journal .le-balance-actions > [data-do="planNew"],
+#le-journal .lm-tools > [data-do="rcNew"],
+#le-journal .le-row > :is(
+  [data-do="goalEdit"][data-value=""]:first-child, [data-do="goalEdit"].le-go[data-value=""],
+  [data-do="planNew"], [data-do="tmAdd"], [data-do="pvNew"],
+  [data-do="bkNew"].le-go, [data-do="drNew"], [data-do="xpNew"], [data-do="xpAdd"],
+  [data-do="rcNew"].le-go:is([data-value="circle"], [data-value="timeline"], [data-value="thanks"], [data-value="shared"]),
+  .le-list-add,
+  [data-do="fiConsent"]:is([data-value="scenario"], [data-value="lifestyle"]),
+  [data-do="lsNew"]:is([data-value="teaching"], [data-value="studyTime"], [data-value="curiosity"],
+    [data-value="skill"], [data-value="chapters"], [data-value="turns"], [data-value="achievements"], [data-value="wisdom"]),
+  [data-do="lsFutureNew"]:is([data-value="joyPlan"], [data-value="joyTime"], [data-value="joyHobby"], [data-value="joySource"])
+) {
+  order:1;
+  margin-inline-start:auto;
+  max-width:100%;
+  white-space:normal;
+}
+#le-journal .le-headrow > .lm-tools:has(> [data-do="rcNew"]) { margin-inline-start:auto }
+#le-journal .le-center > [data-do="decide"],
+#le-journal .xp-page > [data-do="xpNote"] { justify-self:end }
 #le-journal .pv-list > header button[data-do="pvNew"],
 #le-journal .pv-item button[data-do="pvEdit"] { font-weight:400 }
 #le-journal .pv-core-title { display:block }
@@ -4148,7 +4171,7 @@ body {
 #le-journal .tw-plan .le-link { min-height:40px }
 #le-journal .tw-plan .le-look > .le-link { margin-top:2px; margin-inline-start:14px }
 #le-journal .tw-plan .le-link:is(:hover,:focus-visible) { text-decoration:underline; text-underline-offset:3px }
-#le-journal .tw-plan > .le-link { justify-self:start; margin-inline-start:calc(var(--goal-inset) + var(--goal-border)) }
+#le-journal .tw-plan > .le-link { justify-self:end }
 #le-journal .tw-plan > section + .le-link { margin-block-start:-17px }
 #le-journal .tw-picker { max-width:100%; margin-left:auto; text-align:right }
 #le-journal .tw-picker summary { font-weight:600 }
