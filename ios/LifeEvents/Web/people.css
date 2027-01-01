@@ -467,11 +467,12 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
   padding: 6px 11px;
   line-height: 1.4;
 }
+#le-journal .tm-browse .tm-standalone > span,
+#le-journal .tm-browse .lp-branch button.lp-parent { font-weight: 400 }
 #le-journal .tm-browse .lp-branch button.lp-parent {
   display: block;
   justify-self: start;
   padding-inline: 0;
-  font-weight: 600;
   background: transparent;
 }
 #le-journal .tm-browse .lp-groups mark {
