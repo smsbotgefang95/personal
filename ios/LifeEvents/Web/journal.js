@@ -2853,9 +2853,6 @@
     const nav='<div class="ws-nav">'+btn('scoreWeek',I('left',16)+'Previous','le-link',week-1,week===1?'disabled':'')+
       btn('scorePlan','This Week','le-ghost',current?.id||'',current?'':'disabled')+
       btn('scoreWeek','Next'+I('right',16),'le-link',week+1,week===12?'disabled':'')+'</div>'
-    const summary='<section class="ws-score" data-tone="'+tone(pct)+'" aria-live="polite">'+
-      '<div class="le-split" title="'+percent(pct)+'"><h2>Progress</h2>'+
-      (tacticProgress(selected.count,selected.total)||'—')+'</div></section>'
     const picker=list.length<2?'':'<details class="tw-picker"><summary>Switch plan</summary>'+
       list.slice().reverse().map(p=>link('scorePlan',cycleLabel(p.start),p.id)).join('')+'</details>'
     if(state.view==='weeklyReview'){
@@ -2869,14 +2866,15 @@
         reviewGoals(plan,week,week)+reviewBody(plan,selected,start,percent,pct)+reviewDrafts()+picker+'</div>'
     }
     const goals=selected.groups.map(g=>'<section class="ws-goal"'+goalAccent(g)+'>'+
-      goalLabel(g,cycleGoalLabel(g,selected.groups.length>1?g.number:null))+
+      '<div class="ws-goal-heading">'+goalLabel(g,cycleGoalLabel(g,selected.groups.length>1?g.number:null))+
+      tacticProgress(g.tactics.filter(t=>tacticDone(t,week)).length,g.tactics.length)+'</div>'+
       '<h3>'+esc(g.title)+'</h3>'+
       g.tactics.map(t=>{
         const checked=tacticDone(t,week)
         return btn('scoreCheck','<span>'+(checked?I('check',12):'')+'</span>'+esc(t.title),'ws-task',t.id,
           'role="checkbox" aria-checked="'+checked+'"')
       }).join('')+'</section>').join('')
-    return '<div class="le-length le-plans ws-page">'+nav+summary+goals+
+    return '<div class="le-length le-plans ws-page" data-tone="'+tone(pct)+'" data-score="'+percent(pct)+'">'+nav+goals+
       '<div class="le-split">'+link('scoreEdit','Edit 12-Week Plan',plan.id)+picker+'</div></div>'
   }
   const reviewQuestions=[
