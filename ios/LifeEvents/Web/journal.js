@@ -5404,7 +5404,7 @@ ${esc(earlier)}</textarea></label>
       if(n===45*52)grid+='</div><div class="lw-half">'+header
       if(n%52===0)grid+='<b>'+n/52+'</b>'
       const label=esc([weekLabel(n),events[n],current===n?'This week':''].filter(Boolean).join(' · '))
-      const color=markers[n]||colors[n]||(events[n]?'#f9b574':n<pastWeeks?'#858585':'')
+      const color=markers[n]||colors[n]||(events[n]?'#f9b574':n<pastWeeks?'#404040':'')
       grid+=btn('weekEdit',events[n]?'●':'','lw-cell',n,
         'aria-label="'+label+'" title="'+label+'" '+(current===n?'aria-current="date" ':'')+
         (/^#[0-9a-f]{6}$/i.test(color)?'style="background:'+color+'"':''))
