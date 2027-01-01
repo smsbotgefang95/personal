@@ -4295,6 +4295,8 @@ body {
   margin-top:calc(var(--space-section) - var(--space-field)); padding-top:var(--space-section); border-top:1px solid var(--edge);
 }
 #le-journal .td-page > .td-intentions:not(:first-child) { padding-top:0; border-top:0 }
+#le-journal .td-page > .review-goals:has(+ .td-intentions) { margin-bottom:var(--space-field) }
+#le-journal .td-page > .review-goals + .td-intentions { margin-top:0 }
 #le-journal .td-page :is(.td-intentions,.td-follow) > h2 { margin-bottom:var(--space-field) }
 #le-journal .td-page .ws-task { appearance:none; background:transparent; color:var(--ink); padding:7px 0; border-top:0 }
 @media (pointer:coarse) {
