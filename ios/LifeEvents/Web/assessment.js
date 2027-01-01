@@ -469,6 +469,25 @@ window.LifeAssessment = (() => {
     }
     let index=0, onResults=false
     const previous=()=>records.find(x=>x.date<=r.date)
+    let boardObserver
+    function alignTables() {
+      boardObserver?.disconnect()
+      const board=find('.la-board')
+      if(!board) return
+      const first=find('.la-row'), side=find('.la-side'), field=find('.la-editor label')
+      first.style.removeProperty('--details-offset')
+      if(!field || find('.la-editor').hidden || typeof ResizeObserver==='undefined') return
+      const align=()=>{
+        // Measure inside each column so sticky scrolling cannot change the gap.
+        const top=el=>el.getBoundingClientRect().top
+        const gap=top(field)-top(side)-(top(first)-top(board)-board.clientTop-
+          parseFloat(getComputedStyle(board).paddingTop)-parseFloat(getComputedStyle(first).marginTop))
+        first.style.setProperty('--details-offset',Math.max(0,gap)+'px')
+      }
+      boardObserver=new ResizeObserver(align)
+      for(const el of board.querySelectorAll('.la-tabs, .la-list>h3, .la-list>.la-note, .la-editor>h3, .la-editor>.la-note')) boardObserver.observe(el)
+      align()
+    }
     function displayArea(i,chart=false) {
       index=i
       const side=find('.la-side')
@@ -484,6 +503,7 @@ window.LifeAssessment = (() => {
       if(chart) find('.la-chart').innerHTML=summary(r,previous(),true,null,true)
       else find('.la-editor').innerHTML=areaEditor(r,i)
       rows[i].after(side)
+      alignTables()
       const target=chart?find('.la-tabs'):find('.la-editor h3')
       target.focus({preventScroll:true})
       if(getComputedStyle(find('.la-list')).display!=='contents') rows[i].scrollIntoView({block:'start'})
@@ -518,6 +538,7 @@ window.LifeAssessment = (() => {
         const side=find('.la-side')
         if(side) find(`[data-index="${index}"]`).after(side)
       }
+      alignTables()
       if(scroll) {
         const heading=find('h2')
         heading?.setAttribute('tabindex','-1')
@@ -577,7 +598,10 @@ window.LifeAssessment = (() => {
           if(bar) bar.textContent=r.level+' · Step '+(r.step+1)+' of '+pages(r).length
           const meter=find('progress')
           if(meter) meter.value=r.step+1
-          if(areas[index].id===k && find('.la-editor')) find('.la-editor').innerHTML=areaEditor(r,index)
+          if(areas[index].id===k && find('.la-editor')) {
+            find('.la-editor').innerHTML=areaEditor(r,index)
+            alignTables()
+          }
         }
         const stats=find('.la-averages')
         if(stats) stats.innerHTML=averages(r)
