@@ -2866,8 +2866,8 @@
       btn('scorePlan','This Week','le-ghost',current?.id||'',current?'':'disabled')+
       btn('scoreWeek','Next'+I('right',16),'le-link',week+1,week===12?'disabled':'')+'</div>'
     const summary='<section class="ws-score" data-tone="'+tone(pct)+'" aria-live="polite">'+
-      '<div class="le-split"><h2>Progress</h2><strong>'+percent(pct)+'</strong></div>'+
-      '<div class="ws-track"><span style="width:'+(pct||0)+'%"></span></div></section>'
+      '<div class="le-split" title="'+percent(pct)+'"><h2>Progress</h2>'+
+      (tacticProgress(selected.count,selected.total)||'—')+'</div></section>'
     const picker=list.length<2?'':'<details class="tw-picker"><summary>Switch plan</summary>'+
       list.slice().reverse().map(p=>link('scorePlan',cycleLabel(p.start),p.id)).join('')+'</details>'
     if(state.view==='weeklyReview'){
@@ -3582,6 +3582,11 @@
     dialog.showModal()
     task.focus()
   }
+  function tacticProgress(count,total){
+    return total?'<span class="review-count" role="img" aria-label="'+count+' of '+total+' completed">'+
+      count+' of '+total+'<span class="review-dots" aria-hidden="true">'+
+      '<i class="done"></i>'.repeat(count)+'<i></i>'.repeat(total-count)+'</span></span>':''
+  }
   function reviewGoals(plan,first=1,last=12,annual=false,interactive=false) {
     if(!plan?.goals.length)return ''
     const mid=cycleDate(plan.start,42)
@@ -3612,9 +3617,7 @@
         return '<li'+goalAccent(g)+(done?' class="review-done"':'')+'>'+'<b aria-label="Goal '+(i+1)+'">'+(i+1)+'</b><span>'+label+mark+'</span></li>'
       }).join('')
     }).join('')
-    const meter=total?'<span class="review-count" role="img" aria-label="'+count+' of '+total+' completed">'+
-      count+' of '+total+'<span class="review-dots" aria-hidden="true">'+
-      '<i class="done"></i>'.repeat(count)+'<i></i>'.repeat(total-count)+'</span></span>':''
+    const meter=tacticProgress(count,total)
     return '<div class="review-goals"><section><h2>'+I('visionTarget',21)+'Q'+quarter+' Goals · '+mid.slice(0,4)+'</h2>'+
       '<ol>'+goals+'</ol></section><section><h2>'+I('reviewList',21)+(weekly?'Weekly Tactics'+meter:'Tactics')+'</h2>'+
       (tactics?'<ul>'+tactics+'</ul>':'<p class="le-mini">No tactics scheduled for this period.</p>')+'</section></div>'

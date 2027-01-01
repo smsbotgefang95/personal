@@ -9614,18 +9614,22 @@ for(const phone of [true,false])test('Weekly plan uses assigned weeks and plan e
   }})
   const before=copy(data())
   await click('weeklyScore')
-  const score=()=>select('.ws-score strong').textContent
+  const score=()=>select('.ws-score .le-split').title
   assert.match(select('#le-heading').textContent,/Weekly Plan(?! & Scorecard)/)
   assert.match(select('#le-heading').textContent,/Week 3 of 12/)
   assert.equal(select('.ws-page').querySelectorAll('.ws-task').length,4)
   assert.equal(select('.ws-page').querySelectorAll('.ws-goal').length,2)
   assert.equal(action('scoreCheck','later'),null)
+  assert.equal(select('.ws-score .review-count').textContent,'0 of 4')
+  assert.equal(select('.ws-score .ws-track'),null)
   assert.equal(score(),'0%')
   assert.equal(select('.ws-history'),null)
   assert.equal(select('.ws-score h2').textContent,'Progress')
   assert.doesNotMatch(select('.ws-score').textContent,/completed|On track|Needs attention/)
   assert.deepEqual(data(),before)
   for(const key of ['a','b','c'])await click('scoreCheck',key)
+  assert.equal(select('.ws-score .review-count').textContent,'3 of 4')
+  assert.equal(select('.ws-score').querySelectorAll('.review-dots i.done').length,3)
   assert.equal(score(),'75%')
   assert.equal(select('.ws-score').dataset.tone,'attention')
   await click('scoreCheck','d')
@@ -9680,7 +9684,7 @@ test('Weekly scorecard thresholds and first day of a new week',async t=>{
   await click('weeklyScore')
   assert.match(select('#le-heading').textContent,/Week 2 of 12/)
   const check=(score,tone)=>{
-    assert.equal(select('.ws-score strong').textContent,score)
+    assert.equal(select('.ws-score .le-split').title,score)
     assert.equal(select('.ws-score').dataset.tone,tone)
   }
   check('85%','good')
@@ -10023,7 +10027,7 @@ for(const phone of [true,false])test('Compass shows compact cycle dates and week
       assert.equal(select('.lc-summary strong').textContent,'Week '+(1+Math.floor(age/7))+' of 12')
       await click('weeklyScore')
       assert.equal(select('.ws-history'),null)
-      assert.equal(select('.ws-score strong').textContent,age===0?'100%':age===14?'50%':'0%')
+      assert.equal(select('.ws-score .le-split').title,age===0?'100%':age===14?'50%':'0%')
       await click('back')
     }
     assert.deepEqual(data(),before)
@@ -10031,7 +10035,7 @@ for(const phone of [true,false])test('Compass shows compact cycle dates and week
   }
   await click('weeklyScore')
   await click('scoreCheck','b')
-  assert.equal(select('.ws-score strong').textContent,'50%')
+  assert.equal(select('.ws-score .le-split').title,'50%')
   await click('back')
   assert.equal(select('.lc-weeks'),null)
 })
