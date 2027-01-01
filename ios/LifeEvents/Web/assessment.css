@@ -3,7 +3,6 @@
   display:grid;
   grid-template-columns:minmax(0,1fr);
   gap:var(--space-section);
-  max-width:760px;
   margin-inline:auto;
   container-type:inline-size;
   scroll-margin-top:16px;
@@ -375,7 +374,6 @@
   #le-journal .la-board .la-side {grid-column:2;grid-row:1/14;margin:0;position:sticky;top:8px}
 }
 #le-journal .la-editor select {font-weight:400}
-#le-journal #le-content:has(.la-board) {max-width:none;padding-inline:clamp(8px,2vw,24px)}
 #le-journal .la-review:has(.la-board)>.la-nav .le-go {margin-left:auto}
 #le-journal .la-review:has(.la-board) progress {-webkit-appearance:none;appearance:none}
 #le-journal .la-review:has(.la-board) progress::-webkit-progress-bar {background:var(--edge)}
