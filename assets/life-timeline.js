@@ -10356,6 +10356,25 @@ window.LifeAssessment = (() => {
     }
     let index=0, onResults=false
     const previous=()=>records.find(x=>x.date<=r.date)
+    let boardObserver
+    function alignTables() {
+      boardObserver?.disconnect()
+      const board=find('.la-board')
+      if(!board) return
+      const first=find('.la-row'), side=find('.la-side'), field=find('.la-editor label')
+      first.style.removeProperty('--details-offset')
+      if(!field || find('.la-editor').hidden || typeof ResizeObserver==='undefined') return
+      const align=()=>{
+        // Measure inside each column so sticky scrolling cannot change the gap.
+        const top=el=>el.getBoundingClientRect().top
+        const gap=top(field)-top(side)-(top(first)-top(board)-board.clientTop-
+          parseFloat(getComputedStyle(board).paddingTop)-parseFloat(getComputedStyle(first).marginTop))
+        first.style.setProperty('--details-offset',Math.max(0,gap)+'px')
+      }
+      boardObserver=new ResizeObserver(align)
+      for(const el of board.querySelectorAll('.la-tabs, .la-list>h3, .la-list>.la-note, .la-editor>h3, .la-editor>.la-note')) boardObserver.observe(el)
+      align()
+    }
     function displayArea(i,chart=false) {
       index=i
       const side=find('.la-side')
@@ -10371,6 +10390,7 @@ window.LifeAssessment = (() => {
       if(chart) find('.la-chart').innerHTML=summary(r,previous(),true,null,true)
       else find('.la-editor').innerHTML=areaEditor(r,i)
       rows[i].after(side)
+      alignTables()
       const target=chart?find('.la-tabs'):find('.la-editor h3')
       target.focus({preventScroll:true})
       if(getComputedStyle(find('.la-list')).display!=='contents') rows[i].scrollIntoView({block:'start'})
@@ -10405,6 +10425,7 @@ window.LifeAssessment = (() => {
         const side=find('.la-side')
         if(side) find(`[data-index="${index}"]`).after(side)
       }
+      alignTables()
       if(scroll) {
         const heading=find('h2')
         heading?.setAttribute('tabindex','-1')
@@ -10464,7 +10485,10 @@ window.LifeAssessment = (() => {
           if(bar) bar.textContent=r.level+' · Step '+(r.step+1)+' of '+pages(r).length
           const meter=find('progress')
           if(meter) meter.value=r.step+1
-          if(areas[index].id===k && find('.la-editor')) find('.la-editor').innerHTML=areaEditor(r,index)
+          if(areas[index].id===k && find('.la-editor')) {
+            find('.la-editor').innerHTML=areaEditor(r,index)
+            alignTables()
+          }
         }
         const stats=find('.la-averages')
         if(stats) stats.innerHTML=averages(r)
@@ -14374,10 +14398,9 @@ window.CompassFlow = (() => {
     const dates=cycleLabel(plan.start)
     cover('<h1>12-Week Plan</h1><div class="le-deck">'+(edit?dates:action('twDates',dates+I('pen',14)))+'</div>','',true)
     const status=x=>x.start>now?'Upcoming':cycleDate(x.start,83)<now?'Previous':'Current'
-    const picker=edit||!list.length?'':'<div class="le-split" style="justify-content:flex-end">'+
-      '<details class="tw-picker"><summary>'+status(plan)+' plan</summary>'+
-        list.slice().reverse().map(x=>action('twSelect',status(x)+' · '+cycleLabel(x.start),x.id)).join('')+
-        action('twNext','+ Create next plan')+'</details></div>'
+    const picker=list.length<2?'':'<details class="tw-picker"><summary>Switch plan</summary>'+
+      list.slice().reverse().filter(x=>x.id!==plan.id).map(x=>action('twSelect',status(x)+' · '+cycleLabel(x.start),x.id)).join('')+'</details>'
+    const footer=edit||!list.length?'':'<div class="le-split">'+picker+action('twNext','+ Create next plan')+'</div>'
     const goalCard=g=>{
       const editing=edit?.goal?.id===g.id
       let nextNumber=1
@@ -14395,9 +14418,9 @@ window.CompassFlow = (() => {
         (editing && edit.kind==='goal'?cycleForm():'<h3>'+esc(g.title)+'</h3>')+
         '<h4>Tactics</h4>'+rows+(editing && edit.tactic && edit.add?cycleForm():action('twTactic','+ Add tactic',g.id))+'</div></section>'
     }
-    return '<div class="le-length le-plans tw-plan">'+picker+(edit?.kind==='dates'?cycleForm():'')+
+    return '<div class="le-length le-plans tw-plan">'+(edit?.kind==='dates'?cycleForm():'')+
       plan.goals.map(goalCard).join('')+(edit?.kind==='goal' && edit.add?'<div class="le-look">'+cycleForm()+'</div>':
-      action('twGoal','+ Add goal'))+'</div>'
+      action('twGoal','+ Add goal'))+footer+'</div>'
   }
   function startCycleEdit(action,value,source) {
     const list=cycles()
