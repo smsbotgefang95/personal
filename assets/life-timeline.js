@@ -16199,21 +16199,35 @@ ${esc(earlier)}</textarea></label>
     $('.le-leading').innerHTML = child
       ? btn('back', isJournalEditor() || state.direct || ['lesson','reflect'].includes(v) ? 'Back' : editor ? 'Cancel' : I('left', 22) + 'Back', 'le-header-link')
       : ''
-    $('.le-tools').innerHTML = editor
+    const shortcuts = iconBtn('areas', tabIcons.areas, navs.areas, '', 20, 'le-icon',
+        'title="Life Areas"' + (!tagList && state.tab === 'areas' ? ' aria-current="page"' : '')) +
+      (!browser ? btn('tagManager', pageIcon('tags', 20), 'le-icon', '', 'aria-label="Tags" title="Tags"' +
+        (tagList ? ' aria-current="page"' : '')) : '') +
+      iconBtn('people','people','People','',20) +
+      iconBtn('sync', 'sync', navs.sync, '', 20, 'le-icon', v === 'sync' ? 'aria-current="page"' : '') +
+      iconBtn('compose','plus','New entry','',22,'le-add','title="New entry"') +
+      iconBtn('search', 'search', 'Search journal', '', 22)
+    const nav = $('nav:not(.lp-body nav)')
+    const header = $('.le-top')
+    const tools = $('.le-tools')
+    if (narrow.matches) app.insertBefore(nav, $('.le-safe'))
+    else header.insertBefore(nav, tools)
+    header.querySelector('.le-global')?.remove()
+    // Keep navigation separate from the writing toolbar and its save controls.
+    const writing = editor || inlineMemory() || (v === 'read' && get(state.ref)?.journal)
+    if (!narrow.matches && writing) {
+      const row = document.createElement('div')
+      row.className = 'le-global'
+      row.innerHTML = '<div class="le-tools">'+shortcuts+'</div>'
+      row.prepend(nav)
+      header.append(row)
+    }
+    tools.innerHTML = editor
       ? (v === 'edit' && isJournalEditor() ? btn('askDelete', 'Delete', 'le-header-link le-delete') : '') +
         btn('save', isJournalEditor() || ['lesson','reflect'].includes(v) ? 'Done' : v === 'new' ? 'Add' : 'Save', 'le-header-link le-header-save')
-      : v === 'search' || v === 'merge'
-        ? ''
-        : child
-          ? iconBtn('search', 'search', 'Search journal', '', 21)
-          : iconBtn('areas', tabIcons.areas, navs.areas, '', 20, 'le-icon',
-              'title="Life Areas"' + (!tagList && state.tab === 'areas' ? ' aria-current="page"' : '')) +
-            (!browser ? btn('tagManager', pageIcon('tags', 20), 'le-icon', '', 'aria-label="Tags" title="Tags"' +
-              (tagList ? ' aria-current="page"' : '')) : '') +
-            iconBtn('people','people','People','',20) +
-            iconBtn('sync', 'sync', navs.sync, '', 20, 'le-icon', v === 'sync' ? 'aria-current="page"' : '') +
-            iconBtn('compose','plus','New entry','',22,'le-add','title="New entry"') +
-            iconBtn('search', 'search', 'Search journal', '', 22)
+      : !narrow.matches ? (writing ? '' : shortcuts)
+      : v === 'search' || v === 'merge' ? ''
+      : child ? iconBtn('search', 'search', 'Search journal', '', 21) : shortcuts
     if (v === 'lifeWeeks' && !weekData()?.birth) {
       $('.le-tools').insertAdjacentHTML('beforeend', btn('weekEdit', 'Set birthday', 'le-go', 'birth'))
     }
@@ -18263,9 +18277,6 @@ ${esc(earlier)}</textarea></label>
     const memoryTools = inlineMemory() || v === 'read' && !!get(state.ref)?.journal
     app.toggleAttribute('data-memory-tools', memoryTools)
     app.toggleAttribute('data-start', !hasData)
-    const nav = $('nav:not(.lp-body nav)')
-    if (narrow.matches) app.insertBefore(nav, $('.le-safe'))
-    else $('.le-top').insertBefore(nav, $('.le-tools'))
     relatedValues=null
     relatedWork=null
     const previousWeeks=state.weekZoom && main.querySelector('.lw-scroll')
@@ -18605,7 +18616,20 @@ ${esc(earlier)}</textarea></label>
       editor = null
     }
     if (editor && !['back', 'save', 'discard'].includes(action)) {
-      if (!inlineMemory()) return
+      if (!inlineMemory()) {
+        if (narrow.matches || !(Object.hasOwn(navs, action) || ['tagManager','compose','search'].includes(action))) return
+        if (state.direct?.changed) {
+          const current = editor
+          await save()
+          if (editor === current) return
+        } else {
+          if (!draftKey) return notify('Save or cancel your edits before switching sections.')
+          if (!await leaveDraft(false)) return
+          undo()
+        }
+        editor = null
+        draftKey = null
+      }
       if (action === 'edit') return $('[data-page=tags]').click()
       if (action === 'lesson') {
         const more = $('[data-page=more]')

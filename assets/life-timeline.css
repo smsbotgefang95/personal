@@ -1837,7 +1837,7 @@ body {
   #le-journal :is(.le-leading, .le-navtitle) {
     display: none;
   }
-  #le-journal[data-child] :is(.le-logo, nav) {
+  #le-journal[data-child] .le-logo {
     display: none;
   }
   #le-journal[data-child]:not([data-start]) .le-leading {
@@ -3532,7 +3532,7 @@ body {
   background:var(--paper);
 }
 #le-journal[data-memory-tools]:not([data-timeline-edit]) .le-top > :is(.le-logo, nav) { display:none !important }
-#le-journal[data-page-editor]:not([data-timeline-edit]) :is(nav,.le-logo),
+#le-journal[data-page-editor]:not([data-timeline-edit]) :is(nav:not(.le-global > nav),.le-logo),
 #le-journal[data-page-editor] :is(#le-body-label,[hidden]),
 #le-journal[data-page-editor]:not([data-memory-tools]) #le-cover { display:none !important }
 #le-journal:is([data-page-editor],[data-memory-tools])[data-child] .le-top {
@@ -4710,7 +4710,7 @@ body {
 #le-journal .yc-weeks .yc-day { display:flex; align-items:flex-start; justify-content:flex-start; padding:0 0 66px 4px; text-align:left }
 #le-journal .yc-weeks .yc-planning .yc-day { padding-bottom:64px }
 #le-journal .yc-weeks .yc-month strong { color:var(--tangerine); width:78px; text-align:center; display:flex; align-items:center; justify-content:center; padding:0 }
-#le-journal .yc-weeks .yc-planning { border-top:2px solid var(--tangerine); background:var(--tangerine) }
+#le-journal .yc-weeks .yc-planning { border-top:2px solid #EB650C; background:#EB650C }
 #le-journal .yc-weeks .yc-planning strong { color:var(--paper); font-size:12px; line-height:16px; padding:5px 4px }
 #le-journal .yc-weeks .yc-planning .yc-day:not(:hover):not([aria-current]) { background:var(--shade) }
 #le-journal .yc-weeks .yc-bar strong { font:400 14px var(--sans) }
@@ -5021,6 +5021,23 @@ body {
   #le-journal .tg .tg-head > div:first-child { background:var(--shade); padding-block:0; font-size:inherit; align-content:center }
   #le-journal .tg .tg-name small { display:none }
   #le-journal .tg .tg-foot span:first-of-type { margin-left:0 }
+}
+
+/* The cover carries the page title. Keep the writing controls in their own row. */
+#le-journal[data-view]:not([data-edit], [data-view="search"], [data-page-editor], :has(.la-board), :has(.yc-weeks)) .le-top .le-navtitle:not(:has(*)) {
+  display: none;
+}
+@media (min-width:760px) {
+  #le-journal .le-top .le-leading:empty,
+  #le-journal[data-child] .le-top .le-navtitle:not(:has(*)) { display:none }
+  #le-journal .le-top:has(.le-global) { flex-wrap:wrap }
+  #le-journal .le-global {
+    order:-1; grid-column:1/-1; grid-row:1; flex:0 0 100%;
+    display:flex; justify-content:space-between; align-items:center; min-height:48px;
+  }
+  #le-journal .le-top .le-global .le-tools { gap:clamp(4px,1vw,12px) }
+  #le-journal .le-top nav button[aria-current] .le-i { color:#EB650C }
+  #le-journal .le-top:has([data-do=weekEdit]) { flex-wrap:wrap }
 }
 
 #le-journal .lm-tools {
