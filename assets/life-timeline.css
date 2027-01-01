@@ -2112,6 +2112,7 @@ body {
 #le-journal .le-look > * + * { margin-top: 10px }
 #le-journal .le-look .le-row { flex-wrap: wrap; gap: 8px }
 #le-journal .le-anniversary strong { color: var(--gold); font-size: 13px }
+#le-journal #le-content p.le-mini.le-area-note { font-size: 14px }
 #le-journal .le-stats {
   display: grid;
   grid-template-columns: minmax(0,1fr) minmax(116px,24%) minmax(74px,20%);
@@ -5713,11 +5714,11 @@ body {
 #le-journal .la-row [role=radiogroup] {display:grid;grid-template-columns:repeat(11,1fr);grid-area:2/1/3/-1}
 #le-journal .la-row label {position:relative;display:block;cursor:pointer}
 #le-journal .la-row input {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;margin:0}
-#le-journal .la-row label span {display:grid;place-items:center;height:36px;border-radius:8px}
+#le-journal .la-row label span {display:grid;place-items:center;height:36px;border-radius:8px;font-weight:400}
 #le-journal .la-row label:last-child span {font-size:11px}
 #le-journal .la-row input:focus-visible+span {outline:2px solid var(--body)}
 #le-journal .la-row input:hover+span {background:var(--tint)}
-#le-journal .la-row input:checked+span {background:#ffcf28;color:white;font-weight:700}
+#le-journal .la-row input:checked+span {background:#ffcf28;color:white}
 #le-journal .la-row input:is([value="1"],[value="2"],[value="3"]):checked+span {background:#c92d36;color:white}
 #le-journal .la-row input:is([value="8"],[value="9"],[value="10"]):checked+span {background:#187844;color:white}
 #le-journal .la-row input[value="na"]:checked+span {background:#626870;color:white}
