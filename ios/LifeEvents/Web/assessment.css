@@ -342,3 +342,18 @@
   #le-journal .la-overview,.la-averages {gap:6px;font-size:13px}
   #le-journal .la-board :is(.la-list,.la-side) {padding:7px}
 }
+
+.la-review .la-overview + .la-area-guide {
+  grid-template-columns:repeat(10,minmax(82px,1fr));
+  overflow-x:auto;
+  min-width:0;
+}
+.la-review .la-overview + .la-area-guide strong {
+  box-sizing:border-box;
+  width:28px;
+  margin-inline:auto;
+  border:1px solid currentColor;
+  border-radius:6px;
+  background:transparent;
+  font:700 15px/26px -apple-system,sans-serif;
+}

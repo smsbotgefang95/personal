@@ -410,6 +410,7 @@ window.LifeAssessment = (() => {
   function dashboard(r,previous,index) {
     return `<div class="la-overview">${title('Assessment results')}
       ${dropdown('overall','Overall',r.overall,marks)}<div class="la-averages">${averages(r)}</div></div>
+      ${scaleGuide()}
       <div class="la-board">
       <div class="la-list"><h3>My 12 life areas</h3>${note('Choose a score, or select Details to review an area.')}
       ${areas.map((a,i)=>`<div class="la-row" data-index="${i}">
