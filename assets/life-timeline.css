@@ -2976,7 +2976,7 @@ body {
 }
 #le-journal .tm-list .tm-item[hidden] { display:none }
 #le-journal .tm-list .tm-heading, #le-journal .tm-list .tm-item:not([hidden]) {
-  display:grid; grid-template-columns:minmax(0,1fr) min(30%,142px) 52px;
+  display:grid; grid-template-columns:minmax(0,1fr) 11em 52px;
   align-items:center; gap:10px; padding:14px 18px; width:100%; box-sizing:border-box;
   text-align:left; color:var(--ink); font-size:17px; line-height:1.35;
   min-height:78px; border-radius:0; border:0; border-top:1px solid var(--edge);
@@ -3004,11 +3004,14 @@ body {
 #le-journal .tm-item[data-area=""] .tm-area { color:var(--sub); background:var(--soft) }
 #le-journal .tm-item strong, #le-journal .tm-heading span:last-child { text-align:right }
 #le-journal .tm-item strong { font-size:14px; color:var(--sub); font-variant-numeric:tabular-nums }
-@container (max-width:440px) {
+@container (max-width:480px) {
   #le-journal .tm-list .tm-heading, #le-journal .tm-list .tm-item:not([hidden]) {
-    padding-inline:8px; gap:5px; grid-template-columns:minmax(0,1fr) 34% 44px;
+    padding-inline:8px; gap:5px; grid-template-columns:minmax(0,1fr) 44px;
   }
-  #le-journal .tm-item .tm-area { padding-inline:6px; font-size:13px }
+  #le-journal .tm-heading span:nth-child(2) { display:none }
+  #le-journal .tm-item strong { grid-column:2; grid-row:1 / 3; align-self:center }
+  #le-journal .tm-item .tm-area { grid-column:1; padding-inline:6px }
+  #le-journal label.tm-item .tm-area { margin-inline-start:26px }
   #le-journal .tm-list label.tm-item input { left:8px }
 }
 #le-journal .tm-options { display:flex; flex-wrap:wrap; gap:8px }
@@ -4222,6 +4225,7 @@ body {
 #le-journal .tw-row .le-link { min-width:44px; justify-content:center }
 #tw-form { gap:12px; padding:8px 0 }
 #tw-form [hidden] { display:none }
+#le-journal #tw-form select { min-height:44px; width:100%; min-width:0; box-sizing:border-box }
 #tw-form fieldset { padding:0; border:none; margin:0 }
 #tw-form legend { font-weight:600; padding:0 }
 #le-journal #tw-form:has(.tw-weeks) {
