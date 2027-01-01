@@ -2011,7 +2011,7 @@ for(const phone of [true,false]) test('Six primary tabs '+phone,async t=>{
     await click(tab)
     assert.equal(current(),tab)
     assert.equal(root.hasAttribute('data-child'),false)
-    if(tab==='foundation') assert.deepEqual(tools(),['lifeWeeks','vision','values','values','drHome'])
+    if(tab==='foundation') assert.deepEqual(tools(),['vision','values','values','lifeWeeks','drHome'])
     if(tab==='assessment') assert.ok(select('#lc-compass').children.length)
     if(tab==='dashboard') assert.deepEqual(tools(),['yearCalendar','twelveWeekPlan','weeklyScore'])
     if(tab==='reviews') assert.deepEqual(tools(),['fwOpen','weeklyReview','finalReview','year'])

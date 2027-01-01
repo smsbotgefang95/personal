@@ -3900,9 +3900,9 @@
         ['weeklyScore','Weekly Plan','trend']]]
     ]:[
       [null,[
-        ['lifeWeeks','Life in Weeks','weekDots'],
         ['vision','Life Vision','compass','statement'],
         ['values','My Core Values','heart','core'],['values','My Life Principles','star','rules'],
+        ['lifeWeeks','Life in Weeks','weekDots'],
         ['drHome','Bucket List','bookmark']]]
     ]
     const steps=sections.map(([title,items])=>
