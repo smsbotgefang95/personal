@@ -2560,7 +2560,8 @@ body {
 
 /* Dashboard overview and section details */
 #le-journal[data-view='dashboard'] #le-cover { min-height: 110px; padding-block: 14px }
-#le-journal[data-view='dashboard'] #le-content { padding-block: 18px 30px }
+#le-journal:is([data-view='dashboard'], [data-view='reviews']) #le-content { padding-block-start: 18px }
+#le-journal[data-view='dashboard'] #le-content { padding-block-end: 30px }
 #le-journal .lc-directions {
   display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:16px; margin-bottom:12px;
 }
@@ -2634,7 +2635,8 @@ body {
 }
 @media(max-width:759px) {
   #le-journal[data-view='dashboard'] #le-cover { min-height:84px; padding-block:12px }
-  #le-journal[data-view='dashboard'] #le-content { padding-block:8px 24px }
+  #le-journal:is([data-view='dashboard'], [data-view='reviews']) #le-content { padding-block-start: 8px }
+  #le-journal[data-view='dashboard'] #le-content { padding-block-end: 24px }
   #le-journal .lc-board, #le-journal .lc-progress { grid-template-columns:minmax(0,1fr); gap:0 }
   #le-journal .lc-board { gap:10px }
   #le-journal .lc-board .lc-tile {
