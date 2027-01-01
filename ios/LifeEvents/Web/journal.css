@@ -4178,6 +4178,7 @@ body {
   background:var(--shade); border-radius:var(--radius) var(--radius) 0 0;
   padding-block:14px;
 }
+#le-journal .tw-plan .tg-head { font-size:14px; }
 #le-journal .tw-plan .le-look > h3 {
   margin:0 calc(-1 * var(--goal-inset)); padding-inline:var(--goal-inset);
   white-space:pre-wrap;
