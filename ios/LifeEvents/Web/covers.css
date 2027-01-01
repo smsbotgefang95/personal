@@ -3,6 +3,9 @@
   --cover-art: url("life-banners/dashboard.webp");
   --cover-edge: #f6a6b5;
 }
+#le-journal[data-view="dashboard"] #le-cover {
+  --cover-art: url("life-banners/planning.webp");
+}
 /* Compass is the default for every subpage. */
 #le-journal #le-cover {
   --cover-art: url("life-banners/dashboard.webp");

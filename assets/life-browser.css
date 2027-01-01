@@ -288,6 +288,9 @@ body:has(#le-journal[hidden]) #web-save-text { display:none }
   --cover-art: url("life-banners/dashboard.webp?v=db0df808ecf7");
   --cover-edge: #f6a6b5;
 }
+#le-journal[data-view="dashboard"] #le-cover {
+  --cover-art: url("life-banners/planning.webp");
+}
 /* Compass is the default for every subpage. */
 #le-journal #le-cover {
   --cover-art: url("life-banners/dashboard.webp?v=db0df808ecf7");
