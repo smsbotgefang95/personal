@@ -14916,32 +14916,29 @@ window.CompassFlow = (() => {
       return '<li'+goalAccent(g)+'><b>'+ (i+1) +'</b><span>'+esc(g.title)+status+'</span></li>'
     }).join('')
     const weekly=first===last
-    let meter='',score=''
-    if(weekly){
-      const actual=cycleWeek(plan,today())
-      const {weeks,percent,tone}=cycleScores(plan,actual)
-      const w=weeks[first-1]
-      const pct=first>actual&&!w.count?null:w.percent
-      score=' class="ws-score" data-tone="'+tone(pct)+'"'
-      meter='<strong>'+percent(pct)+'</strong></h2>'+
-        (w.total?'<div class="ws-track"><span style="width:'+(pct||0)+'%"></span></div>'+
-          '<div class="review-count">'+w.count+' of '+w.total+' completed</div>':'')
-    }
+    let count=0,total=0
     const tactics=plan.goals.map((g,i)=>{
       const tasks=g.tactics.filter(t=>t.weeks.some(w=>w>=first&&w<=last))
       if(!tasks.length)return ''
       return tasks.map(t=>{
         const done=first===last&&tacticDone(plan,t,first)
+        if(weekly){
+          total++
+          if(done)count++
+        }
         const elapsed=annual?t.weeks.filter(w=>w<=actual):[]
-        const count=elapsed.filter(w=>tacticDone(plan,t,w)).length
-        const mark=annual?'<small class="le-mini"> · '+(elapsed.length?count+' of '+elapsed.length+' completed':'Upcoming')+'</small>':weekly?'<span class="review-mark" role="img" aria-label="'+(done?'Completed':'Incomplete')+'">'+(done?I('check',14):'')+'</span>':''
+        const annualCount=elapsed.filter(w=>tacticDone(plan,t,w)).length
+        const mark=annual?'<small class="le-mini"> · '+(elapsed.length?annualCount+' of '+elapsed.length+' completed':'Upcoming')+'</small>':weekly?'<span class="review-mark" role="img" aria-label="'+(done?'Completed':'Incomplete')+'">'+(done?I('check',14):'')+'</span>':''
         const label=interactive?btn('scoreCheck',esc(t.title),'td-tactic',t.id,
           'role="checkbox" aria-checked="'+Boolean(done)+'"'):esc(t.title)
         return '<li'+goalAccent(g)+(done?' class="review-done"':'')+'>'+'<b aria-label="Goal '+(i+1)+'">'+(i+1)+'</b><span>'+label+mark+'</span></li>'
       }).join('')
     }).join('')
+    const meter=total?'<span class="review-count" role="img" aria-label="'+count+' of '+total+' completed">'+
+      count+' of '+total+'<span class="review-dots" aria-hidden="true">'+
+      '<i class="done"></i>'.repeat(count)+'<i></i>'.repeat(total-count)+'</span></span>':''
     return '<div class="review-goals"><section><h2>'+I('visionTarget',21)+'Q'+quarter+' Goals · '+mid.slice(0,4)+'</h2>'+
-      '<ol>'+goals+'</ol></section><section'+score+'><h2>'+I('reviewList',21)+(weekly?'Weekly Tactics'+meter:'Tactics</h2>')+
+      '<ol>'+goals+'</ol></section><section><h2>'+I('reviewList',21)+(weekly?'Weekly Tactics'+meter:'Tactics')+'</h2>'+
       (tactics?'<ul>'+tactics+'</ul>':'<p class="le-mini">No tactics scheduled for this period.</p>')+'</section></div>'
   }
   function periodGoals(period){
