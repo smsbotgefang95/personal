@@ -4435,8 +4435,8 @@ body {
   padding-inline:clamp(8px,2vw,16px) 4px;
 }
 #le-journal .td-slots .fw-slot {
-  position:relative; min-height:55px; align-items:center; align-content:center;
-  grid-template-columns:21px minmax(0,1fr) auto 40px; gap:0; padding:4px 0;
+  position:relative; min-height:46px; align-items:center; align-content:center;
+  grid-template-columns:21px minmax(0,1fr) auto 40px; gap:0; padding:0;
 }
 #le-journal .td-slots .fw-slot.td-target { background:var(--soft); outline:2px solid var(--pine) }
 #le-journal .td-slots .fw-slot > :not(.le-field,.td-grip,.fw-complete,.td-tomorrow) { grid-column:1 / 4 }
