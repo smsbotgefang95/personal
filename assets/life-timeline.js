@@ -10337,7 +10337,8 @@ window.LifeAssessment = (() => {
   function dashboard(r,previous,index) {
     return `<div class="la-overview">${title('Assessment results')}
       ${dropdown('overall','Overall',r.overall,marks)}<div class="la-averages">${averages(r)}</div>
-      ${scaleGuide()}</div>
+      <button type="button" data-la="guide" aria-expanded="false">Rating guide</button>
+      <div class="la-guide-panel" hidden>${scaleGuide()}</div></div>
       <div class="la-board">
       <div class="la-list">
       <div class="la-score-head"><span>Life area</span><span>Satisfaction score</span><span>Details</span></div>
@@ -10559,6 +10560,12 @@ window.LifeAssessment = (() => {
         return
       }
       if(!editing) return
+      if(action==='guide') {
+        const panel=find('.la-guide-panel')
+        panel.hidden=!panel.hidden
+        item.setAttribute('aria-expanded',String(!panel.hidden))
+        return
+      }
       if(action==='rate') {
         if(!rating(Number(arg))) return
         r.overall=Number(arg)
@@ -14110,7 +14117,7 @@ window.CompassFlow = (() => {
           g.tactics.map(t=>'<label><input type="checkbox" name="tactic" value="'+esc(t.id)+'">'+esc(t.title)+' · '+tacticSchedule(t)+'</label>').join('')+
           '</section>').join('')+'</div></fieldset>'
     } else {
-      const prompt=kind==='goal'?'What will I accomplish in 12 weeks?':'What action will I take? Enter one tactic per line.'
+      const prompt=kind==='goal'?'What will I accomplish in 12 weeks?':'What action will I take? <small>One tactic per line</small>'
       fields='<label class="le-field">'+prompt+'<textarea required name="title" rows="2">'+esc(item.title)+'</textarea></label>'
       if(kind==='goal') {
         fields+='<label class="le-field">Goal type<select name="goalType"><option value="">Unclassified</option>'+
@@ -14118,7 +14125,7 @@ window.CompassFlow = (() => {
           '<label class="le-field">Life area (optional)<select name="area"><option value="">Unassigned (Business defaults to Career)</option>'+
           defaultAreas.map(name=>'<option'+(name===item.area?' selected':'')+'>'+esc(name)+'</option>').join('')+'</select></label>'
       } else {
-        fields+='<fieldset><legend>Weeks (select one or more)</legend>'+
+        fields+='<fieldset><legend>Weeks <small>Select one or more</small></legend>'+
           '<div class="tw-weeks">'+weekNumbers.map(w=>'<label><input name="week" type="checkbox" value="'+w+'" '+
             (tactic.weeks.includes(w)?'checked':'')+'><span>'+w+'</span></label>').join('')+'</div></fieldset>'
       }
