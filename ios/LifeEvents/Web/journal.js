@@ -3018,7 +3018,7 @@
   }
   function goalTimelineHeader(g,week) {
     const weeks='<div class="tg-weeks">'+weekNumbers.map(n=>
-      '<div'+(week===n?' aria-current="date"':'')+'>W'+n+'</div>').join('')+'</div>'
+      '<div'+(week===n?' aria-current="date"':'')+'>'+n+'</div>').join('')+'</div>'
     return '<div class="tg-head"><div><b>'+esc(g.title)+'</b></div>'+weeks+'</div>'
   }
   function goalPlanCard(plan,g,week,rows,action) {
