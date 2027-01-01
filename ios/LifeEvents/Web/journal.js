@@ -2794,12 +2794,25 @@
   }
   const cycleWeek=(plan,date)=>1+Math.floor((Date.parse(date)-Date.parse(plan.start))/(7*86400000))
   const activeCycle=(list,date)=>list.find(p=>p.start<=date && cycleWeek(p,date)<=12)
+  // Daily completions are evidence for the score, not edits to manual checks.
+  // Read only current items in this cycle week, never saved history or titles.
+  function focusCompletion(plan,t,week){
+    const focus=replica.view.data.focus
+    if(!focus)return null
+    const link=[plan.id,plan.start,week,t.id].join('/')
+    for(let day=0;day<7;day++){
+      const date=cycleDate(plan.start,(week-1)*7+day)
+      if(focus['day:'+date]?.items?.some(x=>x.status==='Completed'&&x.tacticLink===link))return date
+    }
+    return null
+  }
+  const tacticDone=(plan,t,week)=>t.completedWeeks?.includes(week)||!!focusCompletion(plan,t,week)
   function cycleScores(plan,actual){
     const weeks=weekNumbers.map(n=>{
       const groups=plan.goals.map((g,i)=>({title:g.title,goalType:g.goalType,area:g.area,number:i+1,tactics:g.tactics.filter(t=>t.weeks.includes(n))}))
         .filter(g=>g.tactics.length)
       const tasks=groups.flatMap(g=>g.tactics)
-      const count=tasks.filter(t=>t.completedWeeks?.includes(n)).length
+      const count=tasks.filter(t=>tacticDone(plan,t,n)).length
       return {n,groups,count,total:tasks.length,percent:tasks.length?100*count/tasks.length:null}
     })
     const percent=x=>{
@@ -2869,7 +2882,7 @@
       goalLabel(g,cycleGoalLabel(g,selected.groups.length>1?g.number:null))+
       '<h3>'+esc(g.title)+'</h3>'+
       g.tactics.map(t=>{
-        const checked=t.completedWeeks?.includes(week)||false
+        const checked=tacticDone(plan,t,week)
         return btn('scoreCheck','<span>'+(checked?I('check',12):'')+'</span>'+esc(t.title),'ws-task',t.id,
           'role="checkbox" aria-checked="'+checked+'"')
       }).join('')+'</section>').join('')
@@ -2920,7 +2933,7 @@
       let count=0,total=0
       for(const t of g.tactics)for(const w of t.weeks)if(w<=actual){
         total++
-        if(t.completedWeeks?.includes(w))count++
+        if(tacticDone(plan,t,w))count++
       }
       const outcome=fields.outcomes?.[g.id]
       const detail=g.title.match(/\s+\((\d+ in [^()]+)\)$/i)
@@ -2952,7 +2965,7 @@
     const draft=drafts[key], fields=draft?.fields||saved||{}
     state.review={id,key,label:longdate(start),before:draft?draft.before:saved}
     const rows=selected.groups.length>1?selected.groups.map(g=>{
-      const total=g.tactics.length, count=g.tactics.filter(t=>t.completedWeeks?.includes(week)).length
+      const total=g.tactics.length, count=g.tactics.filter(t=>tacticDone(plan,t,week)).length
       return '<tr><th scope="row"'+goalAccent(g)+'>'+(cycleGoalTypes.includes(g.goalType)?'<small>'+g.goalType+'</small> <br>':'')+esc(g.title)+'</th><td>'+count+'/'+total+'</td><td>'+
         percent(pct===null?null:100*count/total)+'</td></tr>'
     }).join(''):''
@@ -3008,6 +3021,8 @@
     const {plan,week,tasks}=score
     const tactic=tasks.find(t=>t.id===id)
     if(!tactic||saving)return
+    const linked=focusCompletion(plan,tactic,week)
+    if(linked)return notify('Completed in Daily Focus on '+longdate(linked)+'. Reopen the linked intention there first.')
     const offset=scroller.scrollTop, screen=state
     if(!await savePlanEdit({type:'tacticCheck',id:plan.id,start:plan.start,week,tactic:id,title:tactic.title,
       done:!tactic.completedWeeks?.includes(week)}) || state!==screen)return
@@ -3020,7 +3035,7 @@
       '<div'+(week===n?' aria-current="date"':'')+'>W'+n+'</div>').join('')+'</div>'
     return '<div class="tg-head"><div><b>'+esc(g.title)+'</b></div>'+weeks+'</div>'
   }
-  function goalPlanCard(g,week,rows,action) {
+  function goalPlanCard(plan,g,week,rows,action) {
     const mode=state.goalViews?.[g.id]||'Timeline'
     const tabs=['Timeline','List','This Week'].map(name=>btn('twView',name,'',g.id+':'+name,
       'aria-pressed="'+(name===mode)+'"'+(name==='This Week'&&!weekNumbers.includes(week)?' disabled':''))).join('')
@@ -3034,7 +3049,7 @@
         action('twTactic','+ Add tactic',g.id)+'</div></section>'
     }
     function check(t,n,label=''){
-      const done=!!t.completedWeeks?.includes(n)
+      const done=tacticDone(plan,t,n)
       const hint=esc(t.title+' · Week '+n+' · '+tacticSchedule(t))
       return btn('twCheck','<span>'+(done?'✓':'')+'</span>'+label,'tg-check',n+':'+t.id,
         'aria-pressed="'+done+'" aria-label="'+hint+'" title="'+hint+'"')
@@ -3076,7 +3091,7 @@
           lines.map(line=>'<li>'+esc(line)+'</li>').join('')+'</ol><small>'+tacticSchedule(t)+'</small>'+
           action('twTactic','Edit',g.id+':'+t.id)+'</div>'
       }).join('')
-      if(!edit && ['Business','Personal'].includes(g.goalType))return goalPlanCard(g,cycleWeek(plan,now),rows,action)
+      if(!edit && ['Business','Personal'].includes(g.goalType))return goalPlanCard(plan,g,cycleWeek(plan,now),rows,action)
       return '<section class="tw-goal"'+goalAccent(g)+'><div class="le-split"><h2>'+cycleGoalLabel(g)+'</h2>'+action('twGoal','Edit',g.id)+'</div><div class="le-look">'+
         (editing && edit.kind==='goal'?cycleForm():'<h3>'+esc(g.title)+'</h3>')+
         '<h4>Tactics</h4>'+rows+(editing && edit.tactic && edit.add?cycleForm():action('twTactic','+ Add tactic',g.id))+'</div></section>'
@@ -3590,9 +3605,9 @@
       const tasks=g.tactics.filter(t=>t.weeks.some(w=>w>=first&&w<=last))
       if(!tasks.length)return ''
       return tasks.map(t=>{
-        const done=first===last&&t.completedWeeks?.includes(first)
+        const done=first===last&&tacticDone(plan,t,first)
         const elapsed=annual?t.weeks.filter(w=>w<=actual):[]
-        const count=elapsed.filter(w=>t.completedWeeks?.includes(w)).length
+        const count=elapsed.filter(w=>tacticDone(plan,t,w)).length
         const mark=annual?'<small class="le-mini"> · '+(elapsed.length?count+' of '+elapsed.length+' completed':'Upcoming')+'</small>':weekly?'<span class="review-mark" role="img" aria-label="'+(done?'Completed':'Incomplete')+'">'+(done?I('check',14):'')+'</span>':''
         const label=interactive?btn('scoreCheck',esc(t.title),'td-tactic',t.id,
           'role="checkbox" aria-checked="'+Boolean(done)+'"'):esc(t.title)

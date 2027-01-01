@@ -10119,7 +10119,7 @@ for(const phone of [false,true])test('Apple Reminders on '+(phone?'phone':'Mac')
   assert.equal(bridge.pushes.length,0)
 })
 
-for(const phone of [true,false])test('Linked intentions and independent daily scores '+phone,async t=>{
+for(const phone of [true,false])test('Linked intentions count once toward weekly scores '+phone,async t=>{
   const {click,select,field,remote,data}=await screen(t,phone)
   const id='cycle-'+'a'.repeat(32),start=balanceDate(0)
   await remote(d=>{d.twelveWeekPlans={[id]:{id,start,goals:[{id:'g',title:'Work',tactics:[
@@ -10127,7 +10127,7 @@ for(const phone of [true,false])test('Linked intentions and independent daily sc
     {id:'b',title:'Later',frequency:'once',weeks:[2]}
   ]}]}}})
   await click('today')
-  assert.equal(select('.td-page').querySelectorAll('.ws-task').length,2)
+  assert.equal(select('.td-page').querySelectorAll('[data-do=scoreCheck]').length,2)
   const source=select('[name=tacticLink1]')
   assert.equal(source.getAttribute('aria-label'),'Source')
   assert.equal(source.closest('label').textContent,source.textContent)
@@ -10152,7 +10152,7 @@ for(const phone of [true,false])test('Linked intentions and independent daily sc
   assert.equal(select('.td-count').textContent,'1 of 2 complete')
   assert.equal(completion().getAttribute('aria-checked'),'true')
   assert.doesNotMatch(select('.td-intentions').textContent,/intentions completed|Completing a linked intention|Adjust weekly checks/)
-  assert.equal(select('.ws-score strong').textContent,'0%')
+  assert.equal(select('.ws-score strong').textContent,'50%')
   await click('fwToggle','0')
   assert.doesNotMatch(select('.td-intentions').textContent,/intentions completed|Completing a linked intention|Adjust weekly checks/)
   const items=data().focus['day:'+start].items
@@ -10160,12 +10160,15 @@ for(const phone of [true,false])test('Linked intentions and independent daily sc
   assert.equal(items[1].tacticLink,items[0].tacticLink)
   assert.equal(items[1].title,'Payroll')
   assert.deepEqual(Array.from(items,x=>x.status),['Completed','Completed'])
-  assert.equal(select('.ws-score strong').textContent,'0%')
-  await click('scoreCheck','a')
+  assert.equal(select('.ws-score strong').textContent,'50%')
+  await click('scoreCheck',select('[data-do=scoreCheck][aria-checked="true"]').dataset.value)
   assert.equal(select('.ws-score strong').textContent,'50%')
   await click('fwToggle','0')
   assert.equal(select('.ws-score strong').textContent,'50%')
-  await click('scoreCheck',select('.ws-task[aria-checked="false"]').dataset.value)
+  await click('fwToggle','1')
+  assert.equal(select('.ws-score strong').textContent,'0%')
+  await click('scoreCheck','a')
+  await click('fwToggle','0')
   assert.equal(select('.ws-score strong').textContent,'100%')
 })
 
@@ -10907,4 +10910,29 @@ for(const phone of [true,false]) test('business timeline shares scheduled weeks 
   await click('twView','g:Timeline')
   assert.equal(select('.tg-grid').querySelectorAll('[aria-pressed=true]').length,2)
   assert.equal(data().twelveWeekPlans[id].goals[0].title,title)
+})
+
+for(const phone of [true,false])test('Historical focus counts once across days in the exact cycle week '+phone,async t=>{
+  const {click,select,remote,data,bridge}=await screen(t,phone)
+  const id='cycle-'+'a'.repeat(32),start='2026-12-28'
+  const item=(tactic,week=1,status='Completed')=>({id:tactic,title:tactic,status,tacticLink:[id,start,week,tactic].join('/')})
+  await remote(d=>{
+    d.twelveWeekPlans={[id]:{id,start,goals:[{id:'g',title:'Work',tactics:['a','b'].map(id=>({id,title:id,frequency:'weekly',weeks:[1,2]}))}]}}
+    d.focus={}
+    for(const date of ['2026-12-29','2026-12-30','2026-12-31']){
+      d.focus['day:'+date]={updated:date,answers:[],items:[item('a'),item('b',1,'Partially completed')],
+        history:[{items:[item('b')],updated:date,answers:[]}]}
+    }
+    d.focus['day:2026-12-29'].items.push(item('b',2))
+    d.focus['day:2027-01-04']={updated:'2027-01-04',answers:[],items:[item('b')],history:[]}
+  })
+  const before=copy(data())
+  await click('reviews')
+  await click('fwOpen','fwEvening:'+balanceDate(0))
+  changeControl(select('#fw-date'),'2027-01-01')
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(select('.review-count').textContent,'1 of 2 completed')
+  assert.equal(select('.ws-score strong').textContent,'50%')
+  assert.deepEqual(data(),before)
+  assert.equal(bridge.pushes.length,0)
 })
