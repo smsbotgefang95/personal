@@ -4863,7 +4863,7 @@ ${esc(earlier)}</textarea></label>
       lsExample:'Fictional example',lsSection:'My Life Story',lsDetail:'My Life Story',lsEditor:'My Life Story',
       rcSection:'Relationships',rcEditor:'Relationships',pvRecord:'Values & Principles',pvSection:'Values & Principles',pvEditor:state.ref==='principle-mission'?'Mission':'Values & Principles',
       fwPage:'My Day in One Page',fwOrdinary:'Ordinary Days Worth Remembering',fwPatterns:'Daily Patterns & Discoveries',fwAlign:'Evening alignment',fwHome:'Day & week',fwWeek:'Weekly focus',fwDay:'Daily intentions',fwEvening:'Daily reflection',fwTrack:'Follow-through',
-      ...stepTitles, yearCalendar:'', people:'People', dashboard:'Compass', sync: 'Journal sync', dashSection:'Compass', growthSection:'Personal Growth', growthLesson:'Personal Growth',
+      ...stepTitles, yearCalendar:'', twelveWeekPlan:'', people:'People', dashboard:'Compass', sync: 'Journal sync', dashSection:'Compass', growthSection:'Personal Growth', growthLesson:'Personal Growth',
       new: state.seed?.reviewPeriod ? state.seed.reviewPeriod.kind + ' review' : state.ref === 'journal' ? 'Write in Journal' : 'New event',
       lesson: 'Reflection',
       reflect: 'Reflection',
