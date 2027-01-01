@@ -3891,13 +3891,13 @@
   function dashboardTools(now) {
     const reviewing=state.view==='reviews'
     const sections=reviewing?[
-      ['Review',[
+      [null,[
         ['fwOpen','Daily Review','sun','fwEvening:'+now],
         ['weeklyReview','Weekly Review','calendar'],
         ['finalReview','12-Week Review','finishFlag'],
         ['year','Yearly Review','clock']]],
     ]:state.view==='dashboard'?[
-      ['Planning',[
+      [null,[
         ['yearCalendar','Calendar','calendar'],
         ['twelveWeekPlan','12-Week Plan','visionTarget'],
         ['weeklyScore','Weekly Plan','trend']]]
