@@ -623,7 +623,7 @@
   .comparison-table th { font-size: .92rem; font-weight: 500; }
   .comparison-table th:first-child { width: clamp(160px,20vw,275px); position: sticky; left: 0; background: var(--bg); }
   .comparison-table tbody tr:first-child th { background: var(--surface-2); padding-block: 12px; }
-  .comparison-table td { font-weight: 550; }
+  .comparison-table tbody :is(td, th[scope="row"]), .topic-row .topic-label, .cell-entry .cell-content { font-size:17px; font-weight:400; }
   .comparison-table .no-value { font-weight: 400; color: var(--dim); }
   .comparison-hint { margin: 16px 0; font-size: .82rem; }
 

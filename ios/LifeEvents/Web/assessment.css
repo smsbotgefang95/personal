@@ -322,11 +322,13 @@
 #le-journal .la-board button {display:flex;align-items:center;justify-content:center;gap:7px;border:0;background:transparent;color:var(--rating-orange);min-height:36px;padding:4px 7px;font:600 14px/1.2 -apple-system,sans-serif;border-radius:8px}
 #le-journal .la-row button:first-child {color:var(--ink);justify-content:start;text-align:left}
 #le-journal .la-row .la-open {background:var(--tint);font-size:13px;min-height:32px}
-#le-journal .la-row [role=radiogroup] {display:grid;grid-template-columns:repeat(11,1fr);grid-area:2/1/3/-1}
+#le-journal .la-row [role=radiogroup] {display:grid;grid-area:2/1/3/-1}
 #le-journal .la-row label {position:relative;display:block;cursor:pointer}
 #le-journal .la-row input {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;margin:0}
 #le-journal .la-row label span {display:grid;place-items:center;height:36px;border-radius:8px;font-weight:400}
-#le-journal .la-row label:last-child span {font-size:11px}
+#le-journal .la-board .la-row button:first-child,
+#le-journal .la-row label span {font-size:var(--reading-size);font-weight:400}
+#le-journal .la-row [role=radiogroup] {grid-template-columns:repeat(10,minmax(0,1fr)) minmax(34px,1fr)}
 #le-journal .la-row input:focus-visible+span {outline:2px solid var(--body)}
 #le-journal .la-row input:hover+span {background:var(--tint)}
 #le-journal .la-row input:checked+span {background:#ffcf28;color:white}
