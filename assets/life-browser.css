@@ -541,3 +541,6 @@ body:has(#le-journal[hidden]) #web-save-text { display:none }
     }
   }
 }
+
+/* The browser editor has no native .le-new-note wrapper. */
+#le-journal[data-view="new"][data-page-editor]:has([name="journalPlace"]) .le-top > .le-global { display:none }
