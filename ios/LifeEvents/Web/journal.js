@@ -3023,7 +3023,7 @@
       if(counts.reduce((a,b)=>a+b)===+match[2] && names.every((name,i)=>
         [name,name.slice(0,3)].includes(match[5+i*2]))) {
         const monthly='<div class="tg-months" role="group" aria-label="Monthly goals">'+
-          names.map((name,i)=>'<div><b>'+name+'</b> <em>'+counts[i]+' '+(counts[i]===1?'deal':'deals')+'</em></div>').join('')+'</div>'
+          names.map(name=>'<div><b>'+name+'</b></div>').join('')+'</div>'
         return {monthly,header:'<div class="tg-head"><div><strong>'+match[3]+'</strong> <b>'+match[1]+'</b></div>'+weeks+'</div>'}
       }
     }
