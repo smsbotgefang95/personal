@@ -145,10 +145,10 @@ def phone_command(operation, *extra):
     action = ('install','app') if install else ('info',operation)
     args = ['xcrun','devicectl','device',*action,'--device',identifier,*extra]
     if not install:
-        args.extend(['--timeout','12'])
-    for attempt, delay in enumerate((0,) if install else (0,1,2),1):
+        args.extend(['--timeout','7'])
+    for attempt, delay in enumerate((0,) if install else (0,1),1):
         if delay:
-            print(f'iPhone {operation}: retry {attempt}/3 after connection failure',flush=True)
+            print(f'iPhone {operation}: retry {attempt}/2 after connection failure',flush=True)
             time.sleep(delay)
         if operation == 'appIcon' and '--destination' in extra:
             # Only phone_icon's private scratch file, never prior verified evidence.
@@ -157,7 +157,7 @@ def phone_command(operation, *extra):
                 destination.unlink(missing_ok=True)
         try:
             result = subprocess.run(args,cwd=ROOT,text=True,capture_output=True,
-                                    timeout=300 if install else 15,
+                                    timeout=300 if install else 9,
                                     pass_fds=(() if TICKET is None else (TICKET,)))
         except subprocess.TimeoutExpired:
             reason = 'command timed out'
@@ -462,6 +462,44 @@ def update(name, root, sha, expected, folder, report):
     require(device(name) == expected, name+' installation did not verify')
 
 
+def phone_queue(state, sha, repository):
+    # One record per exact release and paired device. Caller holds release_slot.
+    key = hashlib.sha256(json.dumps([repository, sha, BUNDLE, phone()]).encode()).hexdigest()
+    return state/('iphone-'+key+'.json')
+
+
+def finish_phone_check(path, report, folder):
+    """Link all waiting reports to one independent readback, never rewrite a receipt."""
+    previous = json.loads(path.read_text()) if path.exists() else {}
+    if report.get('phone_deferred'):
+        waiting = previous.get('waiting', [])
+        if folder.name not in waiting:
+            waiting.append(folder.name)
+        data = dict(commit=report['commit'], waiting=waiting, status='pending',
+                    retry_after=(previous['retry_after'] if report.get('cooldown')
+                                 else time.time()+60), error=report['errors']['iphone'])
+        report['follow_up'] = str(path)
+        print('iPhone verification pending. End this task without resubmitting.',
+              'Next eligible iPhone check will retry:',path,flush=True)
+    elif previous.get('waiting') and 'iphone' in report and 'iphone' not in report['errors']:
+        data = dict(previous, status='phone verified', evidence=str(folder/'report.json'),
+                    covered=previous['waiting'], waiting=[])
+        report['phone_follow_ups'] = data['covered']
+    else:
+        return
+    tmp = path.with_suffix('.tmp')
+    tmp.write_text(json.dumps(data,indent=2))
+    tmp.replace(path)
+
+
+def check_cooldown(path, report):
+    if path.exists():
+        prior = json.loads(path.read_text())
+        if prior.get('waiting') and time.time() < prior['retry_after']:
+            report['cooldown'] = True
+            raise PhoneConnectionError('Shared iPhone check pending: '+str(path))
+
+
 def release(root, sha, args, folder, report):
     expected = validate(root)
     report.update(commit=sha, version=expected[0], build=expected[1])
@@ -475,6 +513,11 @@ def release(root, sha, args, folder, report):
                     run('ssh','personal-prod','cd /home/dev1/personal && ./deploy.sh')
                 report['web'] = verify_web(root,sha)
             else:
+                if target == 'iphone' and getattr(args,'requests',None):
+                    args.phone_path = None
+                    args.phone_path = phone_queue(folder.parent.parent,sha,args.requests[0]['repository'])
+                    if not args.deploy:
+                        check_cooldown(args.phone_path, report)
                 observed = None
                 if args.deploy:
                     observed = update(target,root,sha,expected,folder,report)
@@ -493,10 +536,12 @@ def release(root, sha, args, folder, report):
             raise
         except Exception as exc:
             guard_revision(sha)
+            if target == 'iphone' and isinstance(exc, PhoneConnectionError):
+                report['phone_deferred'] = True
             errors[target] = str(exc)
             print(target,'incomplete:',exc,flush=True)
     try:
-        report['journal'] = journal(60 if args.deploy else 0)
+        report['journal'] = journal(60 if args.deploy and not report.get('phone_deferred') else 0)
         require(synced(report['journal']), 'Missing clean confirmation at the server revision')
     except Exception as exc:
         errors['journal'] = str(exc)
@@ -511,6 +556,8 @@ def release(root, sha, args, folder, report):
             else:
                 require(device(target) == expected, target+' changed during final verification')
         except Exception as exc:
+            if target == 'iphone' and isinstance(exc, PhoneConnectionError):
+                report['phone_deferred'] = True
             errors[target] = str(exc)
     if 'journal' not in errors:
         try:
@@ -546,6 +593,8 @@ def coordinate(args, folder):
                         'Reviewed release missing from GitHub main')
             with checkout(sha) as root:
                 release(root,sha,args,stage,report)
+            if getattr(args,'phone_path',None):
+                finish_phone_check(args.phone_path,report,folder)
             if not report['errors']:
                 report['status'] = 'verified'
             return not report['errors']

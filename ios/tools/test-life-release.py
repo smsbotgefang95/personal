@@ -261,21 +261,60 @@ sys.exit(0 if r.dispatch(a,state) else 1)
     def test_temporary_xpc_loss_and_timeout(self):
         ok=subprocess.CompletedProcess([],0,'Life Compass   '+r.BUNDLE+'   1.2.3   12\n','')
         fail=subprocess.CompletedProcess([],1,'','A required XPC connection to remoteService was unavailable.')
-        with patch.object(r.subprocess,'run',side_effect=[fail,subprocess.TimeoutExpired('device',12),ok]) as call, \
+        with patch.object(r.subprocess,'run',side_effect=[fail,ok]) as call, \
                 patch.object(r.time,'sleep') as sleep:
             self.assertEqual(r.device('iphone'),self.expected)
-            self.assertEqual([c.args[0] for c in sleep.call_args_list],[1,2])
+            self.assertEqual([c.args[0] for c in sleep.call_args_list],[1])
             for c in call.call_args_list:
                 self.assertIn('--bundle-id',c.args[0])
                 self.assertIn(r.BUNDLE,c.args[0])
                 self.assertIn('fixture-device',c.args[0])
+
+    def test_final_disconnect_defers_without_install_retry(self):
+        report=self.rehearsal()
+        self.args.targets=['iphone']
+        self.args.requests=[dict(repository='repo')]
+        r.device.side_effect=r.PhoneConnectionError('timeout')
+        r.release(self.path,'sha',self.args,self.path/'job'/'1',report)
+        self.assertTrue(report['phone_deferred'])
+        self.assertEqual(report['errors']['iphone'],'timeout')
+        r.update.assert_called_once()
+        r.finish_phone_check(self.args.phone_path,report,self.path/'job')
+        self.args.deploy=False
+        second={'errors':{}}
+        r.release(self.path,'sha',self.args,self.path/'peer'/'1',second)
+        self.assertTrue(second['cooldown'])
+        r.verify_device.assert_called_once()
+        r.device.assert_called_once()
+
+    def test_shared_phone_followup(self):
+        path = r.phone_queue(self.path,'abc','repo')
+        self.assertNotEqual(path,r.phone_queue(self.path,'def','repo'))
+        self.assertNotEqual(path,r.phone_queue(self.path,'abc','other'))
+        first = dict(commit='abc',phone_deferred=True,errors={'iphone':'offline'})
+        with patch.object(r.time,'time',return_value=10):
+            r.finish_phone_check(path,first,self.path/'one')
+        second = dict(first)
+        with patch.object(r.time,'time',return_value=50):
+            with self.assertRaises(r.PhoneConnectionError):
+                r.check_cooldown(path,second)
+            r.finish_phone_check(path,second,self.path/'two')
+        with patch.object(r.time,'time',return_value=71):
+            r.check_cooldown(path,{})
+        r.finish_phone_check(path,dict(iphone={},errors={'iphone':'wrong build'}),self.path)
+        self.assertEqual(json.loads(path.read_text())['waiting'],['one','two'])
+        verified = dict(iphone={'build':12},errors={'journal':'pending'})
+        r.finish_phone_check(path,verified,self.path/'three')
+        self.assertEqual(verified['phone_follow_ups'],['one','two'])
+        self.assertEqual(verified['errors'],{'journal':'pending'})
+        self.assertFalse(json.loads(path.read_text())['waiting'])
 
     def test_bounded_icon_retries(self):
         fail=subprocess.CompletedProcess([],1,'','CoreDeviceError error 4000')
         with patch.object(r.subprocess,'run',return_value=fail) as call,patch.object(r.time,'sleep'):
             with self.assertRaises(r.PhoneConnectionError):
                 r.phone_command('appIcon')
-            self.assertEqual(call.call_count,3)
+            self.assertEqual(call.call_count,2)
 
     def test_failed_icon_file_cannot_pass_next_read(self):
         evidence=self.path/'iphone.png'
@@ -290,7 +329,7 @@ sys.exit(0 if r.dispatch(a,state) else 1)
         with patch.object(r.subprocess,'run',side_effect=incomplete) as attempt,patch.object(r.time,'sleep'):
             with self.assertRaisesRegex(r.PhoneConnectionError,'no data'):
                 r.phone_icon(self.path,self.path)
-            self.assertEqual(attempt.call_count,3)
+            self.assertEqual(attempt.call_count,2)
         self.assertEqual(evidence.read_bytes(),b'prior evidence')
 
     def test_no_retry_on_nontransport_error(self):

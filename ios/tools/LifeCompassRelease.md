@@ -54,9 +54,15 @@ The coordinator fetches main during deployment, rebuilds from a clean checkout i
 
 ## Paired iPhone connection recovery
 
-The coordinator queries only the configured iPhone and the Life Compass bundle ID. Version and icon reads retry transient connection failures up to twice, after one and two seconds. Each read allows 12 seconds in devicectl with a 15-second process limit. Locked, unpaired, signing and unknown failures stop immediately. The final device check remains independent.
+The coordinator queries only the configured iPhone and the Life Compass bundle ID. Version and icon reads retry transient connection failures once after one second. Each attempt allows 7 seconds in devicectl with a 9-second process limit (19 seconds total per read). Locked, unpaired, signing and unknown failures stop immediately. The final device check remains independent.
 
 An install command runs once per update. After a transport error, read the actual installed version before deciding whether the install succeeded. A delayed version change gets up to two additional observations while the previous version is still present. The report records a lost acknowledgement and whether the expected build was confirmed. Never replay an uncertain installation. A mismatched build, missing icon or stale journal confirmation remains incomplete. Recheck the shared receipt and current device state before a scoped recovery.
+
+## Shared iPhone follow-up
+
+When a report includes `follow_up`, the batch is incomplete. Report the path and release the chat task slot normally. Do not loop, resubmit, or hold the slot waiting for reconnection. A failed phone read skips the extra journal wait while still checking journal state. A publication or installation that never happened still needs separate recovery.
+
+The private queue groups reports by repository, exact GitHub revision and paired phone under the release lock. For 60 seconds read-only checks share the pending result without extending the delay. Authorized deployments always perform their own safety checks. The next eligible check or deployment including iPhone automatically processes matching pending reports using its live version, icon and final version evidence. No background polling or automatic installation occurs. If idle, run the shared launcher with `--check --targets iphone` after reconnection. A newer revision cannot certify an older one. Inspect the linked evidence and original receipts separately. Phone verification alone never clears journal, recording or other failures.
 
 ## Verification and recovery
 
