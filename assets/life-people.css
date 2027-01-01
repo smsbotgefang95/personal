@@ -364,7 +364,7 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
 .lp-people-only #le-person-query, .lp-people-only #le-person-tags { flex: none }
 .lp-people-only #le-person-options { min-height: 0 }
 
-#le-journal:has(.tm-browse) #le-content { padding: 14px 24px }
+#le-journal:has(.tm-browse) #le-content { padding-block: 14px }
 .tm-toolbar > .le-row, .tm-toolbar > .le-row > .le-row { display: flex; flex-wrap: wrap; gap: 8px }
 .tm-browse .lp-browser {
   --accent: var(--pine, #EB650C);
@@ -454,7 +454,6 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
 .tm-browse #tm-jump { display: none }
 @media (max-width: 760px), (pointer: coarse) {
   .tm-browse #tm-jump { display: block; max-width: 48% }
-  #le-journal:has(.tm-browse) #le-content { padding-inline: 12px }
 }
 
 /* The manager is inside the journal, where toolbar and heading rules override dialog styles. */
