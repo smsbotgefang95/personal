@@ -5396,6 +5396,7 @@ ${esc(earlier)}</textarea></label>
         break
       }
     }
+    const pastWeeks=current>=0?current:(birth && now>weekDates(birth,4679)[1]?4680:0)
     let grid='<b>Age</b>'
     for(let i=1;i<=52;i++)grid+='<span>'+(i===1||i%5===0||i===52?i:'')+'</span>'
     const header=grid
@@ -5404,7 +5405,7 @@ ${esc(earlier)}</textarea></label>
       if(n===45*52)grid+='</div><div class="lw-half">'+header
       if(n%52===0)grid+='<b>'+n/52+'</b>'
       const label=esc([weekLabel(n),events[n],current===n?'This week':''].filter(Boolean).join(' · '))
-      const color=markers[n]||colors[n]||(events[n]?'#f9b574':'')
+      const color=markers[n]||colors[n]||(events[n]?'#f9b574':n<pastWeeks?'#76aaa2':'')
       grid+=btn('weekEdit',events[n]?'●':'','lw-cell',n,
         'aria-label="'+label+'" title="'+label+'" '+(current===n?'aria-current="date" ':'')+
         (/^#[0-9a-f]{6}$/i.test(color)?'style="background:'+color+'"':''))
