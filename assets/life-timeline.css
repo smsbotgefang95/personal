@@ -3643,7 +3643,7 @@ body {
   grid-template-columns: auto minmax(0, 1fr);
   column-gap: .35em;
   white-space: normal;
-  color: var(--ink);
+  color: #EB650C;
   font-weight: 400;
   line-height: 1.35;
   margin-block: 1em .32em;
@@ -3661,6 +3661,7 @@ body {
 #le-journal .le-review-answer + .le-review-answer { margin-top: .18em; }
 #le-journal .le-review-answer > span:first-child { color: var(--pine); font-weight: 700; }
 #le-journal em.le-review-prompt { font-style: italic; font-weight: 400; }
+#le-journal .le-story .le-review-question > em.le-review-prompt,
 #le-journal em.le-review-prompt:not(.fw-slot *) { color: #EB650C; }
 
 /* Match the reading size of Today’s goals and tactics. */
@@ -4955,14 +4956,6 @@ body {
   & .tg-scroll { overflow-x:auto }
   & .tg-grid { min-width:800px; font:500 14px/1.4 var(--sans); color:var(--body) }
   & .tg-head, & .tg-line { display:grid; grid-template-columns:37% repeat(12,minmax(0,1fr)); align-items:center }
-  & .tg-months {
-    display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); margin-bottom:12px;
-    padding-block:12px; border:1px solid var(--edge); border-radius:var(--radius);
-    text-align:center; color:var(--ink); font:500 clamp(13px,2cqw,16px)/1.4 var(--sans);
-  }
-  & .tg-months > div + div { border-left:1px solid var(--edge) }
-  & .tg-months b { font-weight:600; overflow-wrap:anywhere }
-  & .tg-months em { font-style:normal; white-space:nowrap }
   & .tg-head { color:var(--ink) }
   & .tg-head > div:first-child { padding-inline:var(--goal-inset) 12px; white-space:pre-wrap }
   & .tg-head :is(b,strong) { font:inherit; overflow-wrap:anywhere }
@@ -4991,7 +4984,6 @@ body {
   & .tg-foot span:first-of-type { margin-left:auto }
 }
 @container (max-width:680px) {
-  #le-journal .tg .tg-months em { display:block }
   #le-journal .tg .tg-grid { min-width:700px }
   #le-journal .tg .tg-line, #le-journal .tg .tg-head { grid-template-columns:140px repeat(12,1fr) }
   #le-journal .tg .tg-line > :first-child, #le-journal .tg .tg-head > div:first-child {

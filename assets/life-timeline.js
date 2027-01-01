@@ -14328,12 +14328,10 @@ window.CompassFlow = (() => {
       const counts=[+match[4],+match[6],+match[8]]
       if(counts.reduce((a,b)=>a+b)===+match[2] && names.every((name,i)=>
         [name,name.slice(0,3)].includes(match[5+i*2]))) {
-        const monthly='<div class="tg-months" role="group" aria-label="Monthly goals">'+
-          names.map(name=>'<div><b>'+name+'</b></div>').join('')+'</div>'
-        return {monthly,header:'<div class="tg-head"><div><strong>'+match[3]+'</strong> <b>'+match[1]+'</b></div>'+weeks+'</div>'}
+        return '<div class="tg-head"><div><strong>'+match[3]+'</strong> <b>'+match[1]+'</b></div>'+weeks+'</div>'
       }
     }
-    return {monthly:'',header:'<div class="tg-head"><div><b>'+esc(g.title)+'</b></div>'+weeks+'</div>'}
+    return '<div class="tg-head"><div><b>'+esc(g.title)+'</b></div>'+weeks+'</div>'
   }
   function businessPlan(g,week,rows,action) {
     const mode=state.businessViews?.[g.id]||'Timeline'
@@ -14360,8 +14358,8 @@ window.CompassFlow = (() => {
       weekNumbers.map(n=>t.weeks.includes(n)?
         '<div class="tg-slot">'+check(t,n)+'</div>':
         '<div class="tg-empty">·</div>').join('')+'</div>').join('')
-    const {monthly,header}=businessHeader(g,week)
-    return top+monthly+'<div class="tg-card"><div class="tg-scroll" tabindex="0" aria-label="12-week plan">'+
+    const header=businessHeader(g,week)
+    return top+'<div class="tg-card"><div class="tg-scroll" tabindex="0" aria-label="12-week plan">'+
       '<div class="tg-grid">'+header+grid+
       '<div class="tg-line"><strong>Scheduled tactics per week</strong>'+counts.map(c=>'<div>'+c+'</div>').join('')+'</div></div></div>'+
       '<div class="tg-foot">'+action('twTactic','+ Add tactic',g.id)+action('twGoal','Edit goal',g.id)+
