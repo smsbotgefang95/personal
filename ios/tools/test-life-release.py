@@ -18,6 +18,7 @@ class Release(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.path = Path(tmp.name)
+        self.mock('TASK_DB',new=self.path/'tasks.sqlite')
         self.mock('phone',return_value='fixture-device')
         self.args = argparse.Namespace(targets=list(r.TARGETS), deploy=True, publish=None)
         self.expected = ('1.2.3', 12)
@@ -160,6 +161,57 @@ sys.exit(0 if r.dispatch(a,state) else 1)
         self.prior()
         with patch.object(r.time,'time',return_value=time.time()+3601):
             self.assertIsNone(r.retry_batch(self.path,a))
+
+    def test_handoff_while_waiting_for_release(self):
+        # A locked earlier release must not keep any of the three developer slots.
+        code = """
+import life_release as r
+import sys
+from pathlib import Path
+state=Path(sys.argv[1])
+r.TASK_DB=state/'tasks.sqlite'
+with r.release_slot(state,dict(task=1)):
+    (state/'admitted').touch()
+"""
+        import os
+        if not os.getenv('CODEX_THREAD_ID'):
+            self.skipTest('No Codex session')
+        owner=r.hashlib.sha256(os.environ['CODEX_THREAD_ID'].encode()).hexdigest()
+        with r.contextlib.closing(r.sqlite3.connect(r.TASK_DB)) as db:
+            db.executescript("""
+                CREATE TABLE jobs(ticket INTEGER PRIMARY KEY,owner TEXT,running INTEGER,expires REAL);
+                CREATE TABLE turns(ticket INTEGER PRIMARY KEY,turn TEXT);
+                CREATE TABLE life_tasks(ticket INTEGER PRIMARY KEY);
+            """)
+            with db:
+                for i,name in enumerate((owner,'peer','third','waiting'),1):
+                    db.execute('INSERT INTO jobs VALUES (?,?,?,?)',(i,name,int(i<=3),time.time()+90))
+                    db.execute('INSERT INTO turns VALUES (?,?)',(i,'turn'))
+                    db.execute('INSERT INTO life_tasks VALUES (?)',(i,))
+            r.handoff(2)
+            self.assertEqual(r.active_tasks(),(1,{2,3}))
+            with r.release_slot(self.path):
+                child=subprocess.Popen([sys.executable,'-B','-c',code,self.path],
+                                       cwd=Path(__file__).parent)
+                self.addCleanup(child.wait,timeout=8)
+                limit=time.monotonic()+6
+                while r.active_tasks()[0] is not None:
+                    self.assertLess(time.monotonic(),limit)
+                    time.sleep(.02)
+                self.assertIsNone(child.poll())
+                self.assertFalse((self.path/'admitted').exists())
+                self.assertEqual(db.execute('SELECT ticket FROM jobs ORDER BY ticket').fetchall(),
+                                 [(2,),(3,),(4,)])
+            self.assertEqual(child.wait(timeout=6),0)
+            self.assertTrue((self.path/'admitted').exists())
+            with db:
+                db.execute('INSERT INTO jobs VALUES (5,?,1,?)',(owner,time.time()+90))
+                db.execute("INSERT INTO turns VALUES (5,'turn')")
+                db.execute('INSERT INTO life_tasks VALUES (5)')
+            r.handoff(1)
+            self.assertEqual(r.active_tasks()[0],5)
+            r.handoff(5)
+            self.assertEqual(r.related_tickets(5),{1,5})
 
     def test_active_life_tickets_only(self):
         dbfile = self.path/'tasks.sqlite'

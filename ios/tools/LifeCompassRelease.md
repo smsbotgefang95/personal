@@ -6,6 +6,12 @@ Run the coordinator from the Personal repository on the operator’s Mac. All wo
 python3 -B ios/tools/life_release.py --check
 ```
 
+## Development slot handoff
+
+Run the shared launcher as a standalone command after reserving and registering the task. Once the release ticket is written and locked, deployments and checks automatically release only this chat’s registered development slot, even while waiting behind another release. The original process owns the work through verification. No detached job, second submission or automatic reinstall is needed. GitHub-only tooling maintenance keeps its development slot.
+
+After the release message, poll only the original process with empty input. Do not renew a surrendered slot. Report the shared receipt, including any incomplete checks. Before new editing, testing, manual QA or recovery work, start a fresh task slot and register Life Compass again. If the handoff fails, keep the normal lease and renewal rules. The build and visual FIFO remains mandatory.
+
 ## Automatic batching across chats
 
 Use the current Personal workspace launcher for all linked worktrees, including those with an older copy. From another worktree, use the absolute path to the current launcher. Each chat still supplies exactly its own reviewed SHA and authorized targets. Never cancel, resubmit or manually combine waiting tickets. Keep the original process running to receive its result.

@@ -79,6 +79,9 @@ def release_slot(state, request=None):
         older = sorted(p for p in state.glob('*.ticket') if p < path)
     with ticket:
         try:
+            if request:
+                # Ticket is flushed and locked before relinquishing development.
+                handoff(request.get('task'))
             for p in older:
                 try:
                     with p.open() as prior:
@@ -692,10 +695,56 @@ def coordinate(args, folder):
 
 def request_for(args, folder):
     common = run('git','rev-parse','--git-common-dir')
-    return dict(protocol=2, task=active_tasks()[0] if args.deploy else None,
+    return dict(protocol=2, task=active_tasks()[0],
                 repository=str((ROOT/common).resolve()),
                 deploy=args.deploy, targets=args.targets, publish=args.publish,
                 folder=folder.name)
+
+
+def handoff(ticket):
+    """Retire only this chat's registered, still-current development lease."""
+    thread = os.getenv('CODEX_THREAD_ID')
+    if not ticket or not thread:
+        return
+    owner = hashlib.sha256(thread.encode()).hexdigest()
+    try:
+        with contextlib.closing(sqlite3.connect(TASK_DB.as_uri()+'?mode=rw',
+                                                uri=True,timeout=3)) as db, db:
+            db.execute('BEGIN IMMEDIATE')
+            now = time.time()
+            row = db.execute("""SELECT turn FROM jobs JOIN life_tasks USING(ticket)
+                LEFT JOIN turns USING(ticket) WHERE owner=? AND ticket=?
+                AND running=1 AND expires>?""",(owner,ticket,now)).fetchone()
+            if not row:
+                return
+            # Keep retry identity across fresh FIFO admissions in the same turn.
+            db.execute("""CREATE TABLE IF NOT EXISTS release_handoffs
+                (ticket INTEGER PRIMARY KEY, owner TEXT, turn TEXT, expires REAL)""")
+            db.execute('DELETE FROM release_handoffs WHERE expires<=?',(now,))
+            if row[0]:
+                db.execute('INSERT INTO release_handoffs VALUES (?,?,?,?)',
+                           (ticket,owner,row[0],now+86400))
+            db.execute('DELETE FROM jobs WHERE owner=? AND ticket=?',(owner,ticket))
+            db.execute('DELETE FROM life_tasks WHERE ticket=?',(ticket,))
+            db.execute('DELETE FROM turns WHERE ticket=?',(ticket,))
+    except sqlite3.Error as exc:
+        print('Development slot retained, handoff unavailable:',exc,flush=True)
+        return
+    print('Development slot released for ticket',ticket,
+          'under the shared release lock. Poll this process only.',flush=True)
+
+
+def related_tickets(ticket):
+    if not ticket or not TASK_DB.is_file():
+        return {ticket}
+    try:
+        with contextlib.closing(sqlite3.connect(TASK_DB.as_uri()+'?mode=ro',uri=True,
+                                                timeout=2)) as db:
+            return {ticket} | {r[0] for r in db.execute("""SELECT a.ticket
+                FROM release_handoffs a JOIN release_handoffs b USING(owner,turn)
+                WHERE b.ticket=? AND a.expires>?""",(ticket,time.time()))}
+    except sqlite3.Error:
+        return {ticket}
 
 
 def active_tasks():
@@ -729,6 +778,7 @@ def retry_batch(state, request):
     sha = request['publish']
     if not task and not sha:
         return None
+    related = related_tickets(task)
     cutoff = time.time()-3600
     results = []
     for path in state.glob('*/result.json'):
@@ -745,7 +795,7 @@ def retry_batch(state, request):
             if not previous or any(not q['deploy'] or q['repository']!=request['repository']
                                    for q in previous):
                 continue
-            if not any((task and q.get('task')==task) or (sha and q['publish']==sha)
+            if not any((task and q.get('task') in related) or (sha and q['publish']==sha)
                        for q in previous):
                 continue
             if result['ok'] is not False or len(previous)<2:
