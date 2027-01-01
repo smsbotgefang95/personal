@@ -7211,13 +7211,13 @@ ${esc(earlier)}</textarea></label>
         if(drafts[key])return
       }
     }
-    if(state.view==='today'&&action!=='fwMove'&&(intentionTimer||['fwOpen','fwToggle','fwTomorrow','fwBrowse'].includes(action))){
+    if(state.view==='today'&&action!=='fwMove'&&(intentionTimer||['fwOpen','fwToggle','fwTomorrow','fwCorrect','fwBrowse'].includes(action))){
       clearTimeout(intentionTimer)
       intentionTimer=null
       const key='focus:fwDay:'+(state.intentionsDate||state.asOf||today())
       if(drafts[key]&&$('#fw-form')&&!['fwSave','fwDiscard'].includes(action)){
         await lifeFocus().act('fwSave')
-        if(drafts[key]&&['fwOpen','fwToggle','fwTomorrow','fwBrowse'].includes(action))return
+        if(drafts[key]&&['fwOpen','fwToggle','fwTomorrow','fwCorrect','fwBrowse'].includes(action))return
       }
     }
     if (pendingEdits.has(draftKey)) await pendingEdits.get(draftKey)
@@ -8242,6 +8242,7 @@ ${esc(earlier)}</textarea></label>
     if (event.target.id==='rc-person') return run('rcPerson',event.target.value)
     if (event.target.id==='pv-find'||event.target.id==='pv-source') return lifeValues().search()
     if (event.target.closest('#pv-form')) return lifeValues().remember()
+    if (event.target.closest('.td-correct')) return
     if (event.target.closest('#fw-form')) return lifeFocus().remember()
     if (event.target.closest('#pg-lesson')) {
       if(event.target.id==='pg-find') {
@@ -8288,6 +8289,7 @@ ${esc(earlier)}</textarea></label>
     if(id==='cr-cycle') return run('finalSwitch',value)
     if(id==='wr-week') return run('scoreWeek',value)
     if(id==='fw-date') return run('fwDate',value)
+    if(event.target.closest('.td-correct')) return
     if(event.target.closest('#fw-form')) return lifeFocus().remember()
     if(event.target.closest('[id^=fw-item-]') && event.target.name==='status') {
       event.target.closest('[id^=fw-item-]').querySelector('[name=move]').parentElement.hidden=value!=='Rescheduled'

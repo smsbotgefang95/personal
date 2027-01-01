@@ -10936,3 +10936,30 @@ for(const phone of [true,false])test('Historical focus counts once across days i
   assert.deepEqual(data(),before)
   assert.equal(bridge.pushes.length,0)
 })
+
+for(const phone of [true,false])test('Correct intention date without counting today '+phone,async t=>{
+  const {click,select,field,data}=await screen(t,phone)
+  const prior=balanceDate(1),today=balanceDate(0),later=balanceDate(-5)
+  await click('dashboard')
+  await click('legacyTool',['fwOpen','fwDay:'+today])
+  changeControl(select('#fw-date'),prior)
+  field('title0','Office')
+  await click('fwSave')
+  changeControl(select('#fw-item-0 select'),'Rescheduled')
+  field('move',today)
+  await click('fwStatus','0')
+  await click('today')
+  const day=d=>data().focus['day:'+d].items
+  const id=day(today)[0].id
+  select('.td-correct').open=true
+  changeControl(select('#td-date-0'),today)
+  await click('fwCorrect',id)
+  assert.equal(day(today).length,1)
+  changeControl(select('#td-date-0'),later)
+  await click('fwCorrect',id)
+  assert.equal(day(today).length,0)
+  assert.equal(day(prior)[0].to,later)
+  assert.equal(day(later)[0].id,id)
+  assert.equal(day(later)[0].from,prior)
+  assert.equal(day(later)[0].status,'Unfinished')
+})

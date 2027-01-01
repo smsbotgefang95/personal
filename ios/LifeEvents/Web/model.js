@@ -549,7 +549,7 @@ const Journal = (() => {
       }
       if (p.type === 'focus') {
         const keys=Object.keys(p.value)
-        check(keys.length>=1 && keys.length<=2 && keys.includes(p.id))
+        check(keys.length>=1 && (keys.length<=2 || (keys.length===3 && keys.every(k=>k.startsWith('day:')))) && keys.includes(p.id))
         for(const k of keys) {
           const v=p.value[k]
           check(/^(day|week):/.test(k) && validDate(k.split(':')[1]) && validDate(v.updated) &&
