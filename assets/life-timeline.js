@@ -4166,7 +4166,7 @@ window.LifeFocus = function lifeFocus({
           label.classList.toggle('linked',!!el.value)
           el.title=el.value?'Linked goal · '+el.selectedOptions[0].textContent:'Link a goal'
           el.setAttribute('aria-description',el.title)
-          title.placeholder='Add an intention'
+          title.placeholder=''
         }
         if(option&&!title.value.trim())title.value=option.t.title
       }
