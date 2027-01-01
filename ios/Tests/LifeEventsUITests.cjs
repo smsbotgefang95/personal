@@ -9369,24 +9369,22 @@ for (const phone of [false,true]) test('Explicit parent without children '+phone
   assert.deepEqual(data(),after)
 })
 
-for(const phone of [true,false]) test('Social Circles in Relationships '+phone,async t=>{
-  const {remote,click,select,action}=await screen(t,phone,undefined,undefined,!phone)
+for(const phone of [true,false]) test('Social tags stay intact outside People Management '+phone,async t=>{
+  const {remote,click,select,action,bridge,data}=await screen(t,phone,undefined,undefined,!phone)
   await remote(d=>{
     d.tagCatalog=['BFSU','HOA'].map(name=>({name,area:'Social',parents:['Social Circles']}))
     d.tagCatalog.push({name:'Social Circles',area:'Social'},{name:'Reunion',area:'Social',parents:['BFSU']})
     d.events[2].entryTags='Reunion, BFSU'
     d.events[3].entryTags='HOA'
   })
+  const before=JSON.stringify(data())
   await click('people')
   await click('rcOptions')
-  const circles=select('.rc-circles')
-  assert.match(circles.textContent,/BFSU · 1 memory/)
-  assert.match(circles.textContent,/HOA · 0 memories/)
-  assert.match(circles.textContent,/Test person/)
-  assert.equal(circles.querySelector('[data-rename-option]'),null)
+  assert.equal(select('.rc-circles, .rc-career, #rc-career-search'),null)
+  assert.match(select('main').textContent,/Relationship types/)
   assert.ok(action('rcRenameOption','Student'))
-  await click('read','older')
-  assert.ok(select('main').textContent.includes('Dinner together'))
+  assert.equal(bridge.pushes.length,0)
+  assert.equal(JSON.stringify(data()),before)
 })
 
 test('Mission statement saves and reopens from Life Vision',async t=>{
@@ -9430,8 +9428,8 @@ test('Strategy follows its goal through editing, history and daily focus',async 
   assert.match(select('.lc-plan-trace').textContent,/Automate <reports>/)
 })
 
-for(const phone of [true,false]) test('Career Circles show distinct people and filter memories '+phone,async t=>{
-  const {remote,click,select,bridge}=await screen(t,phone,undefined,undefined,!phone)
+for(const phone of [true,false]) test('Career tags stay intact outside People Management '+phone,async t=>{
+  const {remote,click,select,action,bridge,data}=await screen(t,phone,undefined,undefined,!phone)
   await remote(d=>{
     d.tagCatalog=[{name:'Home Home Hooray',area:'Career'},{name:'Coaching',isParent:true,area:'Career'},
       ...['Buyer','Cold Caller','Vendor'].map(name=>({name,area:'Career',parents:['Home Home Hooray']})),
@@ -9441,25 +9439,14 @@ for(const phone of [true,false]) test('Career Circles show distinct people and f
     d.events[2].people='Test person, Another'
     d.events[3].entryTags='Vendor'
   })
+  const before=JSON.stringify(data())
   await click('people')
   await click('rcOptions')
-  const group=select('#rc-career-1')
-  assert.match(group.textContent,/Home Home Hooray · 2 people/)
-  assert.equal(group.querySelectorAll('.rc-career-person').length,2)
-  group.open=true
-  const filter=tag=>click('rcCareerFilter',group.querySelector('[data-tag="'+tag+'"]').dataset.value)
-  await filter('cold caller')
-  assert.match(group.querySelector('.rc-caption').textContent,/1 person mentioned · 1 memory/)
-  await filter('vendor')
-  assert.match(group.querySelector('.rc-caption').textContent,/No people mentioned · 0 memories/)
-  const search=select('#rc-career-search')
-  search.value='another'
-  search.dispatchEvent(new search.ownerDocument.defaultView.Event('input',{bubbles:true}))
-  assert.ok(group.open&&!group.hidden&&select('#rc-career-0').hidden)
-  assert.equal(group.querySelectorAll('.rc-career-person:not([hidden])').length,2)
+  assert.equal(select('.rc-circles, .rc-career, #rc-career-search'),null)
+  assert.match(select('main').textContent,/Relationship types/)
+  assert.ok(action('rcRenameOption','Student'))
   assert.equal(bridge.pushes.length,0)
-  await click('person','Test person')
-  assert.match(select('main').textContent,/Shared memories/)
+  assert.equal(JSON.stringify(data()),before)
 })
 
 test('Mac full journal context menu targets the selected text with six toolbar buttons',async t=>{
