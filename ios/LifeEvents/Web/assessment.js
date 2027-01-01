@@ -399,7 +399,7 @@ window.LifeAssessment = (() => {
   function areaEditor(r,index) {
     const a=areas[index], k=a.id, choices=[...marks,null]
     return `<small>AREA ${index+1} OF ${areas.length}</small><h3 tabindex="-1">${symbol(a)}${esc(a.name)}</h3>`+
-      note(a.question)+(scored(r.scores[k])?
+      (scored(r.scores[k])?
         a.dims.map((d,i)=>d?dropdown('dimensions:'+k+':'+i,d.name,r.dimensions[k]?.[i],choices):'').join('')+
         dropdown('alignment:'+k,'Alignment',r.alignment[k],choices)+
         dropdown('progress:'+k,'Progress',r.progress[k],progress)+
