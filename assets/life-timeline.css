@@ -4419,7 +4419,7 @@ body {
   display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;
   color:var(--sub); font-size:14px;
 }
-#le-journal .td-heading { margin-bottom:14px }
+#le-journal .td-heading { margin-bottom:4px }
 #le-journal .td-days { display:flex; align-items:center; gap:4px; max-width:100% }
 #le-journal .td-days button { flex:none; width:40px; height:40px }
 #le-journal .td-days button:disabled { opacity:.3; cursor:default }
