@@ -4490,7 +4490,7 @@ body {
   max-width: 800px;
   gap: 20px;
   grid-template-columns: minmax(0, 1fr);
-  & > .le-row { justify-content: flex-start; align-items: center; flex-wrap: wrap; margin: 0; gap: 10px }
+  & > .le-row { justify-content: space-between; align-items: center; flex-wrap: wrap; margin: 0; gap: 10px }
   & .le-go, & #dr-year {
     min-height: 42px;
     padding-inline: 16px;
