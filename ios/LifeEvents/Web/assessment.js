@@ -399,6 +399,7 @@ window.LifeAssessment = (() => {
   function areaEditor(r,index) {
     const a=areas[index], k=a.id, choices=[...marks,null]
     return `<small>AREA ${index+1} OF ${areas.length}</small><h3 tabindex="-1">${symbol(a)}${esc(a.name)}</h3>`+
+      `<label class="la-not-applicable"><input type="radio" name="scores:${k}" value="na"${r.scores[k]===null?' checked':''}>N/A · Not applicable</label>`+
       (scored(r.scores[k])?
         a.dims.map((d,i)=>d?dropdown('dimensions:'+k+':'+i,d.name,r.dimensions[k]?.[i],choices):'').join('')+
         dropdown('alignment:'+k,'Alignment',r.alignment[k],choices)+
@@ -417,8 +418,8 @@ window.LifeAssessment = (() => {
       <div class="la-score-head"><span>Life area</span><span>Satisfaction score</span><span>Details</span></div>
       ${areas.map((a,i)=>`<div class="la-row" data-index="${i}">
         <button type="button" data-la="area:${i}">${symbol(a)}${esc(a.name)}</button>
-        <div role="radiogroup" aria-label="${esc(a.name)}">${[...marks,null].map(v=>
-          `<label><input type="radio" name="scores:${a.id}" value="${v??'na'}"${v===r.scores[a.id]?' checked':''}><span>${v??'N/A'}</span></label>`).join('')}</div>
+        <div role="radiogroup" aria-label="${esc(a.name)}">${marks.map(v=>
+          `<label><input type="radio" name="scores:${a.id}" value="${v}"${v===r.scores[a.id]?' checked':''}><span>${v}</span></label>`).join('')}</div>
         <button type="button" class="la-open" aria-label="Details for ${esc(a.name)}" data-la="area:${i}" aria-pressed="${index===i}">${index===i?'Viewing ✓':'Details ›'}</button>
       </div>`).join('')}</div>
       <div class="la-side"><div class="la-tabs">${btn('details','Area details')}${btn('chart','Life wheel')}</div>

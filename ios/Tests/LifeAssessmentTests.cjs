@@ -156,7 +156,14 @@ test('Full results follow applicable areas, drop hidden scores and never bypass 
   assert.match(results,/Step 14 of 16/)
   assert.match(results,/<h2>Assessment results<\/h2>/)
   assert.equal((results.match(/class="la-row"/g)||[]).length,12)
-  assert.match(results,/name="scores:financial" value="na" checked/)
+  const groups = [...results.matchAll(/<div role="radiogroup"[^>]*>([\s\S]*?)<\/div>/g)]
+  assert.equal(groups.length,12)
+  for (const [,row] of groups) {
+    assert.deepEqual([...row.matchAll(/value="([^"]+)"/g)].map(m=>m[1]),Array.from({length:10},(_,i)=>String(i+1)))
+  }
+  assert.match(results,/class="la-not-applicable".*value="na"/)
+  assert.doesNotMatch(results,/name="scores:financial" value="[^"]+" checked/)
+  assert.equal(draft.scores.financial,null)
   assert.doesNotMatch(results,/Hidden note|Financial ·/)
   assert.match(openDraft({...draft,step:14}),/<h2>Review before saving<\/h2>/)
   assert.match(openDraft({...draft,step:14,hasResultsStep:true}),/<h2>Looking ahead<\/h2>/)
