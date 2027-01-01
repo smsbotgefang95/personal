@@ -4233,7 +4233,17 @@ body {
 #le-journal .tw-row .le-link { min-width:44px; justify-content:center }
 #tw-form { gap:12px; padding:8px 0 }
 #tw-form [hidden] { display:none }
-#le-journal #tw-form select { min-height:44px; width:100%; min-width:0; box-sizing:border-box }
+/* WebKit's native menu fixes the visible control at 25px on macOS. */
+#le-journal #tw-form select {
+  -webkit-appearance:none; appearance:none;
+  min-height:44px; width:100%; min-width:0; box-sizing:border-box;
+  padding-right:36px;
+  background-image:linear-gradient(45deg, transparent 50%, currentColor 50%),
+                   linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position:right 20px center, right 15px center;
+  background-size:5px 5px;
+  background-repeat:no-repeat;
+}
 #tw-form fieldset { padding:0; border:none; margin:0 }
 #tw-form legend { font-weight:600; padding:0 }
 #le-journal #tw-form:has(.tw-weeks) {
