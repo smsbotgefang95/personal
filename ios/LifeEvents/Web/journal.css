@@ -1738,7 +1738,7 @@ body {
   width: 100%;
 }
 #le-content {
-  max-width: 1228px;
+  max-width: 1200px;
   margin: 0 auto;
   padding-bottom: 48px;
 }
@@ -2570,16 +2570,6 @@ body {
 @media (max-width: 460px) {
   #le-journal .le-quarter .le-history :is(th,td) { padding: 8px 3px; overflow-wrap:anywhere }
   #le-journal .le-quarter .le-history th:first-child { width: 33% }
-}
-
-/* One centered page column. Keep narrower limits inside cards and dialogs. */
-#le-journal[data-view=today] #le-content { max-width: 1200px }
-#le-journal:where(:not([data-view=today])) #le-content {
-  padding-inline: clamp(16px, 2vw, 24px);
-}
-#le-journal:where(:not([data-view=today])) #le-content > :is(.le-length, .le-stream, .tc-menu, #le-merge) {
-  max-width: none;
-  margin-inline: 0;
 }
 
 /* Keep the first content block the same distance below every visible cover. */
@@ -3617,7 +3607,7 @@ body {
 #le-journal:is([data-page-editor],[data-memory-tools]):where(:not([data-timeline-edit])) .le-top button[data-page=date] { white-space:nowrap; font-weight:650 }
 #le-journal:is([data-page-editor],[data-memory-tools]):where(:not([data-timeline-edit])) .le-top button.le-header-save { color:var(--on-tangerine); background:var(--solid-accent) }
 #le-journal:is([data-page-editor],[data-memory-tools]):where(:not([data-timeline-edit])) .le-top button[data-page]:is(:hover,.filled,[aria-expanded=true]) { color:var(--accent); background:var(--soft) }
-#le-journal[data-page-editor] #le-content { padding-block:12px 36px }
+#le-journal[data-page-editor] #le-content { max-width:none; padding:12px clamp(18px,3vw,54px) 36px }
 #le-journal[data-page-editor] .le-length { max-width:none }
 #le-journal[data-page-editor] #le-editor { gap:0; grid-template-columns:minmax(0,1fr) }
 #le-journal[data-page-editor] .le-field:has(>input[name=title]) { font-size:0; gap:0; border-bottom:1px solid var(--edge) }
@@ -4052,8 +4042,8 @@ body {
   margin-top: -2px;
 }
 
-/* Keep the timeline title centered within the banner. */
-#le-journal[data-view='timeline']:has(#le-content.le-mac-timeline) #le-heading {
+/* Center the Mac Timeline as a column, preserving each entry's natural alignment. */
+#le-journal[data-view='timeline']:has(#le-content.le-mac-timeline) :is(#le-heading, .le-stream) {
   width: 100%;
   max-width: 800px;
   margin-inline: auto;
@@ -4723,6 +4713,7 @@ body {
 }
 
 /* Year calendar */
+#le-journal[data-view=yearCalendar] #le-content { max-width:none }
 #le-journal .yc-bar, #le-journal .yc-keys { display:flex; flex-wrap:wrap; gap:6px; align-items:center }
 #le-journal .yc-bar { margin:12px 0; gap:10px; font-size:14px }
 #le-journal .yc-bar small { font-size:inherit }
