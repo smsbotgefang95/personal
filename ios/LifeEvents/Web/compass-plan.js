@@ -236,7 +236,7 @@ window.CompassPlan = (() => {
           ${button('add', 'New plan', '', pending.length ? 'le-ghost' : 'le-go')}</div>` :
           `<p class="cp-muted">Archive a priority to make room for another. Existing goals and scheduled actions stay in place.</p>`}
         ${!plans.length ? '<p class="cp-muted">Work back from your yearly goal to one small action. Scheduling is optional.</p>' : ''}
-        <div class="cp-buttons">${button('close','Back')}</div>`
+        <div class="cp-buttons">${button('close','Close')}</div>`
     }
     function scheduleNote() {
       return (plan.goal ? 'Scheduling adds the milestone to the selected goal.' : 'Scheduling creates a yearly goal with this milestone.') +

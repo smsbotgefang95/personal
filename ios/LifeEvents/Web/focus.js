@@ -210,7 +210,7 @@ window.LifeFocus = function lifeFocus({
       <p class="le-error" role="alert"></p>${row((inline?
         (date!==now?button('fwBrowse','Today',now):'')+
         (date<=now?open('fwEvening','Daily Review',date,'le-go'):'')+
-        '<span id="fw-retry" hidden>'+button('fwSave','Retry')+'</span>':button('fwSave',label,'','le-go')+button('back','Back'))+
+        '<span id="fw-retry" hidden>'+button('fwSave','Retry')+'</span>':button('fwSave',label,'','le-go'))+
         (draft?button('fwDiscard',state.discarding===draftKey?'Confirm discard':'Discard draft') :''))}${inline?'</div>':''}</form>`
   }
   const answers=(questions,values=[])=>questions.map((q,i)=>text('answer'+i,q,values[i],true)).join('')

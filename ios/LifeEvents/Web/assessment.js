@@ -452,7 +452,7 @@ window.LifeAssessment = (() => {
     const records=(opts.records||[]).filter(valid).slice().sort((a,b)=>
       b.date.localeCompare(a.date)||b.id.localeCompare(a.id))
     if(opts.draft && !hasShape(opts.draft)) {
-      root.innerHTML='<section class="la-review">'+title('Draft unavailable','This draft could not be read. It was left unchanged.')+btn('close','Back')+'</section>'
+      root.innerHTML='<section class="la-review">'+title('Draft unavailable','This draft could not be read. It was left unchanged.')+btn('close','Close')+'</section>'
       root.querySelector('button').onclick=opts.onClose
       return
     }
@@ -506,7 +506,7 @@ window.LifeAssessment = (() => {
       return `<div class="la-bar">${tag(r.level+' · '+status)}${btn('pause','Save for later')}</div>
         <progress aria-label="Assessment progress" max="${full(r)&&r.step<2?steps.length+areas.length-applicable(r).length:steps.length}" value="${r.step+1}"></progress>
         ${step.draw()}
-        ${nav(r.step?btn('back','Back'):'',r.revising==='ratings'?btn('results','Return to results'):r.revising&&!last?btn('review','Return to review'):'',last?btn('save','Save assessment',true):btn('next',step.next||'Next',true))}`
+        ${nav(r.step?btn('back','Previous step'):'',r.revising==='ratings'?btn('results','Return to results'):r.revising&&!last?btn('review','Return to review'):'',last?btn('save','Save assessment',true):btn('next',step.next||'Next',true))}`
     }
     function result() {
       const previous=records[records.indexOf(current)+1]

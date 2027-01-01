@@ -155,6 +155,8 @@ async function screen(t, phone, drafts, tagCatalog, mac = false, landing = false
   const action = (a, v) => select(`[data-do="${a}"]${v === undefined ? '' : '[data-value="' + v + '"]'}`)
   const settle = () => new Promise((resolve) => setImmediate(resolve))
   const click = async (a, v) => {
+    // Exercise history restoration independently of the removed page buttons.
+    if(a==='back' && !action(a,v))return click('legacyTool',['back'])
     if(a==='year' && !action('year'))await click('reviews')
     if(a==='guide' && !action(a,v))return click('legacyTool',['guide',v])
     // Exercise retired tools through their existing action handlers, independent of Dashboard navigation.
@@ -1174,7 +1176,7 @@ for (const phone of [false, true]) test('Life Areas navigation placement phone='
   assert.ok(select('.le-stats'))
   await click('tagManager')
   await click('tmAdd')
-  assert.ok(select('.le-leading [data-do=back]'))
+  assert.equal(select('.le-leading [data-do=back]'),null)
   await click('tmCancel')
   await click('timeline')
   assert.ok(select('.le-stream'))
@@ -7341,7 +7343,7 @@ for (const phone of [false,true]) test('direct journal editing saves with Done, 
   assert.equal(data().events[0].entryTags,'Humor')
 })
 
-for (const phone of [false,true]) test('direct event edits save on Back without adding display bullets '+phone, async t => {
+for (const phone of [false,true]) test('direct event edits save on Done without adding display bullets '+phone, async t => {
   const {click, select, field, data} = await screen(t,phone)
   await click('read','first')
   const title = select('.le-detail h2')
@@ -7350,10 +7352,10 @@ for (const phone of [false,true]) test('direct event edits save on Back without 
   doc.caretPositionFromPoint = () => ({offsetNode:title.firstChild,offset:2})
   title.click()
   assert.equal(doc.activeElement.selectionStart,2)
-  assert.equal(select('[data-do=back]').getAttribute('aria-label'),'Back')
+  assert.equal(select('.le-leading [data-do=back]'),null)
   field('title','Walk')
   doc.activeElement.dispatchEvent(new doc.defaultView.InputEvent('input',{bubbles:true}))
-  await click('back')
+  await click('save')
   assert.equal(data().events[0].title,'Walk')
   const note = select('.le-detail .le-note')
   doc.caretPositionFromPoint = () => ({offsetNode:note.lastChild,offset:3})
@@ -7364,11 +7366,11 @@ for (const phone of [false,true]) test('direct event edits save on Back without 
   assert.equal(selection.anchorOffset,3)
   box.lastChild.textContent += '!'
   box.dispatchEvent(new doc.defaultView.InputEvent('input',{bubbles:true}))
-  await click('back')
+  await click('save')
   assert.equal(data().events[0].notes,'中文\nTesting!')
   assert.equal(data().events[0].extra,42)
   await click("entryText")
-  assert.equal(select("[data-do=back]").getAttribute("aria-label"),"Back")
+  assert.equal(select('.le-leading [data-do=back]'),null)
 })
 
 for (const phone of [true,false]) for (const journal of [true,false]) {
@@ -10689,6 +10691,7 @@ for(const phone of [true,false]) test('Life in weeks preserves events across a r
   assert.equal(select('.lw-grid'),null)
   assert.equal(select('.lc-plan-group:last-child button.lc-tool:nth-of-type(4)[data-do=lifeWeeks] span').textContent,'Life in Weeks')
   await click('lifeWeeks')
+  assert.equal(select('#le-heading [data-do=back], .le-leading [data-do=back]'),null)
   assert.equal(select('.lw-grid').querySelectorAll('.lw-cell').length,4680)
   assert.equal(select('.lw').dataset.mode,'all')
   await click('weekScale','edit')

@@ -230,7 +230,7 @@ window.LifeLegacy=function({learningAreas=[],adjacentReview,reviewPeriod,rhythms
       '<label class="le-field">Source type<select id="ls-type"><option value="">All sources</option>'+
       (x.kind==='joyPlan'?'<option value="entries" '+(state.chooseMemory?'selected':'')+'>Memories and journal</option>':'')+types.map(t=>'<option>'+esc(t)+'</option>').join('')+'</select></label>'+
       '<label class="le-field">Find a person, date, title or lesson<input id="ls-search" type="search"></label><div id="ls-results">'+sourcePicker()+'</div></details>'+
-      '<p class="le-mini" role="status" id="ls-status"></p>'+row(btn('lsSave','Save','le-go')+button('back','Back')+button('lsDiscard','Discard draft'))+'</form>')
+      '<p class="le-mini" role="status" id="ls-status"></p>'+row(btn('lsSave','Save','le-go')+button('lsDiscard','Discard draft'))+'</form>')
   }
   function read(){
     const f=new FormData(document.querySelector('#ls-form'))

@@ -227,7 +227,7 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
         stories.filter(s=>s.people.length&&(!p||s.people.includes(p)||s.id===x.memory)).map(s=>option(s.id,s.date+' · '+s.title,x.memory)).join('')+'</select></label>':'')+
       (options.length?fold(k==='review'?'Values & principles':'Dreams, vision, goals, commitments & weekly focus',options.map(([id,s])=>
         '<label class="fw-choice"><input type="checkbox" name="refs" value="'+esc(id)+'" '+(x.refs.includes(id)?'checked':'')+'>'+esc(s.type+' · '+s.title)+'</label>').join('')):'')+
-      row(btn('rcSave','Save','le-go')+button('back','Back')+button('rcDiscard','Discard draft'))+'</form>'
+      row(btn('rcSave','Save','le-go')+button('rcDiscard','Discard draft'))+'</form>'
   }
   function read(){
     const f=new FormData(document.querySelector('#rc-form')), x={...state.initial,...Object.fromEntries(f)}
