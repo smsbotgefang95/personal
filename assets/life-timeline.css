@@ -4527,13 +4527,13 @@ body {
   & .dr-wish:last-child { border-bottom: none }
   & .dr-wish-heading { align-items: center }
   & .dr-wish-heading span {
-    color: var(--status-green);
-    background: color-mix(in srgb, var(--status-green) 9%, var(--paper));
+    color: var(--tangerine);
+    background: color-mix(in srgb, var(--tangerine) 9%, var(--paper));
     padding: 4px 10px;
     border-radius: 16px;
     font-size: 14px;
   }
-  & .le-ghost { color: var(--status-green); min-height: 40px; font-size: 15px }
+  & .le-ghost { color: var(--tangerine); min-height: 40px; font-size: 15px }
   & .dr-done summary { padding: 10px 4px }
   @container (max-width: 520px) {
     gap: 14px;
