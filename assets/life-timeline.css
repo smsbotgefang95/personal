@@ -4931,6 +4931,28 @@ body {
 #le-journal .fw-time[data-area-accent]::-moz-meter-bar { background:var(--area-accent) }
 
 
+/* Standalone editors mount outside #le-journal. Keep form labels separate
+   from the reading size of their nested fields. */
+:is(#lc-rem-editor, .lw-dialog) {
+  color-scheme: light dark;
+  --ink: light-dark(#202F2C,#ECF2F3);
+  --sub: light-dark(#68746F,#A2B4BC);
+  font: 400 17px/1.5 system-ui, sans-serif;
+}
+:is(#lc-rem-editor, .lw-dialog) :is(button,label) { font: 400 15px/1.5 system-ui, sans-serif }
+:is(#lc-rem-editor, .lw-dialog) :is(input,select,textarea) { font: 400 17px/1.5 system-ui, sans-serif }
+:is(#lc-rem-editor, .lw-dialog) :is(input,textarea)::placeholder { color:var(--sub); opacity:1 }
+#lc-rem-editor small { color:var(--sub); font-size:13px }
+#le-journal :is(.le-delete-dialog,.page-capture) > p { color:var(--body) }
+#le-journal :is(.le-delete-dialog,.page-capture,.le-date-actions) > strong,
+:is(#lc-rem-editor, .lw-dialog) h2 {
+  color:var(--ink);
+  font:600 var(--section-size,20px)/1.17 var(--title,"Times New Roman","Songti SC","Life Song",serif);
+  letter-spacing:-.45px;
+  overflow-wrap:anywhere;
+}
+#lc-rem-editor h2 { margin:0 }
+
 /* Shared type roles. Keep page-specific line heights and compact icon, chart
    and calendar sizing. Rich text retains its inline emphasis. */
 #le-journal :is(h1,h2,h3,h4) { font-family:var(--title) !important }
@@ -4952,6 +4974,13 @@ body {
 #le-journal .le-block > h4 { font-size:var(--section-size) !important }
 #le-journal .tw-goal .le-look > h4,
 #le-journal .le-block > h4 { font-weight:600 }
+/* Section labels in quarter plans, time reviews and growth comparisons. */
+#le-journal :is(.le-quarter,.fw-page,.pg-comparison) h4:not(.area-heading,.le-rich *) {
+  font-size:var(--section-size);
+  font-weight:600;
+  letter-spacing:-.45px;
+}
+#le-journal :is(.le-quarter,.fw-page) h4:not(.area-heading,.le-rich *) { color:var(--ink) }
 /* Keep headings inside authored notes at their previous size. */
 #le-journal .le-rich h2 { font-size:24px !important }
 #le-journal :is(.le-rich h3,.le-story-heading h3,.le-flash h3,.cp-line h3,.lm-selection h3,.le-saved h3,
