@@ -3068,10 +3068,9 @@
     const dates=cycleLabel(plan.start)
     cover('<h1>12-Week Plan</h1><div class="le-deck">'+(edit?dates:action('twDates',dates+I('pen',14)))+'</div>','',true)
     const status=x=>x.start>now?'Upcoming':cycleDate(x.start,83)<now?'Previous':'Current'
-    const picker=edit||!list.length?'':'<div class="le-split" style="justify-content:flex-end">'+
-      '<details class="tw-picker"><summary>'+status(plan)+' plan</summary>'+
-        list.slice().reverse().map(x=>action('twSelect',status(x)+' · '+cycleLabel(x.start),x.id)).join('')+
-        action('twNext','+ Create next plan')+'</details></div>'
+    const picker=list.length<2?'':'<details class="tw-picker"><summary>Switch plan</summary>'+
+      list.slice().reverse().filter(x=>x.id!==plan.id).map(x=>action('twSelect',status(x)+' · '+cycleLabel(x.start),x.id)).join('')+'</details>'
+    const footer=edit||!list.length?'':'<div class="le-split">'+picker+action('twNext','+ Create next plan')+'</div>'
     const goalCard=g=>{
       const editing=edit?.goal?.id===g.id
       let nextNumber=1
@@ -3089,9 +3088,9 @@
         (editing && edit.kind==='goal'?cycleForm():'<h3>'+esc(g.title)+'</h3>')+
         '<h4>Tactics</h4>'+rows+(editing && edit.tactic && edit.add?cycleForm():action('twTactic','+ Add tactic',g.id))+'</div></section>'
     }
-    return '<div class="le-length le-plans tw-plan">'+picker+(edit?.kind==='dates'?cycleForm():'')+
+    return '<div class="le-length le-plans tw-plan">'+(edit?.kind==='dates'?cycleForm():'')+
       plan.goals.map(goalCard).join('')+(edit?.kind==='goal' && edit.add?'<div class="le-look">'+cycleForm()+'</div>':
-      action('twGoal','+ Add goal'))+'</div>'
+      action('twGoal','+ Add goal'))+footer+'</div>'
   }
   function startCycleEdit(action,value,source) {
     const list=cycles()
