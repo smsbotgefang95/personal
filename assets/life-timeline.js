@@ -11371,7 +11371,7 @@ window.CompassFlow = (() => {
     journal:
       'M5.5 3H19q1 0 1 1v16q0 1-1 1H5.5Q3 21 3 18.5v-13Q3 3 5.5 3ZM8 3v18M3 7H1.8M3 12H1.8M3 17H1.8M12 7.5h4',
     mountain:'M12 2l10 19H2z M8 10l4 3 4-3',
-    checklist:'M5 3h14v18H5zM8 9l1.5 1.5L12 7M14 9h2M8 15l1.5 1.5L12 13M14 15h2',
+    assessmentBars:'M5 14v5M12 5v14M19 10v9',
     calendar: 'M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2ZM7 2v5m10-5v5M3 10h18m-13 5 2.8 2.6L16 13',
     plus: 'M12 5v14M5 12h14',
     left: 'm15 6-6 6 6 6',
@@ -11404,7 +11404,7 @@ window.CompassFlow = (() => {
     merge: 'M5 20v-3q0-3 3-5l4-3V3m7 17v-3q0-3-3-5l-4-3M7 8l5-5 5 5',
   }
   const I = (key, size = 17) =>
-    `<svg class="le-i" style="--isz:${size}px" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="${key === 'weekDots' ? 4 : 1.8}" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[key]}"/></svg>`
+    `<svg class="le-i" style="--isz:${size}px" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="${key === 'weekDots' || key === 'assessmentBars' ? 4 : 1.8}" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[key]}"/></svg>`
   const esc = (x) =>
     String(x ?? '')
       .replaceAll('&', '&amp;')
@@ -16129,7 +16129,7 @@ ${esc(earlier)}</textarea></label>
     const thumb = $('canvas[data-art]')
     if (thumb && thumb.clientWidth) paint(thumb, thumb.dataset.art, true)
   }
-  const tabIcons = { today:'sun', foundation:'mountain', assessment:'checklist', dashboard:'calendar', reviews:'clock', timeline:'journal', people:'people', areas:'grid' }
+  const tabIcons = { today:'sun', foundation:'mountain', assessment:'assessmentBars', dashboard:'calendar', reviews:'clock', timeline:'journal', people:'people', areas:'grid' }
   // Match the 1962 × 900 banner. Layer the left rim and two wedges
   // in front of the raised hand and draw the curled fingers over the rim.
   function wheelIcons() {
