@@ -5148,8 +5148,8 @@ body {
   min-width:0; container-type:inline-size;
   & > .le-split { flex-wrap:wrap; gap:8px; margin-bottom:12px }
   & .tg-tabs { display:flex; padding:3px; background:var(--soft); border-radius:24px }
-  & .tg-tabs button { background:none; color:var(--body); border:none; border-radius:22px; padding:8px 12px; font:600 14px var(--sans); min-height:38px }
-  & .tg-tabs button[aria-pressed=true] { background:var(--paper); color:var(--blue) }
+  & .tg-tabs button { background:none; color:var(--tangerine); border:none; border-radius:22px; padding:8px 12px; font:600 14px var(--sans); min-height:38px }
+  & .tg-tabs button[aria-pressed=true] { background:var(--paper) }
   & .tg-tabs button:disabled { opacity:.45 }
   & .tg-card { border:var(--goal-border) solid var(--edge); border-radius:var(--radius); overflow:hidden; background:var(--paper) }
   & .tg-scroll { overflow-x:auto }
