@@ -363,7 +363,7 @@ for path in root.rglob('*'):
         for block in iter(lambda: stream.read(1048576), b''):
             digest.update(block)
     files[name] = digest.hexdigest()
-print(hashlib.sha256(json.dumps(files,sort_keys=True).encode()).hexdigest())
+print(json.dumps(files,sort_keys=True))
 """
 
 
@@ -371,10 +371,11 @@ def verify_static(root):
     expected = run(sys.executable,'-B','-',str(root),'source',stdin=WEB_DIGEST,timeout=60)
     actual = run('ssh','personal-prod','python3 -B - /var/www/personal live',
                  stdin=WEB_DIGEST,timeout=60)
-    require(re.fullmatch('[0-9a-f]{64}',actual),'Invalid production file digest')
-    if actual != expected:
-        raise WebDrift('Production static files differ from GitHub')
-    return actual
+    local,live = json.loads(expected),json.loads(actual)
+    if local != live:
+        differences = sorted(k for k in local.keys() | live.keys() if local.get(k) != live.get(k))
+        raise WebDrift(f'Production static files differ ({len(differences)}): '+repr(differences[:10]))
+    return hashlib.sha256(expected.encode()).hexdigest()
 
 
 def verify_web(root, sha):
