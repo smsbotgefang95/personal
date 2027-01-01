@@ -3828,7 +3828,7 @@ window.LifeFocus = function lifeFocus({
       <p class="le-error" role="alert"></p>${row((inline?
         (date!==now?button('fwBrowse','Today',now):'')+
         (date<=now?open('fwEvening','Daily Review',date,'le-go'):'')+
-        '<span id="fw-retry" hidden>'+button('fwSave','Retry')+'</span>':button('fwSave',label,'','le-go')+button('back','Back'))+
+        '<span id="fw-retry" hidden>'+button('fwSave','Retry')+'</span>':button('fwSave',label,'','le-go'))+
         (draft?button('fwDiscard',state.discarding===draftKey?'Confirm discard':'Discard draft') :''))}${inline?'</div>':''}</form>`
   }
   const answers=(questions,values=[])=>questions.map((q,i)=>text('answer'+i,q,values[i],true)).join('')
@@ -5067,7 +5067,7 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
         stories.filter(s=>s.people.length&&(!p||s.people.includes(p)||s.id===x.memory)).map(s=>option(s.id,s.date+' · '+s.title,x.memory)).join('')+'</select></label>':'')+
       (options.length?fold(k==='review'?'Values & principles':'Dreams, vision, goals, commitments & weekly focus',options.map(([id,s])=>
         '<label class="fw-choice"><input type="checkbox" name="refs" value="'+esc(id)+'" '+(x.refs.includes(id)?'checked':'')+'>'+esc(s.type+' · '+s.title)+'</label>').join('')):'')+
-      row(btn('rcSave','Save','le-go')+button('back','Back')+button('rcDiscard','Discard draft'))+'</form>'
+      row(btn('rcSave','Save','le-go')+button('rcDiscard','Discard draft'))+'</form>'
   }
   function read(){
     const f=new FormData(document.querySelector('#rc-form')), x={...state.initial,...Object.fromEntries(f)}
@@ -5622,7 +5622,7 @@ window.LifeLegacy=function({learningAreas=[],adjacentReview,reviewPeriod,rhythms
       '<label class="le-field">Source type<select id="ls-type"><option value="">All sources</option>'+
       (x.kind==='joyPlan'?'<option value="entries" '+(state.chooseMemory?'selected':'')+'>Memories and journal</option>':'')+types.map(t=>'<option>'+esc(t)+'</option>').join('')+'</select></label>'+
       '<label class="le-field">Find a person, date, title or lesson<input id="ls-search" type="search"></label><div id="ls-results">'+sourcePicker()+'</div></details>'+
-      '<p class="le-mini" role="status" id="ls-status"></p>'+row(btn('lsSave','Save','le-go')+button('back','Back')+button('lsDiscard','Discard draft'))+'</form>')
+      '<p class="le-mini" role="status" id="ls-status"></p>'+row(btn('lsSave','Save','le-go')+button('lsDiscard','Discard draft'))+'</form>')
   }
   function read(){
     const f=new FormData(document.querySelector('#ls-form'))
@@ -10358,7 +10358,7 @@ window.LifeAssessment = (() => {
     const records=(opts.records||[]).filter(valid).slice().sort((a,b)=>
       b.date.localeCompare(a.date)||b.id.localeCompare(a.id))
     if(opts.draft && !hasShape(opts.draft)) {
-      root.innerHTML='<section class="la-review">'+title('Draft unavailable','This draft could not be read. It was left unchanged.')+btn('close','Back')+'</section>'
+      root.innerHTML='<section class="la-review">'+title('Draft unavailable','This draft could not be read. It was left unchanged.')+btn('close','Close')+'</section>'
       root.querySelector('button').onclick=opts.onClose
       return
     }
@@ -10412,7 +10412,7 @@ window.LifeAssessment = (() => {
       return `<div class="la-bar">${tag(r.level+' · '+status)}${btn('pause','Save for later')}</div>
         <progress aria-label="Assessment progress" max="${full(r)&&r.step<2?steps.length+areas.length-applicable(r).length:steps.length}" value="${r.step+1}"></progress>
         ${step.draw()}
-        ${nav(r.step?btn('back','Back'):'',r.revising==='ratings'?btn('results','Return to results'):r.revising&&!last?btn('review','Return to review'):'',last?btn('save','Save assessment',true):btn('next',step.next||'Next',true))}`
+        ${nav(r.step?btn('back','Previous step'):'',r.revising==='ratings'?btn('results','Return to results'):r.revising&&!last?btn('review','Return to review'):'',last?btn('save','Save assessment',true):btn('next',step.next||'Next',true))}`
     }
     function result() {
       const previous=records[records.indexOf(current)+1]
@@ -10834,7 +10834,7 @@ window.CompassPlan = (() => {
           ${button('add', 'New plan', '', pending.length ? 'le-ghost' : 'le-go')}</div>` :
           `<p class="cp-muted">Archive a priority to make room for another. Existing goals and scheduled actions stay in place.</p>`}
         ${!plans.length ? '<p class="cp-muted">Work back from your yearly goal to one small action. Scheduling is optional.</p>' : ''}
-        <div class="cp-buttons">${button('close','Back')}</div>`
+        <div class="cp-buttons">${button('close','Close')}</div>`
     }
     function scheduleNote() {
       return (plan.goal ? 'Scheduling adds the milestone to the selected goal.' : 'Scheduling creates a yearly goal with this milestone.') +
@@ -11757,8 +11757,7 @@ window.CompassFlow = (() => {
   }
   function timelineMenu(x) {
     const option = (action, label) => btn(action, label, 'le-entry-option', x.id)
-    const back = state.returnEntry === x.id ? option('back','Back to previous screen') : ''
-    return entryActions(x, back + option('quick-photo','Add photo') + option('quick-place','Location') +
+    return entryActions(x, option('quick-photo','Add photo') + option('quick-place','Location') +
       option('quick-date','Date and time') +
       option('bookmark', x.fav ? 'Remove bookmark' : 'Bookmark') + option('quick-more','Additional details'))
   }
@@ -12972,7 +12971,7 @@ window.CompassFlow = (() => {
         return '<article class="lc-box"><h3>'+(mapping?esc(name):areaLabel(name))+'</h3>'+(mapping?
           pick('Life area',state.options,old?.area)+pick('Time type',timeTypes,old?.type)+pick('Focus',timeFocus,old?.focus):
           '<label class="le-field">Planned hours<input inputmode="decimal" type="number" min="0" step="any" value="'+esc(old?.hours??'')+'"></label>')+'</article>'
-      }).join('')+'</form>'+wellRow(wellBtn('ttSave','Done','',true)+wellBtn('back','Back')))
+      }).join('')+'</form>'+wellRow(wellBtn('ttSave','Done','',true)))
   }
   async function timeAction(action,value,prepare){
     if(action==='ttHome')change('ttHome')
@@ -14508,7 +14507,7 @@ window.CompassFlow = (() => {
       '<label class="le-field">'+(near?'What does my life look like in three years?':'What kind of life do I ultimately want to live?')+
       '<textarea name="title" rows="6" required>'+esc(p.title||'')+'</textarea></label>'+
       (near?'':'<label class="le-field">Why it matters (optional)<textarea name="why" rows="4">'+esc(p.why||'')+'</textarea></label>')+
-      '<p class="le-error" role="alert"></p><div class="le-row">'+btn('back','Back','le-ghost')+btn('goalSave','Save','le-go')+'</div></form>'
+      '<p class="le-error" role="alert"></p><div class="le-row">'+btn('goalSave','Save','le-go')+'</div></form>'
   }
   function lifeVision() {
     cover('Life Vision','The life I want to live')
@@ -16086,14 +16085,6 @@ ${esc(earlier)}</textarea></label>
   }
   let lastPaint = '',
     theme = matchMedia('(prefers-color-scheme: dark)')
-  function positionBackButton() {
-    const leading = $('.le-leading')
-    const back = leading.querySelector('[data-do=back]') || heading.querySelector(':scope > .le-header-link[data-do=back]')
-    if (!back || back.textContent.trim() === 'Cancel') return
-    // Some pages hide the cover at specific widths. Keep navigation accessible there.
-    const target = getComputedStyle($('#le-cover')).display === 'none' ? leading : heading
-    if (back.parentElement !== target) target.prepend(back)
-  }
   function landscape() {
     const banner = $('#le-cover canvas')
     const m = Number(state.period.slice(5, 7)),
@@ -16209,10 +16200,8 @@ ${esc(earlier)}</textarea></label>
       search: flagged ? 'Bookmarks' : 'Search',
     }
     $('.le-navtitle').textContent = v==='vision' && (visionSteps[state.ref]||goalLabels[state.ref]) ? visionSteps[state.ref]||goalLabels[state.ref] : title[v] || ''
-    heading.querySelector(':scope > .le-header-link[data-do=back]')?.remove()
-    $('.le-leading').innerHTML = child
-      ? btn('back', isJournalEditor() || state.direct || ['lesson','reflect'].includes(v) ? 'Back' : editor ? 'Cancel' : I('left', 22) + 'Back', 'le-header-link')
-      : ''
+    const canCancel = child && editor && !isJournalEditor() && !state.direct && !['lesson','reflect'].includes(v)
+    $('.le-leading').innerHTML = canCancel ? btn('back', 'Cancel', 'le-header-link') : ''
     const shortcuts = iconBtn('areas', tabIcons.areas, navs.areas, '', 20, 'le-icon',
         'title="Life Areas"' + (!tagList && state.tab === 'areas' ? ' aria-current="page"' : '')) +
       (!browser ? btn('tagManager', pageIcon('tags', 20), 'le-icon', '', 'aria-label="Tags" title="Tags"' +
@@ -18318,7 +18307,6 @@ ${esc(earlier)}</textarea></label>
     if(autoForm){
       for(const button of autoForm.querySelectorAll('button[data-do]')){
         if(button.dataset.do===writingAction())button.textContent='Done'
-        if(['back','focusCancel'].includes(button.dataset.do)&&button.textContent==='Cancel')button.textContent='Back'
         if(button.dataset.do.endsWith('Discard')&&!drafts[writingKey()])button.hidden=true
       }
     }
@@ -18380,7 +18368,6 @@ ${esc(earlier)}</textarea></label>
       })
     banner()
     if (v === 'search') results()
-    positionBackButton()
     scroller.scrollTop = offset
     if (state.revealEntry) {
       const target = Array.from(main.querySelectorAll('.le-story-heading .le-open'))
@@ -19696,7 +19683,7 @@ ${esc(earlier)}</textarea></label>
     if (!editor && replica.ready) render(scroller.scrollTop)
   })
   theme.addEventListener('change', landscape)
-  new ResizeObserver(() => { positionBackButton(); landscape() }).observe($('#le-cover'))
+  new ResizeObserver(landscape).observe($('#le-cover'))
   window.addEventListener('offline', () => { if (state.view === 'sync') updated() })
   setInterval(() => {
     if (snapshot && state.view === 'sync' && !document.hidden &&
