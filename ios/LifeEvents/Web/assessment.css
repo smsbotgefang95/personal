@@ -320,7 +320,7 @@
 #le-journal .la-row {display:grid;grid-template-columns:1fr auto;align-items:center;border-top:1px solid var(--edge);scroll-margin-top:12px;padding:4px 0}
 #le-journal .la-row:has([aria-pressed=true]),#le-journal .la-tabs {background:var(--tint);border-radius:10px}
 #le-journal .la-board button {display:flex;align-items:center;justify-content:center;gap:7px;border:0;background:transparent;color:var(--rating-orange);min-height:36px;padding:4px 7px;font:600 14px/1.2 -apple-system,sans-serif;border-radius:8px}
-#le-journal .la-row button:first-child {color:var(--body);justify-content:start;text-align:left}
+#le-journal .la-row button:first-child {color:var(--ink);justify-content:start;text-align:left}
 #le-journal .la-row .la-open {background:var(--tint);font-size:13px;min-height:32px}
 #le-journal .la-row [role=radiogroup] {display:grid;grid-template-columns:repeat(11,1fr);grid-area:2/1/3/-1}
 #le-journal .la-row label {position:relative;display:block;cursor:pointer}
