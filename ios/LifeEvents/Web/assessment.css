@@ -315,6 +315,7 @@
 #le-journal .la-board {display:grid;grid-template-columns:minmax(0,1fr);gap:14px;font:500 14px/1.35 -apple-system,sans-serif}
 #le-journal .la-board :is(.la-list,.la-side) {border:1px solid var(--edge);background:var(--paper);border-radius:16px;padding:14px;min-width:0}
 #le-journal .la-board h3 {display:flex;align-items:center;gap:8px;margin:4px 0;font-size:21px}
+#le-journal .la-board .la-editor>h3 {font:600 14px/1.35 var(--sans) !important;letter-spacing:normal}
 #le-journal .la-board .la-note {font-size:14px;margin:6px 0 12px}
 #le-journal .la-score-head {display:none}
 #le-journal .la-board .la-list .la-row button:first-child,
