@@ -4070,7 +4070,7 @@ body {
 }
 
 #le-journal .tc-menu { max-width:770px; margin:20px auto }
-#le-journal .tc-menu h3 { color:#62746e; font-size:15px; font-weight:500; margin:28px 0 12px }
+#le-journal .tc-menu h3 { color:#EB650C; font-size:15px; font-weight:500; margin:28px 0 12px }
 #le-journal .tc-menu .tc-card {
   display:flex; align-items:center; gap:clamp(10px,2vw,19px); width:100%; white-space:normal;
   background:white; color:#20312d; text-align:left; padding:clamp(14px,2vw,23px);
