@@ -7408,8 +7408,8 @@ function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEn
       <div class="le-row">${btn('tmAssign',group.mode==='tmDeleteMode'?'Preview deletion':'Preview changes','le-go','',canPreview()?'':'disabled')}</div>`}</div>`
     return wrap(`
       ${group ? '' : undo}
-      <label>Filter by Life Area<select id="tm-area-filter">
-        <option value="*">All Life Areas</option><option value="" ${filterArea===''?'selected':''}>Unassigned</option>${options(filterArea)}</select></label>
+      <label>Filter by Life Area<span class="tm-area-control"><select id="tm-area-filter">
+        <option value="*">All Life Areas</option><option value="" ${filterArea===''?'selected':''}>Unassigned</option>${options(filterArea)}</select></span></label>
       <label>Filter by parent tag<select id="tm-parent-filter">
         ${filterOptions}</select></label>
       <label>Filter by usage<select id="tm-usage">
@@ -7421,14 +7421,14 @@ function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEn
       ${controls}
       <p id="tm-empty" ${shown.length?'hidden':''}>No matching tags</p>
       <div class="tm-list">
-      <div class="tm-heading"><span>Tag</span><span>Life Area</span><span>Uses</span></div>
+      <div class="tm-heading"><span>Tag</span><span class="tm-parent-heading">Parent Tag</span><span>Life Area</span><span>Uses</span></div>
       ${sorted.map(t=>{
         const attrs = 'data-is-parent="'+used.has(key(t.name))+'" data-count="'+t.count+'" data-parents="'+esc(JSON.stringify(t.parents || []))+'" data-area="'+esc(t.area || '')+'" '+(matches(t.name,t.area,t.parents,t.count,used.has(key(t.name)))?'':'hidden')
         const parents = t.parents?.length ? `<small>
           <svg aria-hidden="true" width="17" height="16" viewBox="0 0 20 18" fill="none" stroke="currentColor" stroke-width="1.5">
             <path d="M2 5V4Q2 2 4 2H8L10 4H16Q18 4 18 6V14Q18 16 16 16H4Q2 16 2 14Z M2 7H18"/>
           </svg><span><span class="tm-sr">Parent tags: </span>${t.parents.map(esc).join(', ')}</span></small>` : ''
-        const caption = `<span class="tm-caption"><b><span>#</span>${esc(t.name)}</b>${t.isParent?'<small>Parent tag</small>':''}${parents}</span>
+        const caption = `<span class="tm-caption"><span class="tm-name"><b><span>#</span>${esc(t.name)}</b>${t.isParent?'<small>Parent tag</small>':''}</span>${parents}</span>
           <span class="tm-area"${window.lifeAreaAccent?.(t.area)||''}>${window.lifeAreaIcon?.(t.area) || ''}${esc(t.area || 'Unassigned')}</span>`
         if (!group || t.managedRelationship) return btn('tmSelect',caption+'<strong>'+t.count+' ›</strong>','tm-item',t.name,attrs)
         return `<label class="tm-item" data-value="${esc(t.name)}" ${attrs}><input type="checkbox" data-tag-choice ${group.ids.has(key(t.name))?'checked':''}>${caption}<strong>${t.count}</strong></label>`
@@ -18267,6 +18267,7 @@ ${esc(earlier)}</textarea></label>
   function paintAreaSelect(el) {
     const area = el.closest('.cp-view') ? LifeAssessment.areas.find(a=>a.id===el.value)?.journal : el.value
     const paint = areaArt.get(area)
+    el = el.closest(".tm-area-control") || el
     if (paint) el.style.setProperty('--area-accent',paint[0])
     else el.style.removeProperty('--area-accent')
     el.classList.toggle('le-area-select',!!paint)
