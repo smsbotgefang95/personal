@@ -550,7 +550,7 @@ const Journal = (() => {
       }
       if (p.type === 'focus') {
         const keys=Object.keys(p.value)
-        check(keys.length>=1 && keys.length<=2 && keys.includes(p.id))
+        check(keys.length>=1 && (keys.length<=2 || (keys.length===3 && keys.every(k=>k.startsWith('day:')))) && keys.includes(p.id))
         for(const k of keys) {
           const v=p.value[k]
           check(/^(day|week):/.test(k) && validDate(k.split(':')[1]) && validDate(v.updated) &&
@@ -3936,8 +3936,13 @@ window.LifeFocus = function lifeFocus({
         ${inline&&date<=now&&x.id&&canToggle(x)&&!draft?btn('fwToggle',
           '<span class="fw-today-mark" aria-hidden="true">'+(x.status==='Completed'?I('check',12):'')+'</span>',
           'fw-complete',order[i],'role="checkbox" aria-checked="'+(x.status==='Completed')+'" aria-label="Complete '+esc(x.title||name)+'"'):''}
-        ${canMoveTomorrow(x)&&!draft?btn('fwTomorrow','Move to Tomorrow','td-tomorrow',x.id,
-          'aria-label="Move to Tomorrow: '+esc(x.title)+'"'):''}
+        ${canMoveTomorrow(x)&&!draft?'<div class="td-tomorrow">'+btn('fwTomorrow','Move to Tomorrow','td-next',x.id,
+          'aria-label="Move to Tomorrow: '+esc(x.title)+'"')+
+          (x.status==='Unfinished'?`<details class="td-correct"><summary>Change date</summary>
+            <div>Remove from today’s count and plan for
+              <input type="date" id="td-date-${order[i]}" aria-label="New date for ${esc(x.title)}" min="${tomorrow}" max="9999-12-24">
+              ${btn('fwCorrect','Save date','le-link',x.id)}
+            </div></details>`:'')+'</div>':''}
         ${hiddenLinks}
         ${x.id?trace(x):''}
         ${x.from?note('Moved from '+x.from):''}${x.fromPriority?note('Carried forward from last week'):''}</div>`
@@ -4454,7 +4459,8 @@ window.LifeFocus = function lifeFocus({
       delete state.fromGoal
       delete state.discarding
     } else {
-      const quick=action==='fwTomorrow'
+      const correct=action==='fwCorrect'
+      const quick=correct||action==='fwTomorrow'
       const i=quick?intentions.findIndex(item=>item.id===value):Number(value)
       const x=intentions[i]
       if(!x||x.to||!Journal.equal(state.focusBase,day)) return notify('This intention changed. Reopen it to continue.')
@@ -4469,19 +4475,30 @@ window.LifeFocus = function lifeFocus({
         const update={...x,status}
         const changes={}
         if(status==='Rescheduled') {
-          const to=quick?tomorrow:group.querySelector('[name=move]').value
+          const to=correct?document.getElementById('td-date-'+i)?.value:quick?tomorrow:group.querySelector('[name=move]').value
           if(!Journal.validDate(to)||to<=date||to>'9999-12-24') return notify('Choose a later date.')
           const target=store[dayKey(to)]
           if(target?.items.length>=3) return notify('That day already has three intentions.')
           if(drafts['focus:fwDay:'+to]) return notify('Finish the draft for the new day first.')
-          const moved={...x,from:date,original:x.original||date,status:'Unfinished'}
+          const moved=correct?{...x}:{...x,from:date,original:x.original||date,status:'Unfinished'}
+          if(correct){
+            if(x.status!=='Unfinished'||target?.items.some(item=>item.id===x.id))return notify('Check the intention and destination first.')
+            // A correction bypasses today in the existing chain of moves.
+            if(x.from){
+              const prior=store[dayKey(x.from)]
+              const source=prior?.items.find(item=>item.id===x.id&&item.to===date)
+              if(!source||drafts['focus:fwDay:'+x.from])return notify('Check the original day before changing the date.')
+              changes[dayKey(x.from)]=version(prior,prior.items.map(item=>item===source?{...item,to}:item),prior.answers)
+            }
+          }
           if(moved.tacticLink&&(!cycle||cycleWeek(cycle,to)!==number))delete moved.tacticLink
           changes[dayKey(to)]=version(target,[...(target?.items||[]),moved],target?.answers||['',''])
           update.to=to
         }
         if(drafts['focus:fwDay:'+date]) return notify('Save or discard your morning draft before changing results.')
-        changes[key]=version(day,intentions.map((v,j)=>i===j?update:v),day.answers)
+        changes[key]=version(day,correct?intentions.filter((_,j)=>j!==i):intentions.map((v,j)=>i===j?update:v),day.answers)
         if(!await savePlanEdit(operation(changes))) return
+        if(correct)notify('Planned for '+longdate(update.to))
       } else if(action==='fwLog') {
         const p=periodData(x.plan,date)
         if(!p||x.status!=='Completed'||date>now||p.logs.some(([,v])=>v.date===date||v.intentionId===x.id)) return
@@ -18520,13 +18537,13 @@ ${esc(earlier)}</textarea></label>
         if(drafts[key])return
       }
     }
-    if(state.view==='today'&&action!=='fwMove'&&(intentionTimer||['fwOpen','fwToggle','fwTomorrow','fwBrowse'].includes(action))){
+    if(state.view==='today'&&action!=='fwMove'&&(intentionTimer||['fwOpen','fwToggle','fwTomorrow','fwCorrect','fwBrowse'].includes(action))){
       clearTimeout(intentionTimer)
       intentionTimer=null
       const key='focus:fwDay:'+(state.intentionsDate||state.asOf||today())
       if(drafts[key]&&$('#fw-form')&&!['fwSave','fwDiscard'].includes(action)){
         await lifeFocus().act('fwSave')
-        if(drafts[key]&&['fwOpen','fwToggle','fwTomorrow','fwBrowse'].includes(action))return
+        if(drafts[key]&&['fwOpen','fwToggle','fwTomorrow','fwCorrect','fwBrowse'].includes(action))return
       }
     }
     if (pendingEdits.has(draftKey)) await pendingEdits.get(draftKey)
@@ -19551,6 +19568,7 @@ ${esc(earlier)}</textarea></label>
     if (event.target.id==='rc-person') return run('rcPerson',event.target.value)
     if (event.target.id==='pv-find'||event.target.id==='pv-source') return lifeValues().search()
     if (event.target.closest('#pv-form')) return lifeValues().remember()
+    if (event.target.closest('.td-correct')) return
     if (event.target.closest('#fw-form')) return lifeFocus().remember()
     if (event.target.closest('#pg-lesson')) {
       if(event.target.id==='pg-find') {
@@ -19597,6 +19615,7 @@ ${esc(earlier)}</textarea></label>
     if(id==='cr-cycle') return run('finalSwitch',value)
     if(id==='wr-week') return run('scoreWeek',value)
     if(id==='fw-date') return run('fwDate',value)
+    if(event.target.closest('.td-correct')) return
     if(event.target.closest('#fw-form')) return lifeFocus().remember()
     if(event.target.closest('[id^=fw-item-]') && event.target.name==='status') {
       event.target.closest('[id^=fw-item-]').querySelector('[name=move]').parentElement.hidden=value!=='Rescheduled'

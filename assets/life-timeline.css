@@ -4480,7 +4480,15 @@ body {
   grid-area:2 / 2 / 3 / 4; justify-self:start; width:auto; min-height:36px; padding:0 6px;
   background:transparent; border:0; font-size:13px; font-weight:600; color:var(--today-orange);
 }
-#le-journal .td-tomorrow:hover { text-decoration:underline }
+#le-journal .td-slots .td-tomorrow { display:flex; align-items:center; flex-wrap:wrap; gap:0 12px }
+#le-journal .td-tomorrow .td-next, #le-journal .td-correct summary {
+  cursor:pointer; background:none; color:inherit; font:inherit; padding:9px 0; border:0;
+}
+#le-journal .td-next:hover, #le-journal .td-correct summary:hover { text-decoration:underline }
+#le-journal .td-slots .fw-slot .td-tomorrow:has(details[open]) {
+  grid-area:2 / 2 / 3 / -1; white-space:normal; padding-bottom:8px;
+}
+#le-journal .td-correct div { display:flex; flex-wrap:wrap; align-items:center; gap:6px; color:var(--pine) }
 @container (min-width:580px) {
   #le-journal .td-slots .fw-slot:has(.td-tomorrow) { grid-template-columns:21px minmax(0,1fr) auto auto 40px }
   #le-journal .td-slots .td-tomorrow { grid-area:1 / 4; white-space:nowrap }
