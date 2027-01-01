@@ -3070,10 +3070,10 @@
     const dates=cycleLabel(plan.start)
     cover('<h1>12-Week Plan</h1><div class="le-deck">'+(edit?dates:action('twDates',dates+I('pen',14)))+'</div>','',true)
     const status=x=>x.start>now?'Upcoming':cycleDate(x.start,83)<now?'Previous':'Current'
-    const picker=edit?'':'<div class="le-split">'+link('vision','Life Vision','statement')+
-      (list.length?'<details class="tw-picker"><summary>'+status(plan)+' plan</summary>'+
+    const picker=edit||!list.length?'':'<div class="le-split" style="justify-content:flex-end">'+
+      '<details class="tw-picker"><summary>'+status(plan)+' plan</summary>'+
         list.slice().reverse().map(x=>action('twSelect',status(x)+' · '+cycleLabel(x.start),x.id)).join('')+
-        action('twNext','+ Create next plan')+'</details>':'')+'</div>'
+        action('twNext','+ Create next plan')+'</details></div>'
     const goalCard=g=>{
       const editing=edit?.goal?.id===g.id
       let nextNumber=1
