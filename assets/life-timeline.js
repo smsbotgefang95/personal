@@ -14324,12 +14324,13 @@ window.CompassFlow = (() => {
       const counts=[+match[4],+match[6],+match[8]]
       if(counts.reduce((a,b)=>a+b)===+match[2] && names.every((name,i)=>
         [name,name.slice(0,3)].includes(match[5+i*2]))) {
-        return '<div class="tg-head"><div><strong>'+match[3]+'</strong> <b>'+match[1]+'</b></div>'+
+        const monthly='<div class="tg-months" role="group" aria-label="Monthly goals">'+
           names.map((name,i)=>'<div><b>'+name+'</b> <em>'+counts[i]+' '+(counts[i]===1?'deal':'deals')+'</em>'+
-            '<span>'+(counts[i]<=10?'<i></i>'.repeat(counts[i]):'')+'</span></div>').join('')+weeks+'</div>'
+            '<span aria-hidden="true">'+(counts[i]<=10?'<i></i>'.repeat(counts[i]):'')+'</span></div>').join('')+'</div>'
+        return {monthly,header:'<div class="tg-head"><div><strong>'+match[3]+'</strong> <b>'+match[1]+'</b></div>'+weeks+'</div>'}
       }
     }
-    return '<div class="tg-head"><div><b>'+esc(g.title)+'</b></div>'+weeks+'</div>'
+    return {monthly:'',header:'<div class="tg-head"><div><b>'+esc(g.title)+'</b></div>'+weeks+'</div>'}
   }
   function businessPlan(g,week,rows,action) {
     const mode=state.businessViews?.[g.id]||'Timeline'
@@ -14356,8 +14357,9 @@ window.CompassFlow = (() => {
       weekNumbers.map(n=>t.weeks.includes(n)?
         '<div class="tg-slot">'+check(t,n)+'</div>':
         '<div class="tg-empty">·</div>').join('')+'</div>').join('')
-    return top+'<div class="tg-card"><div class="tg-scroll" tabindex="0" aria-label="12-week plan">'+
-      '<div class="tg-grid">'+businessHeader(g,week)+grid+
+    const {monthly,header}=businessHeader(g,week)
+    return top+monthly+'<div class="tg-card"><div class="tg-scroll" tabindex="0" aria-label="12-week plan">'+
+      '<div class="tg-grid">'+header+grid+
       '<div class="tg-line"><strong>Scheduled tactics per week</strong>'+counts.map(c=>'<div>'+c+'</div>').join('')+'</div></div></div>'+
       '<div class="tg-foot">'+action('twTactic','+ Add tactic',g.id)+action('twGoal','Edit goal',g.id)+
       (last<11?'<span>Weeks '+(last+1)+'–12 are open</span>':'')+'</div></div></section>'
@@ -16696,6 +16698,7 @@ ${esc(earlier)}</textarea></label>
         break
       }
     }
+    const pastWeeks=current>=0?current:(birth && now>weekDates(birth,4679)[1]?4680:0)
     let grid='<b>Age</b>'
     for(let i=1;i<=52;i++)grid+='<span>'+(i===1||i%5===0||i===52?i:'')+'</span>'
     const header=grid
@@ -16704,7 +16707,7 @@ ${esc(earlier)}</textarea></label>
       if(n===45*52)grid+='</div><div class="lw-half">'+header
       if(n%52===0)grid+='<b>'+n/52+'</b>'
       const label=esc([weekLabel(n),events[n],current===n?'This week':''].filter(Boolean).join(' · '))
-      const color=markers[n]||colors[n]||(events[n]?'#f9b574':'')
+      const color=markers[n]||colors[n]||(events[n]?'#f9b574':n<pastWeeks?'#76aaa2':'')
       grid+=btn('weekEdit',events[n]?'●':'','lw-cell',n,
         'aria-label="'+label+'" title="'+label+'" '+(current===n?'aria-current="date" ':'')+
         (/^#[0-9a-f]{6}$/i.test(color)?'style="background:'+color+'"':''))
