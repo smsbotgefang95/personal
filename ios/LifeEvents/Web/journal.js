@@ -3639,8 +3639,11 @@
   }
   function todayView(now,execution,week,start,plan) {
     const goals=reviewGoals(plan,week,week,false,true)
-    const weekday=new Date(now+'T12:00:00').toLocaleDateString('en-US',{weekday:'long'})
-    cover('Today',weekday+', '+longdate(now))
+    const date = new Date(now + 'T12:00:00')
+    const formatDate = style => date.toLocaleDateString('en-US', {
+      weekday: style, month: style, day: 'numeric', year: 'numeric'
+    })
+    cover(`<h1>Today</h1><p class="le-deck"><span class="td-full-date">${esc(formatDate('long'))}</span><span class="td-short-date">${esc(formatDate('short'))}</span></p>`, '', true)
     const dates=plan?cycleTimeline(now,week,start,plan):''
     return '<div class="le-length ws-page td-page">'+dates+goals+lifeFocus().todayIntentions()+execution+(browser?'':'<section class="td-follow"><h2>Apple Reminders</h2><div id="lc-reminders"></div></section>')+'</div>'
   }
