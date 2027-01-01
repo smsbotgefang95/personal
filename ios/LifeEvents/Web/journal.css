@@ -1820,14 +1820,13 @@ body {
   display: none;
 }
 #le-journal[data-start] .le-top {
-  display: flex;
-  justify-content: center;
+  display: none;
 }
 #le-journal[data-start] .le-navtitle {
   display: none;
 }
-#le-journal[data-start] .le-logo {
-  display: flex;
+#le-journal:not([data-child]) .le-top > .le-tools {
+  margin-inline-start: auto;
 }
 #le-journal[data-edit] #le-status {
   bottom: 22px;
