@@ -10894,7 +10894,7 @@ for(const phone of [true,false]) test('business timeline shares scheduled weeks 
   await openDashboardTools(click)
   await click('vision','statement')
   await click('twelveWeekPlan')
-  assert.equal(select('.tg-head > div').textContent,'Q2 Close 6 deals')
+  assert.equal(select('.tg-head > div').textContent,title)
   assert.equal(select('.tg').querySelector('.tg-months'),null)
   assert.equal(select('.tg-head .tg-weeks').children.length,12)
   assert.equal(select('.tg-grid').querySelectorAll('.tg-slot').length,2)
