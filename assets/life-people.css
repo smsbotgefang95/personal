@@ -446,6 +446,7 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
   padding: 12px 8px 0 0;
   border-right: 1px solid var(--line);
 }
+dialog.lp-browser .lp-groups h2,
 #le-journal .tm-browse :is(.tm-areas button,h2) {
   display: flex;
   align-items: center;
@@ -472,10 +473,12 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
 }
 #le-journal .tm-areas button[aria-pressed=true]::before { content: none }
 #le-journal .tm-areas button[aria-pressed=true]::after { content: '✓'; margin-left: auto }
+dialog.lp-browser section[data-section]:not([data-section=""]),
 #le-journal .tm-browse section[data-section]:not([data-section=""]) {
   --tag-fill: color-mix(in srgb,var(--tag-area) 14%,transparent);
 }
 #le-journal .tm-browse .tm-popular button { background: transparent }
+dialog.lp-browser .lp-groups button,
 #le-journal .tm-browse .lp-groups button {
   text-align: left;
   max-width: 100%;
@@ -488,7 +491,9 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
   line-height: 1.4;
 }
 #le-journal .tm-browse .tm-standalone > span,
+dialog.lp-browser .lp-branch button.lp-parent,
 #le-journal .tm-browse .lp-branch button.lp-parent { font-weight: 400 }
+dialog.lp-browser .lp-branch button.lp-parent,
 #le-journal .tm-browse .lp-branch button.lp-parent {
   display: block;
   justify-self: start;
@@ -500,6 +505,7 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
   color: inherit;
   border-radius: 3px;
 }
+dialog.lp-browser .lp-groups button:is(:hover,:focus-visible),
 #le-journal .tm-browse .lp-groups button:is(:hover,:focus-visible) {
   color: #fff;
   background: color-mix(in srgb,var(--tag-area,#526660) 55%,#101b19);
@@ -756,4 +762,13 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
   :is(button, [role="button"]) * {
     font-weight: 400 !important;
   }
+}
+
+/* Use the manager's area palette and chips while keeping multi-selection visible. */
+dialog.lp-browser nav button[aria-pressed=false] { color: var(--body,light-dark(#46544F,#CAD5DA)) }
+dialog.lp-browser nav .le-area-symbol { color: var(--area,currentColor) }
+dialog.lp-browser .tm-children { align-items: flex-start }
+dialog.lp-browser .lp-groups button[aria-pressed=true] {
+  background: var(--solid-accent,#EB650C);
+  color: var(--on-tangerine,#fff);
 }
