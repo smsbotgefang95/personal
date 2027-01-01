@@ -14325,8 +14325,7 @@ window.CompassFlow = (() => {
       if(counts.reduce((a,b)=>a+b)===+match[2] && names.every((name,i)=>
         [name,name.slice(0,3)].includes(match[5+i*2]))) {
         const monthly='<div class="tg-months" role="group" aria-label="Monthly goals">'+
-          names.map((name,i)=>'<div><b>'+name+'</b> <em>'+counts[i]+' '+(counts[i]===1?'deal':'deals')+'</em>'+
-            '<span aria-hidden="true">'+(counts[i]<=10?'<i></i>'.repeat(counts[i]):'')+'</span></div>').join('')+'</div>'
+          names.map((name,i)=>'<div><b>'+name+'</b> <em>'+counts[i]+' '+(counts[i]===1?'deal':'deals')+'</em></div>').join('')+'</div>'
         return {monthly,header:'<div class="tg-head"><div><strong>'+match[3]+'</strong> <b>'+match[1]+'</b></div>'+weeks+'</div>'}
       }
     }
@@ -14373,10 +14372,10 @@ window.CompassFlow = (() => {
     const dates=cycleLabel(plan.start)
     cover('<h1>12-Week Plan</h1><div class="le-deck">'+(edit?dates:action('twDates',dates+I('pen',14)))+'</div>','',true)
     const status=x=>x.start>now?'Upcoming':cycleDate(x.start,83)<now?'Previous':'Current'
-    const picker=edit?'':'<div class="le-split">'+link('vision','Life Vision','statement')+
-      (list.length?'<details class="tw-picker"><summary>'+status(plan)+' plan</summary>'+
+    const picker=edit||!list.length?'':'<div class="le-split" style="justify-content:flex-end">'+
+      '<details class="tw-picker"><summary>'+status(plan)+' plan</summary>'+
         list.slice().reverse().map(x=>action('twSelect',status(x)+' · '+cycleLabel(x.start),x.id)).join('')+
-        action('twNext','+ Create next plan')+'</details>':'')+'</div>'
+        action('twNext','+ Create next plan')+'</details></div>'
     const goalCard=g=>{
       const editing=edit?.goal?.id===g.id
       let nextNumber=1
@@ -16707,7 +16706,7 @@ ${esc(earlier)}</textarea></label>
       if(n===45*52)grid+='</div><div class="lw-half">'+header
       if(n%52===0)grid+='<b>'+n/52+'</b>'
       const label=esc([weekLabel(n),events[n],current===n?'This week':''].filter(Boolean).join(' · '))
-      const color=markers[n]||colors[n]||(events[n]?'#f9b574':n<pastWeeks?'#858585':'')
+      const color=markers[n]||colors[n]||(events[n]?'#f9b574':n<pastWeeks?'#404040':'')
       grid+=btn('weekEdit',events[n]?'●':'','lw-cell',n,
         'aria-label="'+label+'" title="'+label+'" '+(current===n?'aria-current="date" ':'')+
         (/^#[0-9a-f]{6}$/i.test(color)?'style="background:'+color+'"':''))
