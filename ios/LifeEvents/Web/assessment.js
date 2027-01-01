@@ -412,7 +412,8 @@ window.LifeAssessment = (() => {
   function dashboard(r,previous,index) {
     return `<div class="la-overview">${title('Assessment results')}
       ${dropdown('overall','Overall',r.overall,marks)}<div class="la-averages">${averages(r)}</div>
-      ${scaleGuide()}</div>
+      <button type="button" data-la="guide" aria-expanded="false">Rating guide</button>
+      <div class="la-guide-panel" hidden>${scaleGuide()}</div></div>
       <div class="la-board">
       <div class="la-list">
       <div class="la-score-head"><span>Life area</span><span>Satisfaction score</span><span>Details</span></div>
@@ -634,6 +635,12 @@ window.LifeAssessment = (() => {
         return
       }
       if(!editing) return
+      if(action==='guide') {
+        const panel=find('.la-guide-panel')
+        panel.hidden=!panel.hidden
+        item.setAttribute('aria-expanded',String(!panel.hidden))
+        return
+      }
       if(action==='rate') {
         if(!rating(Number(arg))) return
         r.overall=Number(arg)
