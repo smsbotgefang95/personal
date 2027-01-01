@@ -4712,7 +4712,7 @@ body {
 #le-journal .yc-weeks .yc-planning { border-top:2px solid var(--tangerine); background:var(--tangerine) }
 #le-journal .yc-weeks .yc-planning strong { color:var(--paper); font-size:12px; line-height:16px; padding:5px 4px }
 #le-journal .yc-weeks .yc-planning .yc-day:not(.yc-weekend):not(:hover):not([aria-current]) { background:var(--shade) }
-#le-journal .yc-weeks .yc-bar strong { font:600 14px var(--sans) }
+#le-journal .yc-weeks .yc-bar strong { font:400 14px var(--sans) }
 #le-journal .yc-weeks .yc-block { margin-inline:4px }
 #le-journal .yc-weeks .yc-month.yc-single { grid-template-rows:23px 66px; --title-lines:4 }
 #le-journal .yc-weeks .yc-month.yc-double { grid-template-rows:23px 33px 33px; --title-lines:2 }
