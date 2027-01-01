@@ -504,6 +504,9 @@ sys.exit(0 if r.dispatch(a,state) else 1)
         def digest(tree):
             return subprocess.check_output([sys.executable,'-B','-',str(tree),tree.name],
                                            input=r.WEB_DIGEST,text=True)
+        cache=live/'server/__pycache__'
+        cache.mkdir(parents=True)
+        (cache/'books_api.cpython-312.pyc').touch()
         expected=digest(source)
         self.assertEqual(digest(live),expected)
         (live/'page.html').write_text('no')

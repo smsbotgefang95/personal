@@ -355,6 +355,8 @@ for path in root.rglob('*'):
         raise ValueError('Unexpected symlink in static files')
     if path.is_dir():
         continue
+    if Path(name).match('server/__pycache__/*.cpython-[0-9]*.pyc'):
+        continue
     if name in ('data/vocabulary-overrides.json','data/learning-english-custom.json'):
         files[name] = 'runtime'
         continue
@@ -374,7 +376,7 @@ def verify_static(root):
     local,live = json.loads(expected),json.loads(actual)
     if local != live:
         differences = sorted(k for k in local.keys() | live.keys() if local.get(k) != live.get(k))
-        raise WebDrift(f'Production static files differ ({len(differences)}): '+repr(differences[:10]))
+        raise WebDrift(f'Production static files differ ({len(differences)}): '+repr(differences[:30]))
     return hashlib.sha256(expected.encode()).hexdigest()
 
 

@@ -66,7 +66,7 @@ The private queue groups reports by repository, exact GitHub revision and paired
 
 ## Website recovery across chats
 
-The production tracking revision may lag GitHub only by changes confined to this guide, life_release.py and test-life-release.py. Verification checks ancestry, compares a SHA-256 manifest of the static nginx tree with the clean checkout, and still checks live HTTP and Life Compass assets. The manifest follows deploy.sh exclusions, ignores generated site-revisions.json and checks presence only for the two runtime-managed vocabulary and English data files. The report lists actual revisions and any tooling difference. Never infer that website equivalence verifies native apps.
+The production tracking revision may lag GitHub only by changes confined to this guide, life_release.py and test-life-release.py. Verification checks ancestry, compares a SHA-256 manifest of the static nginx tree with the clean checkout, and still checks live HTTP and Life Compass assets. The manifest follows deploy.sh exclusions, ignores generated site-revisions.json and server CPython bytecode caches and checks presence only for the two runtime-managed vocabulary and English data files. The report lists actual revisions and any tooling difference. Never infer that website equivalence verifies native apps.
 
 Website-only recovery without a new commit checks the live result under the same FIFO lock. Compatible waiting chats share a receipt. Later requests verify the existing deployment again and skip deployment if current. A failed network probe or divergent history stops recovery. Do not resubmit another chat’s request.
 
