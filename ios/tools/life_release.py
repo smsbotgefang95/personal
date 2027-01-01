@@ -313,13 +313,78 @@ class Assets(HTMLParser):
                 self.files.add(value)
 
 
+TOOL_FILES = {'ios/tools/'+name for name in
+              ('LifeCompassRelease.md','life_release.py','test-life-release.py')}
+
+
+class WebDrift(RuntimeError):
+    pass
+
+
+def web_revision(tracked, sha):
+    require(re.fullmatch('[0-9a-f]{40}',tracked), 'Invalid production revision')
+    if tracked == sha:
+        return []
+    require(run('git','merge-base',tracked,sha) == tracked,
+            'Production history diverged or advanced')
+    changed = run('git','diff','--no-renames','--name-only',tracked,sha).splitlines()
+    if not changed or not set(changed) <= TOOL_FILES:
+        raise WebDrift(f'Production tracks {tracked}, expected {sha}')
+    return changed
+
+
+# Execute identical, read-only hashing on the clean checkout and nginx tree.
+# The deployment script replaces two seed files with operator data.
+WEB_DIGEST = """
+import hashlib, json, sys
+from pathlib import Path
+root = Path(sys.argv[1])
+source = sys.argv[2] == 'source'
+files = {}
+for path in root.rglob('*'):
+    name = path.relative_to(root).as_posix()
+    if name.startswith(('ios/','macos/')) or name == 'site-revisions.json':
+        continue
+    if any(part.startswith('.git') or part in ('README.md','deploy.sh')
+           for part in Path(name).parts):
+        continue
+    if source and (name in ('data/life-events.json','scripts/.fixtures/kpi-dashboard.html.txt',
+                            'server/vocabulary_api.py') or name.startswith('server/financial_compass/')):
+        continue
+    if path.is_symlink():
+        raise ValueError('Unexpected symlink in static files')
+    if path.is_dir():
+        continue
+    if name in ('data/vocabulary-overrides.json','data/learning-english-custom.json'):
+        files[name] = 'runtime'
+        continue
+    digest = hashlib.sha256()
+    with path.open('rb') as stream:
+        for block in iter(lambda: stream.read(1048576), b''):
+            digest.update(block)
+    files[name] = digest.hexdigest()
+print(hashlib.sha256(json.dumps(files,sort_keys=True).encode()).hexdigest())
+"""
+
+
+def verify_static(root):
+    expected = run(sys.executable,'-B','-',str(root),'source',stdin=WEB_DIGEST,timeout=60)
+    actual = run('ssh','personal-prod','python3 -B - /var/www/personal live',
+                 stdin=WEB_DIGEST,timeout=60)
+    require(re.fullmatch('[0-9a-f]{64}',actual),'Invalid production file digest')
+    if actual != expected:
+        raise WebDrift('Production static files differ from GitHub')
+    return actual
+
+
 def verify_web(root, sha):
     status = run('curl', '-fsSI', SITE, timeout=30).splitlines()[0]
     require(' 200' in status, status)
     remote = run('ssh', 'personal-prod', 'cd /home/dev1/personal && '
                  'git rev-parse HEAD origin/main && git merge-base --is-ancestor origin/main HEAD',
                  timeout=45).splitlines()
-    require(remote[-1] == sha, f'Production tracks {remote[-1]}, expected {sha}')
+    tools = web_revision(remote[-1],sha)
+    digest = verify_static(root)
     pages = {'life-events.html','life-events-table.html'}
     parser = Assets()
     for page in pages:
@@ -329,7 +394,8 @@ def verify_web(root, sha):
     for url in sorted(pages | parser.files):
         data = subprocess.check_output(['curl','-fsS','--max-time','30',SITE+'/'+url])
         require(data == (root/url.split('?')[0]).read_bytes(), 'Served file differs: '+url)
-    return dict(http=status, production=remote[-2], files=len(pages | parser.files))
+    return dict(http=status, production=remote[-2], tracked=remote[-1],
+                tooling_only=tools, static_digest=digest, files=len(pages | parser.files))
 
 
 ACK = """
@@ -509,7 +575,17 @@ def release(root, sha, args, folder, report):
         guard_revision(sha)
         try:
             if target == 'web':
+                if args.deploy and not args.publish and args.targets == ['web']:
+                    # A previous queue owner may already have repaired this revision.
+                    try:
+                        report['web'] = verify_web(root,sha)
+                    except WebDrift as drift:
+                        report['web_recovery'] = str(drift)
+                    else:
+                        report['web_recovery'] = 'Already current, verified without redeploy'
+                        continue
                 if args.deploy:
+                    guard_revision(sha)
                     run('ssh','personal-prod','cd /home/dev1/personal && ./deploy.sh')
                 report['web'] = verify_web(root,sha)
             else:
@@ -778,14 +854,12 @@ def dispatch(args, state):
 def publish_tools(commit):
     """GitHub-only maintenance, never a deployment or a batch participant."""
     require(re.fullmatch('[0-9a-f]{40}',commit), 'Expected a reviewed full SHA')
-    allowed = {'ios/tools/'+name for name in
-               ('LifeCompassRelease.md','life_release.py','test-life-release.py')}
     with release_slot(STATE):
         base = upstream()
         require(run('git','rev-list','--parents','-1',commit).split()==[commit,base],
                 'Review tooling against current main')
         paths = set(run('git','diff','--no-renames','--name-only',base,commit).splitlines())
-        require(paths and paths <= allowed,'Only release tooling is allowed')
+        require(paths and paths <= TOOL_FILES,'Only release tooling is allowed')
         with checkout(base) as root:
             require(publish(root,base,commit)==commit,'Unexpected publication')
         require(upstream()==commit,'Recheck GitHub main')

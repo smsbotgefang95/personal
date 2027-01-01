@@ -482,6 +482,58 @@ sys.exit(0 if r.dispatch(a,state) else 1)
         report={'errors':{}}
         return report
 
+    def test_tooling_only_revision(self):
+        old,new='a'*40,'b'*40
+        with patch.object(r,'run',side_effect=[old,'ios/tools/life_release.py']):
+            self.assertEqual(r.web_revision(old,new),['ios/tools/life_release.py'])
+        for paths in ('assets/site.css','ios/tools/other.py','deploy.sh',''):
+            with patch.object(r,'run',side_effect=[old,paths]), self.assertRaises(r.WebDrift):
+                r.web_revision(old,new)
+        with patch.object(r,'run',return_value=new),self.assertRaises(RuntimeError):
+            r.web_revision(old,new)
+
+    def test_static_manifest(self):
+        source,live=self.path/'source',self.path/'live'
+        for tree in (source,live):
+            (tree/'data').mkdir(parents=True)
+            (tree/'data/vocabulary-overrides.json').write_text(tree.name)
+            (tree/'page.html').write_text('ok')
+        (source/'ios').mkdir()
+        (source/'ios/tool').write_text('new')
+        (live/'site-revisions.json').write_text('generated')
+        def digest(tree):
+            return subprocess.check_output([sys.executable,'-B','-',str(tree),tree.name],
+                                           input=r.WEB_DIGEST,text=True)
+        expected=digest(source)
+        self.assertEqual(digest(live),expected)
+        (live/'page.html').write_text('no')
+        self.assertNotEqual(digest(live),expected)
+        (live/'page.html').unlink()
+        self.assertNotEqual(digest(live),expected)
+        (live/'page.html').write_text('ok')
+        (live/'extra').touch()
+        self.assertNotEqual(digest(live),expected)
+
+    def test_two_web_recoveries_only_one_deploy(self):
+        report=self.rehearsal()
+        self.args.targets=['web']
+        r.verify_web.side_effect=[r.WebDrift('old'),{}, {}, {}, {}]
+        r.release(self.path,'sha',self.args,self.path,report)
+        peer={'errors':{}}
+        r.release(self.path,'sha',self.args,self.path,peer)
+        self.assertFalse(report['errors'] or peer['errors'])
+        self.assertIn('without redeploy',peer['web_recovery'])
+        self.assertEqual(sum(c.args[0]=='ssh' for c in r.run.call_args_list),1)
+        self.assertEqual(r.verify_web.call_count,5)
+
+    def test_failed_probe_never_triggers_deploy(self):
+        report=self.rehearsal()
+        self.args.targets=['web']
+        r.verify_web.side_effect=RuntimeError('network')
+        r.release(self.path,'sha',self.args,self.path,report)
+        self.assertIn('web',report['errors'])
+        self.assertFalse(any(c.args[0]=='ssh' for c in r.run.call_args_list))
+
     def test_check_does_not_install(self):
         report=self.rehearsal()
         self.args.deploy=False

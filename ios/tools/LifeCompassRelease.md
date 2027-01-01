@@ -64,6 +64,12 @@ When a report includes `follow_up`, the batch is incomplete. Report the path and
 
 The private queue groups reports by repository, exact GitHub revision and paired phone under the release lock. For 60 seconds read-only checks share the pending result without extending the delay. Authorized deployments always perform their own safety checks. The next eligible check or deployment including iPhone automatically processes matching pending reports using its live version, icon and final version evidence. No background polling or automatic installation occurs. If idle, run the shared launcher with `--check --targets iphone` after reconnection. A newer revision cannot certify an older one. Inspect the linked evidence and original receipts separately. Phone verification alone never clears journal, recording or other failures.
 
+## Website recovery across chats
+
+The production tracking revision may lag GitHub only by changes confined to this guide, life_release.py and test-life-release.py. Verification checks ancestry, compares a SHA-256 manifest of the static nginx tree with the clean checkout, and still checks live HTTP and Life Compass assets. The manifest follows deploy.sh exclusions, ignores generated site-revisions.json and checks presence only for the two runtime-managed vocabulary and English data files. The report lists actual revisions and any tooling difference. Never infer that website equivalence verifies native apps.
+
+Website-only recovery without a new commit checks the live result under the same FIFO lock. Compatible waiting chats share a receipt. Later requests verify the existing deployment again and skip deployment if current. A failed network probe or divergent history stops recovery. Do not resubmit another chat’s request.
+
 ## Verification and recovery
 
 Each run prints its private report location under `~/Library/Application Support/LifeCompassReleases/`. Each pass records the commit, target results, and any errors. Build logs, iPhone icon and Mac installer logs are kept privately. The installer log identifies its separate private Dock evidence folder. Never commit those files.
