@@ -113,6 +113,12 @@ for (const d of [-1, 1]) {
 let band=mesh(p,new T.CylinderGeometry(70,70,17,72),black,0,183,0)
 if(one)eye(p,0,184,1.21,k==1?6:-6,4,pose.gaze);else for(let d of [-1,1])eye(p,d*33,182,.83,(k%2?-4:4)-d*2,1,pose.gaze)
 
+if(pose.stunned){
+  ball(p,0x461a22,0,127,67,14,12,4)
+  ball(p,0xed746c,0,121,70,9,4,2)
+  for(let j=-3;j<=3;j++)tube(p,black,1.8,[j*7,246,5],[j*9,262-Math.abs(j)*2,5],[j*12-8,274-Math.abs(j)*4,6])
+  return p
+}
 if(k==0){tube(p,0x6b3311,2.1,[-30,140,63],[-19,130,68],[0,128,70],[23,133,66]);tube(p,black,2.6,[-48,222,52],[-33,230,59],[-17,227,67])}
 if(k==1){smile(p,134,35,16)}
 if(pose.excited){

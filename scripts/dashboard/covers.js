@@ -1,6 +1,6 @@
 // Use the same orthographic stage, materials, lights and actors as Compass.
 if (cover) {
-  const widths = {timeline:530, people:500, review:856, areas:654, tags:650, sync:694}
+  const widths = {assessment:750, timeline:530, people:500, review:856, areas:654, tags:650, sync:694}
   const w = widths[cover], mid = w / 2, left = 800 - mid
   const canvas = document.createElement('canvas')
   canvas.width = w * 3
@@ -47,6 +47,44 @@ if (cover) {
   const buttonShirt=color=>({color,buttons:true})
   const reach={hands:[[-111,175,15],[111,175,15]],elbows:[[-89,136,0],[89,136,0]]}
   const floor=(x,y,width)=>oval(x,y,width,8,'#57221329')
+  if (cover==='assessment') {
+    const scale=group(scene,left,0,0)
+    const brass=new T.MeshStandardMaterial({color:0xffb439,metalness:.32,roughness:.31})
+    const enamel=0x14687b
+    floor(370,287,338)
+    function drum(x,y,z,top,bottom,height,material) {
+      return mesh(scale,new T.CylinderGeometry(top,bottom,height,96),material,x,y,z)
+    }
+    drum(mid,23,0,72,82,18,enamel)
+    drum(mid,34,0,62,70,8,brass)
+    drum(mid,56,0,14,43,42,enamel)
+    tube(scale,enamel,12,[145,32,0],[mid,70,0],[605,108,0])
+    tube(scale,brass,4,[145,36,11],[mid,74,11],[605,112,11])
+    ball(scale,brass,mid,70,49,29,29,12)
+    ball(scale,steel,mid,70,60,17,17,7)
+    for(const [x,y] of [[145,62],[605,138]]){
+      drum(x,y-20,0,58,16,24,brass)
+      drum(x,y-9,0,129,60,17,brass)
+      ring(scale,brass,x,y,0,128,5).rotation.x=Math.PI/2
+      drum(x,y,0,125,124,4,enamel)
+    }
+    const fruit=group(scale,145,92,0)
+    fruit.scale.setScalar(1.53)
+    banana(fruit,0,0,0,.17)
+    const stunned={stunned:true,tailored:true,gaze:[-12,-9]}
+    actor(560,144,.55,4,.22,-.25,{...stunned,color:0x256cb1,hands:[[-139,202,36],[77,78,40]]})
+    actor(651,144,.55,2,.13,-.3,{...stunned,color:0x29865c,hands:[[-71,85,47],[122,232,34]]})
+    render()
+    ctx.strokeStyle='#eb650c'
+    ctx.lineWidth=7
+    ctx.lineCap='round'
+    for(const [x,y,u,v] of [[70,162,49,147],[100,148,92,122],[137,149,146,131],[456,166,428,159],[462,147,442,129],[704,108,727,91],[710,128,738,126]]){
+      ctx.beginPath()
+      ctx.moveTo(x,y)
+      ctx.lineTo(u,v)
+      ctx.stroke()
+    }
+  }
   if (cover==='timeline' || cover==='people') {
     const selfie=cover==='timeline'
     ctx.translate(mid,150)

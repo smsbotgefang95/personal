@@ -428,3 +428,37 @@
 
 /* Results show ten numeric scores. */
 #le-journal .la-list .la-row [role=radiogroup] {grid-template-columns:repeat(10,minmax(0,1fr))}
+
+/* Results only. Keep the step and pause action live on either side of the scene. */
+#le-journal .la-review:has(.la-board) > .la-bar {
+  --scene: clamp(88px, 13cqw, 144px);
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: 8px 16px;
+  border-radius: 16px;
+  background: radial-gradient(ellipse at 48% 60%, #fff8da, #fff1ea 55%, #fbe2dd);
+}
+#le-journal .la-review:has(.la-board) > .la-bar > button {
+  justify-self: end;
+  background: var(--paper);
+}
+#le-journal .la-review:has(.la-board) > .la-bar::before {
+  content: "";
+  grid-area: 1 / 2;
+  height: var(--scene);
+  width: min(100cqw - 24px, var(--scene) * 2.5);
+  background: url("life-banners/assessment.webp") center / contain no-repeat;
+  pointer-events: none;
+}
+@container (max-width: 630px) {
+  #le-journal .la-review:has(.la-board) > .la-bar {
+    grid-template-columns: 1fr 1fr;
+    padding: 6px 10px;
+    gap: 4px;
+  }
+  #le-journal .la-review:has(.la-board) > .la-bar::before {
+    grid-column: 1 / -1;
+    justify-self: center;
+  }
+}
