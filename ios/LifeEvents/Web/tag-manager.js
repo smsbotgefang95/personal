@@ -452,7 +452,7 @@ function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEn
     const undo = last ? '<div class="le-block">'+esc(last.label)+' '+btn('tmUndo','Preview undo','le-ghost')+'</div>' : ''
     const toolbar = `${undo}
       <div class="le-row">
-      ${btn('back','‹ Back','le-ghost')}${btn('tmAdd','+ Add tag','le-go')}${btn('tmCleanup','Tag Cleanup','le-ghost')}
+      ${btn('tmAdd','+ Add tag','le-go')}${btn('tmCleanup','Tag Cleanup','le-ghost')}
       ${btn('untagged','Untagged Review ('+visible(data,true).filter(e=>!tags(e).length).length+')','le-ghost')}</div>`
     if (!filtered) return browse(list,toolbar)
     const used = parentKeys(sorted)
