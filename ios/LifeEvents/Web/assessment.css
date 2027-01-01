@@ -317,11 +317,14 @@
 #le-journal .la-board h3 {display:flex;align-items:center;gap:8px;margin:4px 0;font-size:21px}
 #le-journal .la-board .la-note {font-size:14px;margin:6px 0 12px}
 #le-journal .la-score-head {display:none}
+#le-journal .la-board .la-list .la-row button:first-child,
+#le-journal .la-board .la-row label span {font-size:14px}
+#le-journal .la-row input:checked+span {font-weight:600}
 #le-journal .la-row {display:grid;grid-template-columns:1fr auto;align-items:center;border-top:1px solid var(--edge);scroll-margin-top:12px;padding:4px 0}
 #le-journal .la-row:has([aria-pressed=true]),#le-journal .la-tabs {background:var(--tint);border-radius:10px}
 #le-journal .la-board button {display:flex;align-items:center;justify-content:center;gap:7px;border:0;background:transparent;color:var(--rating-orange);min-height:36px;padding:4px 7px;font:600 14px/1.2 -apple-system,sans-serif;border-radius:8px}
 #le-journal .la-row button:first-child {color:var(--ink);justify-content:start;text-align:left}
-#le-journal .la-row .la-open {background:var(--tint);font-size:13px;min-height:32px}
+#le-journal .la-row .la-open {background:var(--tint);padding-inline:4px;font-size:14px;font-weight:400;min-height:32px}
 #le-journal .la-row [role=radiogroup] {display:grid;grid-area:2/1/3/-1}
 #le-journal .la-row label {position:relative;display:block;cursor:pointer}
 #le-journal .la-row input {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;margin:0}
@@ -356,8 +359,7 @@
   /* The detail panel stays beside the list on desktop and follows the selected row on mobile. */
   #le-journal .la-board::before {content:"";position:absolute;inset:0;grid-area:1/1/14/2;z-index:-1;border:1px solid var(--edge);border-radius:16px;background:var(--paper);pointer-events:none}
   #le-journal .la-list>* {grid-column:1;margin-inline:15px}
-  /* Reserve the same inset and tab height as the detail panel. */
-  #le-journal .la-list>.la-score-head {display:grid;align-items:center;text-align:center;min-height:44px;margin:15px 15px 8px;background:var(--tint);border-radius:8px}
+  #le-journal .la-list>.la-score-head {display:grid;align-items:center;text-align:center;font-size:14px;font-weight:600;min-height:37px;margin:15px 15px 8px;background:var(--tint);border-radius:8px}
   #le-journal .la-score-head>span:first-child {text-align:left;padding-left:7px}
   #le-journal .la-board .la-tabs {margin-bottom:0}
   #le-journal .la-editor:not([hidden]) {display:flex;flex-direction:column;position:relative}
