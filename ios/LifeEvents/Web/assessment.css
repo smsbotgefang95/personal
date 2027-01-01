@@ -54,7 +54,7 @@
 .la-review .la-score span {
   display:block;
   margin-top:4px;
-  font:12px/14px Arial,sans-serif;
+  font:12px/14px var(--sans);
   overflow-wrap:anywhere;
   color:var(--body);
 }
