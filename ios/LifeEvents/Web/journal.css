@@ -5055,6 +5055,7 @@ body {
   #le-journal .le-top .le-leading:empty,
   #le-journal[data-child] .le-top .le-navtitle:not(:has(*)) { display:none }
   #le-journal .le-top:has(.le-global) { flex-wrap:wrap }
+  #le-journal:has(.le-new-note) .le-top > .le-global { display:none }
   #le-journal .le-global {
     order:-1; grid-column:1/-1; grid-row:1; flex:0 0 100%;
     display:flex; justify-content:space-between; align-items:center; min-height:48px;
