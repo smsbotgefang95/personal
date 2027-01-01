@@ -4888,10 +4888,11 @@ body {
   }
 }
 
-/* Use a full-strength area mark beside readable, theme-specific text. */
-#le-journal .tm-item .tm-area[data-area-accent],
 #le-journal .annual-areas button[data-area-accent] {
   border-inline-start: 4px solid var(--area-accent);
+}
+#le-journal .tm-item .tm-area[data-area-accent],
+#le-journal .annual-areas button[data-area-accent] {
   color: var(--body);
   background: color-mix(in srgb, var(--area-accent) 12%, var(--paper));
 }
