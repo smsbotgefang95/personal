@@ -19337,7 +19337,7 @@ ${esc(earlier)}</textarea></label>
       openEntryText()
     }
   })
-  let pendingTitle, renameField
+  let renameField
   function renameInPlace(button, item) {
     const input = document.createElement('input')
     renameField = input
@@ -19393,19 +19393,23 @@ ${esc(earlier)}</textarea></label>
   }
   app.addEventListener('click', (event) => {
     if (!saving) main.querySelector('.le-title-rename')?.cancelRename()
-    const previous = pendingTitle
-    pendingTitle = null
     const heading = event.target.closest('.le-story-heading .le-open')
     if (heading && !browser && state.view === 'timeline' && event.detail > 0) {
-      if (editor || saving) return
-      const item = get(heading.dataset.value)
-      if (timelineNote(item)) {
-        // A single pointer activation never navigates. iOS may send detail 1 for both taps.
-        const interval = window.lifeDoubleClickMs || (window.lifeMacPicker ? 450 : 350)
-        if (previous?.heading === heading && event.timeStamp - previous.time <= interval)
-          return renameInPlace(heading, item)
-        pendingTitle = {heading, time:event.timeStamp}
-      }
+      const id = heading.dataset.value
+      if (saving || !timelineNote(get(id))) return
+      if (!editor) return renameInPlace(heading, get(id))
+      if (!textSurface || composing) return
+      const surface = textSurface
+      leaveDraft(false).then(ok => {
+        if (!ok || surface !== textSurface || !heading.isConnected || drafts[draftKey] || saving) return
+        releaseTextSurface()
+        undo()
+        editor = null
+        draftKey = null
+        state.timelineEdit = false
+        const item = get(id)
+        if (timelineNote(item)) renameInPlace(heading, item)
+      })
       return
     }
     if (event.target.closest('.le-entry-text') && !event.target.closest('.le-entry-actions,a,button,input,select,textarea,[role="button"],[data-do]')) {
