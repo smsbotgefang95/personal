@@ -355,7 +355,7 @@
   #le-journal .la-board::before {content:"";position:absolute;inset:0;grid-area:1/1/14/2;z-index:-1;border:1px solid var(--edge);border-radius:16px;background:var(--paper);pointer-events:none}
   #le-journal .la-list>* {grid-column:1;margin-inline:15px}
   /* Reserve the same inset and tab height as the detail panel. */
-  #le-journal .la-list>.la-score-head {display:grid;align-items:center;text-align:center;min-height:44px;margin:15px 15px 8px;font-weight:650;color:var(--body);background:var(--tint);border-radius:8px}
+  #le-journal .la-list>.la-score-head {display:grid;align-items:center;text-align:center;min-height:44px;margin:15px 15px 8px;background:var(--tint);border-radius:8px}
   #le-journal .la-score-head>span:first-child {text-align:left;padding-left:7px}
   #le-journal .la-board .la-tabs {margin-bottom:0}
   #le-journal .la-editor:not([hidden]) {display:flex;flex-direction:column;position:relative}

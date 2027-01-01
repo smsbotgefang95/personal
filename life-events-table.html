@@ -622,7 +622,7 @@
   .comparison-table :is(th,td) { text-align: left; border-bottom: 1px solid var(--border); padding: 16px 20px; overflow-wrap: anywhere; }
   .comparison-table th { font-size: .92rem; font-weight: 500; }
   .comparison-table th:first-child { width: clamp(160px,20vw,275px); position: sticky; left: 0; background: var(--bg); }
-  .comparison-table tbody tr:first-child th { background: var(--surface-2); font-weight: 600; padding-block: 12px; }
+  .comparison-table tbody tr:first-child th { background: var(--surface-2); padding-block: 12px; }
   .comparison-table td { font-weight: 550; }
   .comparison-table .no-value { font-weight: 400; color: var(--dim); }
   .comparison-hint { margin: 16px 0; font-size: .82rem; }
@@ -770,6 +770,14 @@
   @media (pointer: coarse) {
     .entry-more, summary, .tool-button, .popup button, #modeSwitch button { min-height: 42px; }
     .entry-more { min-width: 42px; }
+  }
+  .topic-header :is(.topic-corner, .year-label),
+  .year-card-title,
+  .comparison-table th[scope="col"] {
+    font-family: system-ui, sans-serif;
+    font-size: 17px;
+    font-weight: 500;
+    color: #EB650C;
   }
   body { font-size:17px }
   .guidance-item > span:first-of-type, .panel-head p, body .empty-text,
