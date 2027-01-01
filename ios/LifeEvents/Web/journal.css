@@ -2089,6 +2089,7 @@ body {
 #le-journal .fw-slot[data-area-accent] textarea[name^="title"] { border-inline-start:3px solid var(--area-accent) }
 #le-journal .review-goals .ws-score { padding:14px 16px; --score:var(--status-green) }
 #le-journal .review-goals [data-tone=low] { --score:var(--status-red) }
+#le-journal .review-goals [data-tone=low] h2 strong { color:#da413c } /* Love */
 #le-journal .review-goals [data-tone=attention] { --score:var(--status-yellow) }
 #le-journal .review-goals [data-tone=empty] { --score:var(--sub) }
 #le-journal .review-goals h2 strong { margin-left:auto; font-size:inherit }
