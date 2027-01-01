@@ -362,7 +362,7 @@
   #le-journal .la-editor:has(label)>.la-note:first-of-type {order:1;margin:12px 0 4px}
   #le-journal .la-editor>.la-nav {order:2}
   #le-journal .la-editor label:not(.le-field) {box-sizing:border-box;min-height:45px;font:600 14px/1.2 -apple-system,sans-serif}
-  #le-journal .la-editor select {box-sizing:border-box;min-height:36px}
+  #le-journal .la-editor select {font:inherit;box-sizing:border-box;min-height:36px}
   #le-journal .la-list>.la-row[data-index="11"] {margin-bottom:15px}
   #le-journal .la-board .la-side {grid-column:2;grid-row:1/14;margin:0;position:sticky;top:8px}
 }
