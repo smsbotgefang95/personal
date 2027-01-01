@@ -37,7 +37,7 @@ const fixtures = [
   { id: 'older', date: '2021-03-01', area: 'Social', title: 'Dinner together', people: 'Test person' },
   { id: 'hidden', date: '2024-05-09', area: 'Social', title: 'Excluded', sourceColumn: 'Hidden' },
 ]
-async function screen(t, phone, drafts, tagCatalog, mac = false) {
+async function screen(t, phone, drafts, tagCatalog, mac = false, landing = false) {
   let revision = 1,
     cache = null
   const bridge = { pushes: [], offline: false, drafts }
@@ -229,6 +229,7 @@ async function screen(t, phone, drafts, tagCatalog, mac = false) {
     await bridge.resume()
   }
   await settle()
+  if (!landing) await click('timeline')
   return { select, click, field, action, remote, bridge, data: () => data, cache: () => cache }
 }
 
@@ -6333,13 +6334,13 @@ for(const phone of [true,false]){
     const initial=copy(data()),root=select('#le-journal')
     const current=()=>Array.from(root.querySelectorAll('nav [aria-current=page]'),el=>el.dataset.do)
     assert.deepEqual(current(),['timeline'])
-    assert.equal(select('nav [data-do=dashboard]').textContent,'Compass')
+    assert.equal(select('nav [data-do=dashboard]').textContent,'Planning')
     await click('dashboard')
     assert.equal(root.dataset.view,'dashboard')
     assert.deepEqual(current(),['dashboard'])
     assert.equal(root.hasAttribute('data-child'),false)
     assert.equal(action('back'),null)
-    assert.equal(select('#le-cover h1').textContent,'Compass')
+    assert.equal(select('#le-cover h1').textContent,'Planning')
     assert.equal(select('.lc-board, [data-group=progress]'),null)
     await click('twelveWeekPlan')
     assert.equal(root.dataset.view,'twelveWeekPlan')
@@ -10965,4 +10966,22 @@ for(const phone of [true,false])test('Correct intention date without counting to
   assert.equal(day(later)[0].id,id)
   assert.equal(day(later)[0].from,prior)
   assert.equal(day(later)[0].status,'Unfinished')
+})
+for(const phone of [true,false]) test('Six primary tabs '+phone,async t=>{
+  const {select,click}=await screen(t,phone,undefined,undefined,!phone,true)
+  const root=select('#le-journal')
+  const current=()=>select('nav [aria-current=page]').dataset.do
+  const tools=()=>Array.from(root.querySelectorAll('.lc-tool'),x=>x.dataset.do)
+  assert.equal(root.dataset.view,'today')
+  assert.deepEqual(Array.from(root.querySelectorAll('nav button'),x=>x.textContent.trim()),
+    ['Today','Foundation','Assessment','Planning','Review','Journal'])
+  for(const tab of ['foundation','assessment','dashboard','reviews','timeline','today']){
+    await click(tab)
+    assert.equal(current(),tab)
+    assert.equal(root.hasAttribute('data-child'),false)
+    if(tab==='foundation') assert.deepEqual(tools(),['lifeWeeks','vision','values','values','drHome'])
+    if(tab==='assessment') assert.ok(select('#lc-compass').children.length)
+    if(tab==='dashboard') assert.deepEqual(tools(),['yearCalendar','twelveWeekPlan','weeklyScore'])
+    if(tab==='reviews') assert.deepEqual(tools(),['fwOpen','weeklyReview','finalReview','year'])
+  }
 })

@@ -97,7 +97,7 @@ function transport(server, errors) {
   }
 }
 
-async function screen(t, { phone = false, locked = false, data = fixture(), drafts } = {}) {
+async function screen(t, { phone = false, locked = false, data = fixture(), drafts, landing = false } = {}) {
   const server = { data, revision: 7, locked, log: [] }
   const errors = []
   const dom = new JSDOM(read('life-events.html'), {
@@ -166,7 +166,7 @@ async function screen(t, { phone = false, locked = false, data = fixture(), draf
     }
   }
   const click = async (name, value) => {
-    if(name==='year' && !select('[data-do=year]'))await click('dashboard')
+    if(name==='year' && !select('[data-do=year]'))await click('reviews')
     if (name === 'legacyTool') {
       const main=get('main')
       const button=main.ownerDocument.createElement('button')
@@ -216,6 +216,11 @@ async function screen(t, { phone = false, locked = false, data = fixture(), draf
   }
   const ready = () => get('#web-gate').hidden && !!select('#le-period')
   await settle()
+  if (!locked) {
+    await wait(() => get('#web-gate').hidden && !!select('nav [data-do=timeline]'), 'navigation')
+    if (!landing) await click('timeline')
+    else return { server, select, get, click }
+  }
   await wait(() => locked ? !get('#web-gate').hidden && server.log.length > 0 : ready(), 'journal startup')
   return { server, select, get, click, field, focus, edit, wait, ready }
 }
@@ -1163,7 +1168,7 @@ test('Monthly review '+decision+' keeps evidence and requires explicit journal s
 
 for (const phone of [true, false]) test('Yearly Review opens from Dashboard without a Review tab, phone=' + phone, async t => {
   const { get, click, server } = await screen(t, { phone })
-  assert.deepEqual(Array.from(get('#le-journal nav').querySelectorAll('button'),el=>el.dataset.do),['today','dashboard','timeline'])
+  assert.deepEqual(Array.from(get('#le-journal nav').querySelectorAll('button'),el=>el.dataset.do),['today','foundation','assessment','dashboard','reviews','timeline'])
   await click('dashboard')
   assert.equal(get('.lc-plan-group button[data-do=year]').textContent.trim(),'Yearly Review')
   await click('year')
@@ -1210,9 +1215,9 @@ for(const phone of [true,false]) test('Dashboard web navigation and deferral lea
   Object.assign(data.events[0],{action:'Book another walk',decision:'Try walking',reviewDate:'2020-01-01'})
   const {click,get,server}=await screen(t,{phone,data})
   await click('dashboard')
-  assert.equal(get('#le-content').querySelectorAll('.lc-tool').length,11)
+  assert.equal(get('#le-content').querySelectorAll('.lc-tool').length,3)
   assert.ok(get('nav [data-do=today]'))
-  assert.equal(get('nav [data-do=dashboard]').textContent.trim(), 'Compass')
+  assert.equal(get('nav [data-do=dashboard]').textContent.trim(), 'Planning')
   assert.equal(get('nav [data-do=timeline]').textContent.trim(), 'Journal')
   await click('today')
   assert.equal(get('#le-journal[data-view="today"] #le-heading h1').textContent, 'Today')
@@ -1993,4 +1998,22 @@ test('Desktop planning pages retain Compass navigation and writing preserves a d
   await wait(() => get('#le-journal').dataset.view === 'reviews', 'Review tab')
   await click('compose')
   assert.equal(get('#le-editor [name=title]').value, 'Navigation draft')
+})
+for(const phone of [true,false]) test('Six primary tabs '+phone,async t=>{
+  const {select,click}=await screen(t,{phone,landing:true})
+  const root=select('#le-journal')
+  const current=()=>select('nav [aria-current=page]').dataset.do
+  const tools=()=>Array.from(root.querySelectorAll('.lc-tool'),x=>x.dataset.do)
+  assert.equal(root.dataset.view,'today')
+  assert.deepEqual(Array.from(root.querySelectorAll('nav button'),x=>x.textContent.trim()),
+    ['Today','Foundation','Assessment','Planning','Review','Journal'])
+  for(const tab of ['foundation','assessment','dashboard','reviews','timeline','today']){
+    await click(tab)
+    assert.equal(current(),tab)
+    assert.equal(root.hasAttribute('data-child'),false)
+    if(tab==='foundation') assert.deepEqual(tools(),['lifeWeeks','vision','values','values','drHome'])
+    if(tab==='assessment') assert.ok(select('#lc-compass').children.length)
+    if(tab==='dashboard') assert.deepEqual(tools(),['yearCalendar','twelveWeekPlan','weeklyScore'])
+    if(tab==='reviews') assert.deepEqual(tools(),['fwOpen','weeklyReview','finalReview','year'])
+  }
 })
