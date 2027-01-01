@@ -14,12 +14,14 @@
     --surface: #141e29;
     --surface-2: #1b2633;
     --surface-3: #283544;
-    --text: #f0f4f8;
-    --muted: #a6b4c4;
-    --dim: #7e90a3;
+    --body: #CAD5DA;
+    --ink: #ECF2F3;
+    --text: var(--body);
+    --muted: #A2B4BC;
+    --dim: var(--muted);
     --border: #2b3847;
     --divider: #243140;
-    --accent: #70e1c3;
+    --accent: #EB650C;
     --accent-light: #183932;
     --green: #70e1c3;
     --green-soft: #12332b;
@@ -73,7 +75,9 @@
   }
 
   h1, h2, h3, p { margin: 0; }
-  h1 { color: var(--text); font-size: 1.4rem; letter-spacing: -.035em; font-weight: 650; }
+  h1, h2, h3, strong { color: var(--ink); }
+  :is(input,textarea)::placeholder { color:var(--muted); opacity:1 }
+  h1 { font-size: 1.4rem; letter-spacing: -.035em; font-weight: 650; }
   .icons { position: absolute; width: 0; height: 0; }
   svg {
     width: 17px;
@@ -108,7 +112,7 @@
   .right { transform: rotate(-90deg); color: var(--dim); }
   .insight-tabs { gap: 24px; }
   .insight-tab { color: var(--muted); padding: 10px 0; font-weight: 500; }
-  .insight-tab.active, .insight-tab:hover { color: var(--text); }
+  .insight-tab.active, .insight-tab:hover { color: var(--accent); }
   .insight-tab.active { font-weight: 650; }
   .picker { position: relative; }
   summary { list-style: none; min-height: 36px; }
@@ -172,7 +176,7 @@
   .btn-primary {
     background: var(--accent);
     box-shadow: none;
-    color: #082820;
+    color: white;
   }
 
   .btn-secondary {
@@ -516,8 +520,8 @@
     outline-offset: -2px;
   }
   .area-tab:hover, .area-tab.active {
-    background: color-mix(in srgb, var(--area-color) 14%, white);
-    color: var(--area-ink);
+    background: color-mix(in srgb, var(--area-color) 14%, var(--surface));
+    color: var(--accent);
   }
   .area-tab.active { font-weight: 650; box-shadow: inset 0 0 0 1px var(--area-color); }
   .area-option-bar { padding: 15px 0; color: var(--muted); flex-wrap: wrap; }
@@ -553,7 +557,7 @@
     gap: 3px;
   }
   #modeSwitch button { min-height: 33px; border-radius: 7px; padding: 0 13px; font-size: .86rem; font-weight: 500; }
-  #modeSwitch button[aria-pressed=true] { color: var(--text); background: var(--surface-3); box-shadow: 0 1px 4px #0002; }
+  #modeSwitch button[aria-pressed=true] { color: var(--accent); background: var(--surface-3); box-shadow: 0 1px 4px #0002; }
   #modeSwitch button:hover { color: var(--text); }
   .filters {
     display: grid;
@@ -605,13 +609,13 @@
   #entryMenu { position: fixed; width: 135px; }
   #entryMenu button { width: 100%; }
   #entryMenu [data-delete] { color: var(--danger); }
-  .cell-content { font-size: 17px; line-height: 1.7; white-space: pre-wrap; color: #dce5ee; }
+  .cell-content { font-size: 17px; line-height: 1.7; white-space: pre-wrap; color: var(--body); }
   .cell-content > * + * { margin-top: 6px; }
   .note-heading { margin-right: 9px; color: var(--muted); }
   .note-list { padding-left: 1em; }
   .note-list li::marker { color: var(--dim); font-size: .8em; }
   .note-list li + li { margin-top: 4px; }
-  .cell-content strong { color: var(--text); font-weight: 650; }
+  .cell-content strong { color: var(--ink); font-weight: 650; }
   .cell-meta { margin-top: 8px; }
   .comparison-table {
     table-layout: fixed;
@@ -648,7 +652,7 @@
   }
 
   .rank-fill {
-    background: var(--accent);
+    background: var(--green);
     height: 100%;
   }
 
@@ -699,7 +703,7 @@
     border-radius: 7px;
     bottom: 20px;
     box-shadow: var(--shadow);
-    color: #ffffff;
+    color: var(--body);
     display: none;
     font-size: 0.9rem;
     left: 50%;
@@ -795,8 +799,8 @@
   body :is(small,time), #timelineSummary { font-size:13px; font-weight:400 }
 </style>
 <link rel="stylesheet" href="assets/site-nav.css?v=20261217-nav">
-<link rel="stylesheet" href="assets/life-people.css?v=4429dfc3f828">
-<link rel="stylesheet" href="assets/life-privacy.css?v=f59451a95254">
+<link rel="stylesheet" href="assets/life-people.css?v=4e145cab8377">
+<link rel="stylesheet" href="assets/life-privacy.css?v=dd4a4f1ebe63">
 <script defer src="assets/site-update.js?v=1"></script>
 </head>
 <body>
@@ -1109,6 +1113,6 @@
 <script src="assets/life-privacy.js?v=f3fb3fd171dd"></script>
 <script src="assets/life-merge.js?v=3b11191f81ab"></script>
 <script src="assets/life-people.js?v=517601b6fc6e"></script>
-<script src="assets/life-journal-web.js?v=85e584624fa0"></script>
+<script src="assets/life-journal-web.js?v=8b750b4cb18e"></script>
 </body>
 </html>

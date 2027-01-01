@@ -90,7 +90,7 @@
 }
 .la-dimensions details[open] summary::after {transform:rotate(45deg)}
 #le-journal .la-dimensions .area-name[data-area-accent] {
-  color:color-mix(in srgb,var(--area-text) 38%,var(--area-ink))
+  color:var(--body)
 }
 .la-dimensions .la-meter {height:6px;border-radius:6px;background:var(--edge);overflow:hidden}
 .la-dimensions .la-meter span {display:block;height:100%;border-radius:inherit;background:var(--rating)}
@@ -171,7 +171,7 @@
 .la-review .la-left {transform:translate(calc(-100% - .4cqw),-50%)}
 
 #le-journal .la-wheel .area-name[data-area-accent] {
-  color:color-mix(in srgb,var(--area-text) 38%,var(--area-ink))
+  color:var(--body)
 }
 .la-slice {cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent}
 .la-tip {visibility:hidden;pointer-events:none}

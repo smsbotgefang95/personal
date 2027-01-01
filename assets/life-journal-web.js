@@ -22,7 +22,7 @@
   const artForArea = area => areaArt.get(area === 'Family' ? 'Parent' : area);
   function areaLabel(area) {
     const art = artForArea(area);
-    return art ? `<span style="border-inline-start:4px solid ${art[0]};padding-inline-start:6px;color:${art[1]}">${escapeHtml(area)}</span>` : escapeHtml(area);
+    return art ? `<span style="border-inline-start:4px solid ${art[0]};padding-inline-start:6px;color:var(--body)">${escapeHtml(area)}</span>` : escapeHtml(area);
   }
   const GENERIC_NEXT_ACTION = "Review and decide the next concrete action.";
   const AREAS = [...window.lifeAreaOrder, "Family"];
@@ -1313,7 +1313,7 @@
         const active = area === selectedAreaTab;
         const art = artForArea(area);
         const icon = art ? areaSymbol(art, 19) : '';
-        return `<button type="button" class="area-tab${active ? " active" : ""}" style="--area-color:${art?.[0] || 'var(--accent)'};--area-ink:${art?.[1] || 'var(--text)'}" data-area-tab="${escapeHtml(area)}" aria-pressed="${active}">${icon}${escapeHtml(area)}</button>`;
+        return `<button type="button" class="area-tab${active ? " active" : ""}" style="--area-color:${art?.[0] || 'var(--accent)'}" data-area-tab="${escapeHtml(area)}" aria-pressed="${active}">${icon}${escapeHtml(area)}</button>`;
       })
       .join("");
     if (els.areaTabs.innerHTML !== tabs) els.areaTabs.innerHTML = tabs;

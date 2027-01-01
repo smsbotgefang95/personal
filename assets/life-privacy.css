@@ -4,7 +4,7 @@ html.life-locked body > :not(#life-locked), html.life-locked dialog:not(#life-lo
 }
 #life-locked {
   color-scheme: light dark;
-  color: light-dark(#20342f, #eef8f6);
+  color: light-dark(#46544f, #cad5da);
   background: light-dark(#fffefa, #192934);
   font: 17px/1.55 system-ui, sans-serif;
   border: none;
@@ -14,11 +14,11 @@ html.life-locked body > :not(#life-locked), html.life-locked dialog:not(#life-lo
   box-sizing: border-box;
 }
 #life-locked::backdrop { background: light-dark(#edf3ef, #0d181d); }
-#life-locked h1 { font: 600 26px/1.2 "Times New Roman", "Songti SC", "Life Song", serif; letter-spacing:-.45px; margin: 0; }
+#life-locked h1 { color: light-dark(#202f2c, #ecf2f3); font: 600 26px/1.2 "Times New Roman", "Songti SC", "Life Song", serif; letter-spacing:-.45px; margin: 0; }
 #life-locked input, #life-locked button {
   display: block; width: 100%; min-height: 46px; border-radius: 10px; margin-top: 8px;
   font: 17px system-ui, sans-serif; padding: 10px; box-sizing: border-box;
 }
-#life-locked input { border: 1px solid #859e96; letter-spacing: .35em; }
-#life-locked button { font: 500 15px system-ui, sans-serif; background: #196557; color: white; border: none; cursor: pointer; }
+#life-locked input { color: inherit; border: 1px solid #859e96; letter-spacing: .35em; }
+#life-locked button { font: 500 15px system-ui, sans-serif; background: #EB650C; color: white; border: none; cursor: pointer; }
 #life-locked [role=status]:empty { display:none; }

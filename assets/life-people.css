@@ -1,7 +1,7 @@
 /* Generated from ios/LifeEvents/Web by scripts/build-life-timeline.cjs. */
 #le-journal .lp-picker {
   --lp-bg: var(--paper);
-  --lp-text: var(--ink);
+  --lp-text: var(--body);
   --lp-muted: var(--sub);
   --lp-accent: var(--pine);
   --lp-tint: var(--leaf);
@@ -179,7 +179,7 @@
 }
 
 #le-journal #le-area-tags > .le-tag {
-  --lp-accent: var(--tint);
+  --lp-accent: var(--tangerine);
   padding: 0 0 0 10px;
   gap: 0;
 }
@@ -191,7 +191,10 @@
 #le-area-tags > .le-tag svg { flex: none }
 
 #le-journal #le-area-options [role='option'] {
-  color: var(--tint);
+  color: var(--body);
+}
+#le-journal #le-area-options [aria-checked='true'] {
+  color: var(--tangerine);
 }
 #le-area-options [role='option'] > span:first-child {
   color: var(--tint);
@@ -208,7 +211,7 @@
   max-width: 42%;
   text-align: end;
   font-size: .85em;
-  color: var(--muted, GrayText);
+  color: var(--lp-muted, var(--muted));
 }
 
 :is(#le-journal, body) .lp-picker button.lp-browse {
@@ -225,7 +228,7 @@ dialog.lp-browser {
   --tint: var(--shade, light-dark(#fdefe7,#242421));
   --line: light-dark(#dce6e0,#41514c);
   color-scheme: light dark;
-  color: light-dark(#202f2c,#f4faf7);
+  color: var(--body, light-dark(#46544f,#cad5da));
   background: light-dark(#fff,#17231f);
   position: fixed;
   inset: 0;
@@ -262,6 +265,7 @@ dialog.lp-browser {
   gap: 8px;
 }
 .lp-browser .lp-top { justify-content: space-between }
+.lp-browser .lp-top strong { color: var(--ink, light-dark(#202f2c,#ecf2f3)) }
 .lp-browser strong { font-size: 21px }
 .lp-browser input { flex: 1; font-size: 16px; cursor: text }
 .lp-browser .lp-filter { display: none }
@@ -275,9 +279,10 @@ dialog.lp-browser {
 .lp-browser section { padding-bottom: 10px }
 .lp-browser h2 { column-span: all; color: var(--accent); font-size: 17px; margin: 0 0 8px; padding: 12px 0 5px }
 .lp-browser .lp-branch button { margin: 0; max-width: 100%; overflow-wrap: anywhere; text-align: left; justify-self: start }
-.lp-browser small { display: block; opacity: .8; overflow-wrap: anywhere }
+.lp-browser small { display: block; color:var(--sub, light-dark(#68746f,#a2b4bc)); overflow-wrap: anywhere }
 .lp-browser button.lp-parent { display: block; font-weight: 700; border-color: transparent; padding-inline: 6px }
 .lp-browser :is(.lp-top button,button[aria-pressed=true]) { color: var(--on-tangerine, #fff); background: var(--solid-accent, #EB650C); border-color: var(--solid-accent, #EB650C) }
+.lp-browser button[aria-pressed=true] small { color:inherit }
 .lp-browser button[aria-pressed=true]::before { content: '✓ ' }
 @media (max-width: 760px), (pointer: coarse) {
   dialog.lp-browser {
@@ -296,12 +301,14 @@ dialog.lp-browser {
 .lp-browser nav button, .lp-browser h2, .lp-browser button.lp-filter {
   align-items: center;
   gap: 7px;
-  color: var(--area,var(--accent));
+  color: var(--accent);
 }
 .lp-browser nav button, .lp-browser h2 { display: flex }
-.lp-browser .le-area-symbol { flex: none }
+.lp-browser nav button[aria-pressed=false] { color:var(--body, light-dark(#46544f,#cad5da)) }
+.lp-browser .le-area-symbol { flex: none; color:var(--area, currentColor) }
+#le-journal .lp-browser nav button[aria-pressed=true],
 .lp-browser nav button[aria-pressed=true] {
-  color: var(--area,var(--accent));
+  color: var(--tangerine, #EB650C);
   background: color-mix(in srgb,var(--area,var(--accent)) 14%,transparent);
   font-weight: 650;
 }
@@ -452,7 +459,7 @@ dialog.lp-browser .lp-groups h2,
   align-items: center;
   justify-content: flex-start;
   gap: 7px;
-  color: var(--area,var(--accent));
+  color: var(--accent);
   font: 700 17px/1.4 system-ui, sans-serif;
   letter-spacing: normal;
 }
@@ -586,7 +593,7 @@ dialog.lp-browser .lp-groups button:is(:hover,:focus-visible),
   .people-groups button span:last-child { font-size: 13px; font-variant-numeric: tabular-nums }
   #le-journal .people-groups button:is(:hover,:focus-visible) { background: var(--shade) }
   #le-journal .people-groups button[aria-pressed=true] {
-    color: light-dark(#994414,#ffbf92);
+    color: var(--tangerine);
     background: var(--leaf);
     font-weight: 650;
   }
@@ -613,7 +620,7 @@ dialog.lp-browser .lp-groups button:is(:hover,:focus-visible),
   width: 34px;
   height: 34px;
   background: light-dark(#e9f2ec,#253f36);
-  color: light-dark(#28634d,#a7dec5);
+  color: var(--ink);
   font: 600 15px/1 var(--sans);
 }
 #le-journal #le-directory .le-copy { gap: 2px }

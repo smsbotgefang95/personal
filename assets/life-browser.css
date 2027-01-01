@@ -1,9 +1,9 @@
 body {
   --web-bg: light-dark(#fffefa, #131e24);
-  --web-fg: light-dark(#203c33, #eef4ef);
-  --web-pine: light-dark(#196557, #8ce1c4);
+  --web-fg: light-dark(#46544f, #cad5da);
+  --web-pine: #EB650C;
   --web-edge: light-dark(#dde6df, #304549);
-  --web-sub: light-dark(#51695f, #b1c8c8);
+  --web-sub: light-dark(#68746f, #a2b4bc);
   --web-soft: light-dark(#f0f5f0, #192a30);
   display: flex;
   flex-direction: column;
@@ -87,7 +87,7 @@ body [hidden],
 #web-state {
   margin-left: auto;
   font-size: 12px;
-  color: var(--web-pine);
+  color: light-dark(#196557, #8ce1c4);
   font-weight: 500;
 }
 #web-state:not(:empty) {
@@ -132,6 +132,7 @@ body [hidden],
 }
 .web-pad h1,
 #web-conflict h2 {
+  color: light-dark(#202f2c, #ecf2f3);
   font:
     600 26px/1.16 "Times New Roman", "Songti SC", "Life Song", serif; letter-spacing:-.45px;
   margin: 0;
@@ -160,7 +161,7 @@ body [hidden],
 }
 .web-actions button:first-child {
   background: var(--web-pine);
-  color: var(--web-bg);
+  color: white;
 }
 .web-actions button:hover {
   box-shadow: 0 0 0 2px var(--web-edge);
@@ -266,7 +267,7 @@ body [hidden],
   padding: 5px 10px;
   border: none;
   border-radius: 8px;
-  background: #176555;
+  background: var(--web-pine);
   color: white;
   cursor: pointer;
   font: 600 13px system-ui, sans-serif;
@@ -286,26 +287,20 @@ body:has(#le-journal[hidden]) #web-save-text { display:none }
 #le-journal[data-view="timeline"] #le-cover {
   --cover-art: url("life-banners/dashboard.webp?v=db0df808ecf7");
   --cover-edge: #f6a6b5;
-  --cover-title: #183731;
 }
 /* Compass is the default for every subpage. */
 #le-journal #le-cover {
   --cover-art: url("life-banners/dashboard.webp?v=db0df808ecf7");
   --cover-edge: #daebdf;
-  --cover-title: #273952;
 }
 #le-journal[data-view="reviews"] #le-cover,
 #le-journal[data-view="year"] #le-cover {
   --cover-art: url("life-banners/review-replay.png");
   --cover-edge: #ffddbf;
-  --cover-title: #213852;
 }
 #le-journal[data-view] #le-cover {
   height: auto;
   color-scheme: light;
-  --ink: var(--cover-title);
-  --body: #394653;
-  --sub: #465461;
   color: var(--ink);
   background: radial-gradient(ellipse at 64% 48%, #fff, var(--cover-edge));
   flex-direction: row;
@@ -393,12 +388,11 @@ body:has(#le-journal[hidden]) #web-save-text { display:none }
   }
 }
 #le-journal:is([data-view="people"], [data-view="areas"], [data-view="tagManager"], [data-view="sync"]) #le-cover {
-  --cover-title: #193f39;
   --cover-edge: #e7e7e7;
   & #le-heading::before {
     content: "Settings";
     display: block;
-    color: #357064;
+    color: var(--sub);
     font: 700 11px/1.5 system-ui, sans-serif;
     letter-spacing: .16em;
     text-transform: uppercase;
@@ -435,7 +429,6 @@ body:has(#le-journal[hidden]) #web-save-text { display:none }
 
 /* Keep the stall beside the live date within the 710px Today column. */
 #le-journal[data-view="today"] #le-cover {
-  --cover-title: #000000;
   --today-width: min(100cqw, 720px);
   flex-direction: row;
   align-items: center;
