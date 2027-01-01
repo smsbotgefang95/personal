@@ -16197,9 +16197,12 @@ ${esc(earlier)}</textarea></label>
       app.style.setProperty('--wheel-icons', wheelIcons())
     app.toggleAttribute('data-child', child)
     app.toggleAttribute('data-edit', editor)
-    $('nav:not(.lp-body nav)').innerHTML = Object.entries(primaryTabs).map(([id,name]) =>
-      btn(id, I(tabIcons[id], narrow.matches ? 23 : 18) + esc(name), '', '', !tagList && state.tab === id ? 'aria-current="page"' : '')
-    ).join('')
+    $('nav:not(.lp-body nav)').innerHTML = Object.entries(primaryTabs).map(([id,name]) => {
+      const current = !tagList && state.tab === id ? 'aria-current="page"' : ''
+      return narrow.matches
+        ? iconBtn(id, tabIcons[id], name, '', 23, '', current)
+        : btn(id, I(tabIcons[id], 18) + esc(name), '', '', current)
+    }).join('')
     const title = {
       lifeAssessment:'Life Assessment',lifePlan:'My priorities',
       edit: get(state.ref)?.journal ? 'Edit journal entry' : 'Edit event',

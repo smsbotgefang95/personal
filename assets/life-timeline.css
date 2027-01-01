@@ -2562,9 +2562,24 @@ body {
   #le-journal .le-quarter .le-history th:first-child { width: 33% }
 }
 
+/* Keep the first content block the same distance below every visible cover. */
+#le-journal[data-view]:where(:not([data-page-editor]:not([data-memory-tools]), :has(.la-board))) {
+  @media (width > 759px) {
+    & #le-cover + #le-content {
+      padding-block-start: 18px;
+      & > :first-child { margin-block-start: 0 }
+    }
+  }
+  @media (max-width: 759px) {
+    &:not([data-edit], [data-view="search"], [data-view="merge"]) #le-cover + #le-content {
+      padding-block-start: 8px;
+      & > :first-child { margin-block-start: 0 }
+    }
+  }
+}
+
 /* Dashboard overview and section details */
 #le-journal[data-view='dashboard'] #le-cover { min-height: 110px; padding-block: 14px }
-#le-journal:is([data-view='dashboard'], [data-view='reviews']) #le-content { padding-block-start: 18px }
 #le-journal[data-view='dashboard'] #le-content { padding-block-end: 30px }
 #le-journal .lc-directions {
   display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:16px; margin-bottom:12px;
@@ -2639,7 +2654,6 @@ body {
 }
 @media(max-width:759px) {
   #le-journal[data-view='dashboard'] #le-cover { min-height:84px; padding-block:12px }
-  #le-journal:is([data-view='dashboard'], [data-view='reviews']) #le-content { padding-block-start: 8px }
   #le-journal[data-view='dashboard'] #le-content { padding-block-end: 24px }
   #le-journal .lc-board, #le-journal .lc-progress { grid-template-columns:minmax(0,1fr); gap:0 }
   #le-journal .lc-board { gap:10px }
@@ -2696,7 +2710,7 @@ body {
 #le-journal .pg ol { padding-left:24px }
 @media (max-width:760px) {
   #le-journal[data-view=growth] #le-cover { height:85px; min-height:0 }
-  #le-journal[data-view=growth] #le-content { padding-block:8px 24px }
+  #le-journal[data-view=growth] #le-content { padding-block-end:24px }
   #le-journal .pg-menu { grid-template-columns:minmax(0,1fr); gap:3px }
   #le-journal .pg-menu .lc-tile { padding:12px 6px; gap:10px; min-height:67px; border:0; border-bottom:1px solid var(--edge); border-radius:0 }
   #le-journal .pg-menu .lc-tile:last-child { border:0; border-radius:12px }
@@ -3331,7 +3345,7 @@ body {
   min-height:44px; white-space:normal; text-align:left;
 }
 /* Keep each shortcut above the plan or customizable dashboard cards. */
-#le-journal[data-view=today] #le-content { padding-block:4px 14px }
+#le-journal[data-view=today] #le-content { padding-block-end:14px }
 #le-journal[data-view=today] .fw-page { gap:10px }
 #le-journal .lc-shortcut .le-link {
   display:flex; justify-content:space-between; width:100%; min-height:44px; padding:6px 0;
@@ -4849,7 +4863,7 @@ body {
 /* Share spare height between weeks while keeping wrapped activities readable. */
 @media (min-width: 800px) {
   #le-journal[data-view=yearCalendar]:has(.yc-weeks) #le-cover { display:none }
-  #le-journal[data-view=yearCalendar]:has(.yc-weeks) #le-content { padding-top:0 }
+  #le-journal[data-view=yearCalendar]:has(.yc-weeks) #le-cover + #le-content { padding-top:0 }
   #le-journal .yc-weeks .yc-bar { margin:4px 0 6px }
   #le-journal .yc-weeks .yc-scroll {
     display:flex;
