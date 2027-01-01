@@ -3015,16 +3015,16 @@
     const target=score===screen.score?id:week+':'+id
     Array.from(main.querySelectorAll('[data-do=scoreCheck],[data-do=twCheck]')).find(b=>b.dataset.value===target)?.focus({preventScroll:true})
   }
-  function businessHeader(g,week) {
+  function goalTimelineHeader(g,week) {
     const weeks='<div class="tg-weeks">'+weekNumbers.map(n=>
       '<div'+(week===n?' aria-current="date"':'')+'>W'+n+'</div>').join('')+'</div>'
     return '<div class="tg-head"><div><b>'+esc(g.title)+'</b></div>'+weeks+'</div>'
   }
-  function businessPlan(g,week,rows,action) {
-    const mode=state.businessViews?.[g.id]||'Timeline'
+  function goalPlanCard(g,week,rows,action) {
+    const mode=state.goalViews?.[g.id]||'Timeline'
     const tabs=['Timeline','List','This Week'].map(name=>btn('twView',name,'',g.id+':'+name,
       'aria-pressed="'+(name===mode)+'"'+(name==='This Week'&&!weekNumbers.includes(week)?' disabled':''))).join('')
-    const top='<section class="tw-goal tg"'+goalAccent(g)+'><div class="le-split"><h2>Business Goal</h2><div class="tg-tabs">'+tabs+'</div></div>'
+    const top='<section class="tw-goal tg"'+goalAccent(g)+'><div class="le-split"><h2>'+cycleGoalLabel(g)+'</h2><div class="tg-tabs">'+tabs+'</div></div>'
     if(mode!=='Timeline'){
       const list=mode==='List'?rows:g.tactics.filter(t=>t.weeks.includes(week)).map(t=>
         '<div class="tw-row">'+check(t,week,esc(t.title))+'<small>'+tacticSchedule(t)+'</small>'+
@@ -3045,7 +3045,7 @@
       weekNumbers.map(n=>t.weeks.includes(n)?
         '<div class="tg-slot">'+check(t,n)+'</div>':
         '<div class="tg-empty">·</div>').join('')+'</div>').join('')
-    const header=businessHeader(g,week)
+    const header=goalTimelineHeader(g,week)
     return top+'<div class="tg-card"><div class="tg-scroll" tabindex="0" aria-label="12-week plan">'+
       '<div class="tg-grid">'+header+grid+
       '<div class="tg-line"><strong>Scheduled tactics per week</strong>'+counts.map(c=>'<div>'+c+'</div>').join('')+'</div></div></div>'+
@@ -3076,7 +3076,7 @@
           lines.map(line=>'<li>'+esc(line)+'</li>').join('')+'</ol><small>'+tacticSchedule(t)+'</small>'+
           action('twTactic','Edit',g.id+':'+t.id)+'</div>'
       }).join('')
-      if(!edit && g.goalType==='Business')return businessPlan(g,cycleWeek(plan,now),rows,action)
+      if(!edit && ['Business','Personal'].includes(g.goalType))return goalPlanCard(g,cycleWeek(plan,now),rows,action)
       return '<section class="tw-goal"'+goalAccent(g)+'><div class="le-split"><h2>'+cycleGoalLabel(g)+'</h2>'+action('twGoal','Edit',g.id)+'</div><div class="le-look">'+
         (editing && edit.kind==='goal'?cycleForm():'<h3>'+esc(g.title)+'</h3>')+
         '<h4>Tactics</h4>'+rows+(editing && edit.tactic && edit.add?cycleForm():action('twTactic','+ Add tactic',g.id))+'</div></section>'
@@ -7749,7 +7749,7 @@ ${esc(earlier)}</textarea></label>
           return startCycleEdit(action,value)
         case 'twView': {
           const [id,mode]=value.split(':')
-          state.businessViews={...state.businessViews,[id]:mode}
+          state.goalViews={...state.goalViews,[id]:mode}
           return render(scroller.scrollTop)
         }
         case 'twCheck': {
