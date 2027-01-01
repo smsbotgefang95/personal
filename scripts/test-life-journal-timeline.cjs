@@ -1248,6 +1248,22 @@ for(const phone of [true,false]) test('Growth opens on the shared web journal an
   assert.equal(server.data.events.length,data.events.length)
 })
 
+for (const phone of [true, false]) test('Back follows banner visibility on person pages ' + phone, async t => {
+  const { click, get, select } = await screen(t, { phone })
+  await click('people')
+  const cover = get('#le-cover')
+  for (const hidden of [false, true]) {
+    cover.style.display = hidden ? 'none' : 'flex'
+    await click('person', 'Test person')
+    const parent = hidden ? '.le-leading' : '#le-heading'
+    assert.equal(get(parent + ' > [data-do=back]').textContent.trim(), 'Back')
+    assert.equal(cover.ownerDocument.querySelectorAll('[data-do=back]').length, 1)
+    await click('back')
+    assert.ok(select('#le-journal[data-view=people]'))
+    assert.ok(!select('#le-heading > [data-do=back]'))
+  }
+})
+
 for(const phone of [true,false]) test('Daily planning and a single private reflection on web '+phone,async t=>{
   const {click,get,server,wait}=await screen(t,{phone})
   const size=server.data.events.length
@@ -1258,6 +1274,7 @@ for(const phone of [true,false]) test('Daily planning and a single private refle
   title.value='Go outside'
   title.dispatchEvent(new title.ownerDocument.defaultView.Event('input',{bubbles:true}))
   await click('fwOpen','fwEvening:'+date)
+  assert.equal(get('#le-cover [data-do=back]').textContent.trim(),'Back')
   assert.equal(server.data.events.length,size)
   assert.equal(server.data.focus['day:'+date].items[0].title,'Go outside')
   const answer=get('#fw-form [name=answer0]')
