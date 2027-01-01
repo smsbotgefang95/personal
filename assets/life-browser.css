@@ -288,12 +288,6 @@ body:has(#le-journal[hidden]) #web-save-text { display:none }
   --cover-edge: #f6a6b5;
   --cover-title: #183731;
 }
-@container (width > 700px) {
-  #le-journal[data-view]:not([data-view="today"], [data-view="timeline"], [data-view="dashboard"], [data-view="reviews"], [data-view="year"], [data-view="sync"]) #le-cover #le-heading {
-    max-width: 60%;
-    overflow-wrap: anywhere;
-  }
-}
 /* Compass is the default for every subpage. */
 #le-journal #le-cover {
   --cover-art: url("life-banners/dashboard.webp?v=db0df808ecf7");
@@ -317,56 +311,44 @@ body:has(#le-journal[hidden]) #web-save-text { display:none }
   flex-direction: row;
   justify-content: space-between;
   align-items: center;
-  gap: 2cqw;
-  padding-block: 8px;
-  padding-right: 2cqw;
-  min-height: 0;
+  --banner-height: 160px;
+  --art-height: calc(var(--banner-height) - 16px);
+  --art-width: 54%;
+  min-height: var(--banner-height);
+  gap: 12px;
+  padding: 8px max(var(--gutter), 50cqw - 355px);
 
   & canvas { display: none; }
-  & #le-heading { width: auto; max-width: 100%; margin: 0; }
-  & #le-heading h1 { --page-size: 48px; overflow-wrap: anywhere; }
+  & #le-heading {
+    flex: 1;
+    min-width: 0;
+    width: auto;
+    max-width: 100%;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  & #le-heading h1 { --page-size: 34px; font-size: var(--page-size); text-wrap: balance; }
+  & #le-heading .le-deck { font-size: 16px; margin-top: 5px; text-wrap: balance; }
   & .le-datebar { flex-wrap: wrap; }
+  & .le-datebar h1 { min-width: 0; max-width: 100%; }
   &::after {
     position: static;
-    flex: 1;
-    height: clamp(150px, 22cqw, 260px);
+    flex: none;
+    width: var(--art-width);
+    height: var(--art-height);
     background: var(--cover-art) center / contain no-repeat;
   }
   @container (max-width: 700px) {
-    flex-direction: column;
-    align-items: stretch;
-    padding: 14px var(--gutter) 6px;
-    gap: 4px;
-    &::after { flex: none; height: 34cqw; }
+    --banner-height: clamp(106px, 24cqw, 160px);
+    --art-width: 46%;
+    padding-inline: 3.6cqw;
+    gap: 8px;
+    & #le-heading h1 { --page-size: clamp(21px, 6.5cqw, 25px); }
+    & #le-heading .le-deck { font-size: 13px; line-height: 1.3; }
+    & .le-picker { min-height: 44px; }
   }
 }
 
-/* Use the replay artwork’s transparent edges to fill the available space. */
-#le-journal:is([data-view="reviews"], [data-view="year"]) #le-cover::after {
-  background-size: 108% auto;
-  @container (max-width: 700px) {
-    width: 97cqw;
-    align-self: center;
-    height: 38cqw;
-  }
-  @container (width > 700px) {
-    max-width: min(64cqw, 760px);
-    height: min(24cqw, 285px);
-    margin-inline: auto;
-  }
-}
-
-/* Reserve room for a second date line on phones. */
-#le-journal:is([data-view="today"], [data-view="dashboard"], [data-view="reviews"], [data-view="timeline"], [data-view="people"], [data-view="areas"], [data-view="tagManager"], [data-view="sync"]) #le-cover {
-  --banner-height: 24.815cqw;
-  min-height: var(--banner-height);
-  @container (max-width: 700px) {
-    --banner-height: calc(36cqw + 108px);
-  }
-  @container (max-width: 500px) {
-    --banner-height: calc(36cqw + 141px);
-  }
-}
 #le-journal[data-view="people"] #le-cover {
   --cover-art: url("life-banners/people-ranking.png");
   background: radial-gradient(ellipse at 48% 60%, #fff8da, #fff1ea 55%, #fbe2dd);
@@ -384,12 +366,14 @@ body:has(#le-journal[hidden]) #web-save-text { display:none }
   background: radial-gradient(ellipse at 48% 60%, #fff8da, #fff1ea 55%, #fbe2dd);
   display: grid;
   overflow: hidden;
-  grid-template-columns: minmax(0, 1fr) 49.29cqw;
+  grid-template-columns: minmax(0, 1fr) var(--art-width);
   &::before, &::after {
     content: "";
     grid-area: 1 / 2;
-    justify-self: center;
-    width: min(100%, 49.29cqw);
+    place-self: center;
+    width: min(100%, var(--art-height) * 1.89);
+    height: auto;
+    aspect-ratio: 1727 / 911;
     position: static;
     background: var(--cover-art) center / contain no-repeat;
     filter: brightness(1.1) contrast(1.16);
@@ -407,21 +391,10 @@ body:has(#le-journal[hidden]) #web-save-text { display:none }
     -webkit-mask: var(--sync-mask) center / contain no-repeat;
     mask: var(--sync-mask) center / contain no-repeat;
   }
-  @container (max-width: 700px) {
-    grid-template-columns: 100%;
-    &::before, &::after { grid-area: 2 / 1; width: min(100%, 94cqw); }
-    &::after { transform: translate(1.5%, 4%) scale(1.13); }
-  }
 }
 #le-journal:is([data-view="people"], [data-view="areas"], [data-view="tagManager"], [data-view="sync"]) #le-cover {
   --cover-title: #193f39;
   --cover-edge: #e7e7e7;
-  &::before, &::after {
-    height: calc(var(--banner-height) - 16px);
-    @container (max-width: 700px) {
-      height: calc(var(--banner-height) - 132px);
-    }
-  }
   & #le-heading::before {
     content: "Settings";
     display: block;
@@ -433,41 +406,15 @@ body:has(#le-journal[hidden]) #web-save-text { display:none }
   }
 }
 
-/* Allow the date to use the full row above the artwork on small tablets. */
-@container (500px < width <= 700px) {
-  #le-journal:is([data-view="today"], [data-view="dashboard"], [data-view="reviews"]) #le-cover #le-heading .le-deck {
-    max-width: none;
-  }
-}
-
-/* Fit the illustrations around the live heading and month controls. */
-#le-journal:is([data-view="dashboard"], [data-view="reviews"], [data-view="timeline"]) #le-cover {
-  height: var(--banner-height);
-}
-#le-journal:is([data-view="dashboard"], [data-view="reviews"]) #le-cover::after {
-  height: 100%;
-  @container (max-width: 700px) {
-    height: auto;
-    flex: 1;
-  }
-}
-
-/* Crop the reader from Compass and align the open book over the compass. */
+/* Keep the reader and the open book on the same scale beside the month picker. */
 #le-journal[data-view="timeline"] #le-cover {
-  --scene: min(49cqw, 572px);
-  @container (700px < width < 900px) {
-    --scene: min(49cqw, 100cqw - 448px);
-  }
   display: grid;
-  grid-template-columns: 1fr var(--scene);
-  @container (min-width: 900px) {
-    grid-template-columns: auto 1fr;
-    &::before, &::after { justify-self: center; }
-  }
+  grid-template-columns: minmax(0, 1fr) var(--art-width);
   &::before, &::after {
     content: "";
     grid-area: 1 / 2;
-    width: var(--scene);
+    place-self: center;
+    width: min(100%, var(--art-height) * 2.2);
     height: auto;
     aspect-ratio: 11 / 5;
   }
@@ -479,30 +426,16 @@ body:has(#le-journal[hidden]) #web-save-text { display:none }
     z-index: 0;
     background: url("life-banners/journal-thought.svg?v=d7c80ffd58e1") center / contain no-repeat;
   }
-  @container (max-width: 700px) {
-    --scene: 88cqw;
-    grid-template-columns: var(--scene);
-    justify-content: center;
-    grid-template-rows: auto minmax(0, 1fr);
-    &::before, &::after {
-      grid-area: 2 / 1;
-      place-self: center;
-      width: auto;
-      height: min(100%, 40cqw);
-    }
-  }
 }
 
-/* The sunrise occupies the left third. Keep the actual date live. */
-#le-journal:is([data-view="today"], [data-view="dashboard"], [data-view="reviews"]) #le-cover #le-heading .le-deck {
-  font-size: 20px;
-  text-wrap: balance;
+/* The full date sits alongside the sunrise. */
+#le-journal[data-view="today"] #le-cover #le-heading .le-deck {
+  max-width: none;
 }
 
 /* Keep the stall beside the live date within the 710px Today column. */
 #le-journal[data-view="today"] #le-cover {
   --cover-title: #000000;
-  --banner-height: 160px;
   --today-width: min(100cqw, 720px);
   flex-direction: row;
   align-items: center;
@@ -516,7 +449,6 @@ body:has(#le-journal[hidden]) #web-save-text { display:none }
     linear-gradient(#c3e7f7, #fff6cf 68%);
   & .td-short-date { display: none; }
   & #le-heading h1 { --page-size: 34px; font-size: 34px; }
-  & #le-heading .le-deck { font-size: 16px; margin-top: 5px; }
 
   /* The original landscape has the sunrise at 36% and the crates at 38–98%. */
   &::after {
@@ -528,10 +460,8 @@ body:has(#le-journal[hidden]) #web-save-text { display:none }
     mask-image: linear-gradient(to right, transparent 31%, black 38% 98%, transparent);
   }
   @container (max-width: 700px) {
-    --banner-height: clamp(106px, 24cqw, 160px);
     padding: 5px 63cqw 5px 3.6cqw;
     & #le-heading h1 { --page-size: 25px; font-size: 25px; }
-    & #le-heading .le-deck { font-size: 13px; line-height: 1.3; }
     & .td-full-date { display: none; }
     & .td-short-date { display: inline; }
     &::after {
