@@ -2121,12 +2121,15 @@ body {
   font-family: var(--sans);
   font-size: var(--reading-size);
 }
+#le-journal .le-stats :is(strong, label, .le-picker) {
+  color: #EB650C;
+  font-weight: 500;
+}
 #le-journal .le-stats label {
   display: grid;
   gap: 4px;
   margin-bottom: 6px;
   text-align: center;
-  color: var(--body);
 }
 #le-journal .le-stats .le-picker {
   justify-content: center;
@@ -2134,7 +2137,6 @@ body {
   min-height: 44px;
   border: 1px solid var(--edge);
   border-radius: 10px;
-  color: var(--ink);
 }
 #le-journal .le-stats button {
   min-height: 46px;
@@ -2179,15 +2181,12 @@ body {
     border: 0;
     border-radius: 10px 10px 0 0;
     background: color-mix(in srgb, var(--pine) 10%, transparent);
-    font-weight: 400;
   }
   #le-journal .le-stats .le-picker:hover { background: color-mix(in srgb, var(--pine) 16%, transparent) }
-  #le-journal .le-stats > strong { color: var(--body) }
   #le-journal .le-stats .le-calendar-cell {
     display: grid;
     place-items: center;
     padding: 0;
-    color: var(--body);
   }
   #le-journal .le-stats button:is(.le-area-name, .le-calendar-cell) {
     color: var(--ink);
