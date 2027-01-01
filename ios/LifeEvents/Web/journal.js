@@ -3899,14 +3899,14 @@
         ['twelveWeekPlan','12-Week Plan','visionTarget'],
         ['weeklyScore','Weekly Plan','trend']]]
     ]:[
-      ['Foundation',[
+      [null,[
         ['lifeWeeks','Life in Weeks','weekDots'],
         ['vision','Life Vision','compass','statement'],
         ['values','My Core Values','heart','core'],['values','My Life Principles','star','rules'],
         ['drHome','Bucket List','bookmark']]]
     ]
     const steps=sections.map(([title,items])=>
-      '<section class="lc-plan-group"><h2 class="lc-plan-heading">'+title+'</h2>'+
+      '<section class="lc-plan-group">'+(title?'<h2 class="lc-plan-heading">'+title+'</h2>':'')+
       items.map(([key,label,icon,value])=>
         btn(key,I(icon,20)+'<span>'+esc(label)+'</span>'+I('right',17),'lc-tool',value)).join('')+'</section>').join('')
     return '<div class="le-length lc-directory">'+steps+'</div>'
