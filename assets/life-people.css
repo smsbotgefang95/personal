@@ -265,8 +265,22 @@ dialog.lp-browser {
   gap: 8px;
 }
 .lp-browser .lp-top { justify-content: space-between }
-.lp-browser .lp-top strong { color: var(--ink, light-dark(#202f2c,#ecf2f3)) }
-.lp-browser strong { font-size: 21px }
+/* The modal mounts under body, outside the journal's typography variables. */
+.lp-browser .lp-top strong,
+.lp-browser .lp-frequent > b {
+  color: var(--ink, light-dark(#202F2C,#ECF2F3));
+  font-weight: 600;
+}
+.lp-browser .lp-top strong {
+  font-family: var(--title, "Times New Roman", "Songti SC", "Life Song", serif);
+  font-size: var(--section-size, 20px);
+  line-height: 1.17;
+  letter-spacing: -0.024em;
+}
+.lp-browser input[type=search]::placeholder {
+  color: var(--sub, light-dark(#68746F,#A2B4BC));
+  opacity: 1;
+}
 .lp-browser input { flex: 1; font-size: 16px; cursor: text }
 .lp-browser .lp-filter { display: none }
 .lp-browser .lp-picked { flex-wrap: wrap; max-height: 15dvh; overflow: auto; font-size: 14px; color: var(--accent) }
