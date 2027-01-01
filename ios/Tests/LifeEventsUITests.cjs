@@ -10184,6 +10184,13 @@ for(const phone of [true,false])test('Move to Tomorrow from Today '+phone,async 
   const moves=()=>select('.td-intentions').querySelectorAll('[data-do="fwTomorrow"]')
   assert.equal(moves().length,1)
   await click('fwTomorrow',items[0].id)
+  assert.equal(select('.td-count').textContent,'1 of 2 complete')
+  assert.equal(select('.td-count').querySelectorAll('i.filled').length,1)
+  const movedRow=select('.td-rescheduled')
+  assert.equal(movedRow.querySelector('span').textContent,'Review')
+  assert.equal(movedRow.dataset.do,'fwOpen')
+  assert.equal(movedRow.dataset.value,'fwTrack:'+next)
+  assert.equal(movedRow.closest('.fw-slot').querySelector('.le-review-prompt'),null)
   assert.equal(data().focus['day:'+start].items[0].to,next)
   assert.equal(data().focus['day:'+start].items[1].status,'Completed')
   const [existing,moved]=data().focus['day:'+next].items

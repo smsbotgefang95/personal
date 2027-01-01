@@ -234,9 +234,9 @@ window.LifeFocus = function lifeFocus({
   const adjustment=priorNotes.includes(adjustmentPrompt+'\n')?priorNotes.split(adjustmentPrompt+'\n').at(-1).replace(/\s+/g,' ').trim():''
   function todayIntentions(){
     state.focusBase=draft?draft.base:store[key]||null
-    const active=(state.focusBase?.items||[]).filter(x=>x.status!=='Rescheduled')
-    const done=active.filter(x=>x.status==='Completed').length
-    const progress=date<=now&&active.length?`<span class="td-count">${done} of ${active.length} complete${active.map((_,i)=>'<i class="'+(i<done?'filled':'')+'"></i>').join('')}</span>`:''
+    const planned=(state.focusBase?.items||[])
+    const done=planned.filter(x=>x.status==='Completed').length
+    const progress=date<=now&&planned.length?`<span class="td-count">${done} of ${planned.length} complete${planned.map((_,i)=>'<i class="'+(i<done?'filled':'')+'"></i>').join('')}</span>`:''
     const title=date===tomorrow?'Tomorrow’s Intentions':date===now?'Today’s Intentions':esc(longdate(date))+' · Intentions'
     const arrow=(dir,icon)=>{
       const target=adjacentReview({start:date,end:date},dir)
@@ -300,6 +300,9 @@ window.LifeFocus = function lifeFocus({
       const name=isWeek?'Priority '+(i+1):inline?String(i+1):i?'Intention '+(i+1):
         date===now?'What matters most today?':'What matters most on '+longdate(date)+'?'
       const moves=isWeek?'':moveButtons(i)
+      if(inline&&x.status==='Rescheduled')return '<div class="fw-slot">'+moves+
+        btn('fwOpen','<span>'+esc(x.title)+'</span><small>Rescheduled to '+esc(x.to)+' →</small>',
+          'td-rescheduled','fwTrack:'+x.to)+'</div>'
       if(!isWeek&&x.status==='Rescheduled')return '<div class="fw-slot">'+moves+Journal.reviewPrompt(name,esc,titleIcon)+
         box(x.title,note('Rescheduled to '+x.to)+open('fwTrack','View new date',x.to))+'</div>'
       if(x.status==='Rescheduled') return box(x.title,note('Rescheduled to '+x.to)+open('fwTrack','View new date',x.to))
