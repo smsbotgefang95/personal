@@ -4177,6 +4177,8 @@ window.LifeFocus = function lifeFocus({
       if(el.type==='checkbox') el.checked=draft.carry.includes(el.value)
       else if(Object.hasOwn(draft.fields,el.name)) {
         const value=draft.fields[el.name]
+        // An empty inline edit cannot delete an existing intention. Keep its saved title.
+        if(inline&&/^title[0-2]$/.test(el.name)&&!String(value).trim()&&el.defaultValue)continue
         if(el.tagName==='SELECT'&&value&&![...el.options].some(o=>o.value===value))
           el.add(new Option('Earlier link · keep',value))
         el.value=value
@@ -4185,7 +4187,9 @@ window.LifeFocus = function lifeFocus({
     for(const el of form.querySelectorAll('select[name^=tacticLink]'))el.onchange()
     if(inline)bindGrips(form)
     if(inline&&draft){
-      if(failedIntentions.has(draft))saveFailed()
+      // Wait for the saved day to sync before retrying a restored draft.
+      if(!Journal.equal(draft.base,day||null))document.getElementById('fw-draft').textContent='Draft differs from the saved plan.'
+      else if(failedIntentions.has(draft))saveFailed()
       else scheduleIntentions(draftKey,draft)
     }
   }
@@ -4324,7 +4328,7 @@ window.LifeFocus = function lifeFocus({
       const x=before?.items[indices[i]]
       if(x||field('title'+i))slots.push(i)
       if(x?.to) {list.push(x);continue}
-      const title=field('title'+i)
+      const title=field('title'+i)||(inline&&x?.title)||''
       const links=isWeek?['goal','quarter','lesson','plan','area']:['goal','priority','plan']
       const info=Object.fromEntries(links.map(k=>[k,field(k+i)]))
       if(!isWeek){
@@ -4367,7 +4371,20 @@ window.LifeFocus = function lifeFocus({
     }
     if(prepare)return prepare(null)
     await clear()
-    if(inline)return render()
+    if(inline){
+      // Autosave rebuilds the rows. Keep any open date pickers attached to their task IDs.
+      const dates=new Map([...form.querySelectorAll('.td-correct[open]')].map(panel=>[
+        panel.querySelector('[data-do=fwCorrect]').dataset.value,panel.querySelector('input').value
+      ]))
+      render()
+      for(const button of formEl()?.querySelectorAll('[data-do=fwCorrect]')||[]){
+        if(!dates.has(button.dataset.value))continue
+        const panel=button.closest('.td-correct')
+        panel.open=true
+        panel.querySelector('input').value=dates.get(button.dataset.value)
+      }
+      return
+    }
     if(isWeek||fromToday) undo()
     else change('fwTrack',date)
     render()
@@ -15213,7 +15230,7 @@ window.CompassFlow = (() => {
         ['year','Yearly Review','clock']]],
     ]:state.view==='dashboard'?[
       [null,[
-        ['yearCalendar','Calendar','calendar'],
+        ['yearCalendar','Calendar View','calendar'],
         ['twelveWeekPlan','12-Week Plan','visionTarget'],
         ['weeklyScore','Weekly Plan','trend']]]
     ]:[
