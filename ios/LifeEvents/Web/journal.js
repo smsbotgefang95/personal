@@ -4889,11 +4889,8 @@ ${esc(earlier)}</textarea></label>
             iconBtn('sync', 'sync', navs.sync, '', 20, 'le-icon', v === 'sync' ? 'aria-current="page"' : '') +
             iconBtn('compose','plus','New entry','',22,'le-add','title="New entry"') +
             iconBtn('search', 'search', 'Search journal', '', 22)
-    if (v === 'lifeWeeks') {
-      const action = weekData()?.birth
-        ? btn('datedEvent', '+ Add Event', 'le-go')
-        : btn('weekEdit', 'Set birthday', 'le-go', 'birth')
-      $('.le-tools').insertAdjacentHTML('beforeend', action)
+    if (v === 'lifeWeeks' && !weekData()?.birth) {
+      $('.le-tools').insertAdjacentHTML('beforeend', btn('weekEdit', 'Set birthday', 'le-go', 'birth'))
     }
   }
   function change(view, ref = '', tab = state.tab, {confirmDelete = false, reveal = false} = {}) {
@@ -5416,9 +5413,10 @@ ${esc(earlier)}</textarea></label>
     const labels=Object.keys(events).map(k=>btn('weekEdit',esc(events[k].replaceAll('\n',' · ')),Number(k)<45*52?'lw-label lw-early':'lw-label',k)).join('')
     const list=rows.sort((a,b)=>a.n-b.n).map(row=>row.html).join('')
     return '<section class="lw" data-mode="all">'+
-      '<div class="lw-modes" role="group" aria-label="Chart scale">'+
+      '<div class="lw-controls"><div class="lw-modes" role="group" aria-label="Chart scale">'+
       btn('weekScale','Entire Life','','all','aria-pressed="true"')+
       btn('weekScale','Zoom to edit','','edit','aria-pressed="false"')+'</div>'+
+      (birth ? btn('datedEvent', '+ Add Event', 'le-go') : '')+'</div>'+
       '<div class="lw-options">'+link('weekEdit',birth?'Birthday · '+birth:'Set birthday for dates','birth')+
       (current>=0?link('weekEdit','This week · '+ageText,current):'')+'</div>'+
       '<div class="lw-scroll"><div class="lw-chart"><div class="lw-grid">'+grid+'</div></div>'+
