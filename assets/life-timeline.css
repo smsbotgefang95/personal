@@ -5621,7 +5621,11 @@ body {
 #le-journal .la-row label:last-child span {font-size:11px}
 #le-journal .la-row input:focus-visible+span {outline:2px solid var(--body)}
 #le-journal .la-row input:hover+span {background:var(--tint)}
-#le-journal .la-row input:checked+span,#le-journal .la-review:has(.la-board) .le-go {background:#EB650C;color:white;font-weight:700}
+#le-journal .la-row input:checked+span {background:#ffcf28;color:white;font-weight:700}
+#le-journal .la-row input:is([value="1"],[value="2"],[value="3"]):checked+span {background:#c92d36;color:white}
+#le-journal .la-row input:is([value="8"],[value="9"],[value="10"]):checked+span {background:#187844;color:white}
+#le-journal .la-row input[value="na"]:checked+span {background:#626870;color:white}
+#le-journal .la-review:has(.la-board) .le-go {background:#EB650C;color:white;font-weight:700}
 #le-journal .la-side {margin:6px 0 12px}
 #le-journal .la-tabs {padding:4px;margin-bottom:12px}
 #le-journal .la-tabs button {flex:1;color:var(--body)}
