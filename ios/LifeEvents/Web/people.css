@@ -760,7 +760,11 @@ dialog.lp-browser .lp-groups button:is(:hover,:focus-visible),
   font-family:inherit;
 }
 
-.lp-browser h2 { font-family:"Times New Roman", "Songti SC", "Life Song", serif }
+dialog.lp-browser .lp-groups h2 {
+  font:600 var(--section-size,20px)/1.17 var(--title,"Times New Roman","Songti SC","Life Song",serif);
+  letter-spacing:-.45px;
+  overflow-wrap:anywhere;
+}
 
 #le-journal .people-toolbar > .le-link { margin:0; overflow-wrap:anywhere }
 #le-journal .people-toolbar .lm-tools { margin-inline-start:auto }
