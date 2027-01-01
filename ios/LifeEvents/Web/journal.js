@@ -4891,6 +4891,12 @@ ${esc(earlier)}</textarea></label>
             iconBtn('sync', 'sync', navs.sync, '', 20, 'le-icon', v === 'sync' ? 'aria-current="page"' : '') +
             iconBtn('compose','plus','New entry','',22,'le-add','title="New entry"') +
             iconBtn('search', 'search', 'Search journal', '', 22)
+    if (v === 'lifeWeeks') {
+      const action = weekData()?.birth
+        ? btn('datedEvent', '+ Add Event', 'le-go')
+        : btn('weekEdit', 'Set birthday', 'le-go', 'birth')
+      $('.le-tools').insertAdjacentHTML('beforeend', action)
+    }
   }
   function change(view, ref = '', tab = state.tab, {confirmDelete = false, reveal = false} = {}) {
     delete state.joyReport
@@ -5419,7 +5425,7 @@ ${esc(earlier)}</textarea></label>
       (current>=0?link('weekEdit','This week · '+ageText,current):'')+'</div>'+
       '<div class="lw-scroll"><div class="lw-chart"><div class="lw-grid">'+grid+'</div></div>'+
       (labels?'<svg class="lw-lines" aria-hidden="true"></svg>'+labels:'')+'</div></div>'+
-      '<div class="lw-options"><h2>Important events</h2>'+link(birth?'datedEvent':'weekEdit',birth?'+ Add Event':'Set birthday to add events',birth?'':'birth')+'</div>'+(list||'<p>Events you add will appear here in order.</p>')+'</section>'
+      '<div class="lw-options"><h2>Important events</h2></div>'+(list||'<p>Events you add will appear here in order.</p>')+'</section>'
   }
   function weekScale(mode,center=true){
     const root=$('.lw'), scroll=root.querySelector('.lw-scroll')
