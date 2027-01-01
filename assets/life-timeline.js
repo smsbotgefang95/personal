@@ -7204,10 +7204,12 @@ function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEn
         `data-tm-tint="${esc(tagAreas.get(popular[index]))}" aria-label="${esc(name)}, ${count} direct ${count === 1 ? 'use' : 'uses'}"`)).join('')}</div>
     </details>` : ''
     return `<div class="tm-browse">
-      <div class="le-row">${toolbar}${btn('tmStart','Filter tags','le-ghost')}</div>
       <div class="lp-browser">
-        <div class="lp-tools"><select id="tm-jump" aria-label="Life Area">${choices.map(a=>'<option value="'+esc(a)+'" '+(browseArea===a?'selected':'')+'>'+plainTitle(a)+'</option>').join('')}</select>
+        <div class="tm-toolbar">
+            <div class="le-row">${toolbar}${btn('tmStart','Filter tags','le-ghost')}</div>
+          <div class="lp-tools"><select id="tm-jump" aria-label="Life Area">${choices.map(a=>'<option value="'+esc(a)+'" '+(browseArea===a?'selected':'')+'>'+plainTitle(a)+'</option>').join('')}</select>
         <input id="tm-query" type="search" aria-label="Search tags" placeholder="Search tags" value="${esc(query)}"></div>
+        </div>
         ${mostUsed}
         <div class="lp-body"><div class="tm-areas" role="navigation" aria-label="Life Areas">${choices.map(a=>btn('tmArea',plainTitle(a),'',a,art(a)+' aria-pressed="'+(a===browseArea)+'"')).join('')}</div>
         <div class="lp-groups">${order.map(a=>`<section data-section="${esc(a)}"><h2 ${art(a)}>${plainTitle(a)}</h2>${branch(sections.get(a))}</section>`).join('')}
@@ -12054,13 +12056,16 @@ window.CompassFlow = (() => {
           'lm-notice',
         )
       : ''
-    return `<div class="le-split le-headrow"><h2>All people</h2><div class="lm-tools">${btn('rcNew', I('plus', 15) + 'Add Person', 'le-go', 'circle')}${btn('merge', I('merge', 15) + 'Merge people', 'le-ghost')}${btn('rcOptions','Relationship options','le-ghost')}</div></div>${suggestion}
-      ${relationships().draftLinks()}
+    return `${suggestion}
+      <div class="people-toolbar">
       <div class="le-field people-filters"><input type="search" id="le-people-filter" autocomplete="off" aria-label="Search names or relationships"
-        placeholder="Search names or relationships" aria-controls="le-directory" value="${esc(state.peopleFilter || '')}">
+        placeholder="Search" aria-controls="le-directory" value="${esc(state.peopleFilter || '')}">
         ${pick('people-group', ['', ...groups], selected, 'Filter by relationship', groupName)}
         ${pick('people-sort', Object.keys(sortLabels), state.peopleSort || 'name', 'Sort people', key=>sortLabels[key])}
         ${btn('peopleFavorites',I('heart',16)+'Favorites','people-favorites','','aria-pressed="'+!!state.favoritesOnly+'"')}</div>
+      ${relationships().draftLinks()}
+      <div class="lm-tools">${btn('rcNew', I('plus', 15) + 'Add Person', 'le-go', 'circle')}${btn('merge', I('merge', 15) + 'Merge people', 'le-ghost')}${btn('rcOptions','Relationship options','le-ghost')}</div>
+      </div>
       <div class="people-layout">
         <div role="navigation" class="people-groups" aria-label="Relationships">
           ${['',...groups].map(group => btn('peopleGroup',
