@@ -343,6 +343,11 @@ window.JournalPeople = (() => {
             sections.set(area,section)
             const heading = element(section,'h2',title)
             if (area) paintFilter?.(heading,area)
+            const color = heading.style.getPropertyValue('--area')
+            if (!inline && color) {
+              section.dataset.section = area
+              section.style.setProperty('--tag-area',color)
+            }
           }
           const parent = parentPaths.has(JSON.stringify(path.map(key)))
           const lineage = path.slice(0,-1)
@@ -367,7 +372,13 @@ window.JournalPeople = (() => {
             if (!ancestor && lineage.length) element(button,'small',lineage.join(' › '))
           }
           button.title = path.join(' › ')
-          if (own && own !== area) element(button,'small',own)
+          if (own && own !== area) {
+            if (inline) element(button,'small',own)
+            else {
+              button.title += ' · ' + own
+              button.setAttribute('aria-description',own)
+            }
+          }
           buttons.set(button,id)
           button.onclick = () => toggle(id)
         }
