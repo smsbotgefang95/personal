@@ -2054,6 +2054,9 @@ body {
 #le-journal .le-recent > div { min-width: 0; }
 
 #le-journal .review-goals { display:grid; gap:10px; margin:16px 0 24px }
+#le-journal .fw-page > .le-period-nav + .review-goals { margin-top:calc(10px - var(--space-section)) }
+#le-journal .le-guide > .le-period-nav + .review-goals,
+#le-journal .le-review > .review-goals:first-child { margin-top:10px }
 #le-journal .fw-page > .review-goals:has(+ .lc-box) { margin-bottom:calc(10px - var(--space-section)) }
 #le-journal .fw-page > .review-goals:has(+ #fw-form),
 #le-journal .ws-page > .review-goals:has(+ .wr-fields) { margin-bottom:0 }
