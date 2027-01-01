@@ -491,8 +491,8 @@ function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEn
       <div class="le-row">${btn('tmAssign',group.mode==='tmDeleteMode'?'Preview deletion':'Preview changes','le-go','',canPreview()?'':'disabled')}</div>`}</div>`
     return wrap(`
       ${group ? '' : undo}
-      <label>Filter by Life Area<select id="tm-area-filter">
-        <option value="*">All Life Areas</option><option value="" ${filterArea===''?'selected':''}>Unassigned</option>${options(filterArea)}</select></label>
+      <label>Filter by Life Area<span class="tm-area-control"><select id="tm-area-filter">
+        <option value="*">All Life Areas</option><option value="" ${filterArea===''?'selected':''}>Unassigned</option>${options(filterArea)}</select></span></label>
       <label>Filter by parent tag<select id="tm-parent-filter">
         ${filterOptions}</select></label>
       <label>Filter by usage<select id="tm-usage">

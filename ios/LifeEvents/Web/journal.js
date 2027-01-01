@@ -6914,6 +6914,7 @@ ${esc(earlier)}</textarea></label>
   function paintAreaSelect(el) {
     const area = el.closest('.cp-view') ? LifeAssessment.areas.find(a=>a.id===el.value)?.journal : el.value
     const paint = areaArt.get(area)
+    el = el.closest(".tm-area-control") || el
     if (paint) el.style.setProperty('--area-accent',paint[0])
     else el.style.removeProperty('--area-accent')
     el.classList.toggle('le-area-select',!!paint)

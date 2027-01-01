@@ -4923,6 +4923,12 @@ body {
 #le-journal .pg-fold summary[data-area-accent] { color:var(--body) }
 #le-journal .le-track[data-area-accent] span { background:var(--area-accent) }
 #le-journal select[data-area-accent], #le-journal select.le-area-select { border-inline-start:4px solid var(--area-accent) }
+/* A border on the native select collapses its padding in WebKit. */
+#le-journal .tm-area-control { display:block; position:relative }
+#le-journal .tm-area-control.le-area-select::before {
+  content:""; position:absolute; inset:2px auto 2px 1px; width:4px;
+  background:var(--area-accent); border-radius:4px; pointer-events:none;
+}
 #le-journal .fw-time { width:100% }
 #le-journal .fw-time[data-area-accent] { appearance:none; background:var(--edge); border:0; border-radius:8px; overflow:hidden }
 #le-journal .fw-time[data-area-accent]::-webkit-meter-bar { background:var(--edge); border:0 }
