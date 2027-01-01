@@ -4929,8 +4929,6 @@ body {
   & .tg-months > div + div { border-left:1px solid var(--edge) }
   & .tg-months b { font-weight:600; overflow-wrap:anywhere }
   & .tg-months em { font-style:normal; white-space:nowrap }
-  & .tg-months span:not(:empty) { display:flex; justify-content:center; gap:4px; margin:7px 8px 0 }
-  & .tg-months i { background:var(--orange); width:18px; height:3px; border-radius:5px }
   & .tg-head { color:var(--ink) }
   & .tg-head > div:first-child { padding-inline:var(--goal-inset) 12px; white-space:pre-wrap }
   & .tg-head :is(b,strong) { font:inherit; overflow-wrap:anywhere }

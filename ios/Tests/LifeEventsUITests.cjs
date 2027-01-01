@@ -10881,7 +10881,7 @@ for(const phone of [true,false]) test('business timeline shares scheduled weeks 
   assert.equal(select('.tg-months').nextElementSibling,select('.tg-card'))
   assert.equal(select('.tg-head .tg-weeks').children.length,12)
   assert.equal(select('.tg-months em').textContent,'1 deal')
-  assert.equal(select('.tg-months').querySelectorAll('i').length,6)
+  assert.equal(select('.tg-months').querySelectorAll('i').length,0)
   assert.equal(select('.tg-grid').querySelectorAll('.tg-slot').length,2)
   assert.equal(select('.tg-name').textContent,'1Example <task>')
   await click('twView','g:List')
