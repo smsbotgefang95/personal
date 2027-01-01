@@ -320,14 +320,14 @@ window.LifeFocus = function lifeFocus({
           'fw-complete',order[i],'role="checkbox" aria-checked="'+(x.status==='Completed')+'" aria-label="Complete '+esc(x.title||name)+'"'):''}
         ${canMoveTomorrow(x)&&!draft?'<div class="td-tomorrow">'+btn('fwTomorrow','Move to Tomorrow','td-next',x.id,
           'aria-label="Move to Tomorrow: '+esc(x.title)+'"')+
-          (x.status==='Unfinished'?`<details class="td-correct"><summary>Change date</summary>
-            <div>Remove from today’s count and plan for
+          (x.status==='Unfinished'?`<details class="td-correct"><summary>${I('calendar',15)}Change date</summary>
+            <div><span>Remove from today’s count and plan for</span>
               <input type="date" id="td-date-${order[i]}" aria-label="New date for ${esc(x.title)}" min="${tomorrow}" max="9999-12-24">
               ${btn('fwCorrect','Save date','le-link',x.id)}
             </div></details>`:'')+'</div>':''}
         ${hiddenLinks}
         ${x.id?trace(x):''}
-        ${x.from?note('Moved from '+x.from):''}${x.fromPriority?note('Carried forward from last week'):''}</div>`
+        ${x.from?(inline?`<small class="td-origin">Moved from <time datetime="${esc(x.from)}">${esc(x.from)}</time></small>`:note('Moved from '+x.from)):''}${x.fromPriority?note('Carried forward from last week'):''}</div>`
     })
     const slots=fields.join('')+(isWeek?'':'<input type="hidden" name="slotOrder" value="'+order+'">')
     // Keep legacy answers in the form so draft restoration and saves retain them.
