@@ -3885,7 +3885,7 @@
         ['year','Yearly Review','clock']]],
     ]:state.view==='dashboard'?[
       [null,[
-        ['yearCalendar','Calendar','calendar'],
+        ['yearCalendar','Calendar View','calendar'],
         ['twelveWeekPlan','12-Week Plan','visionTarget'],
         ['weeklyScore','Weekly Plan','trend']]]
     ]:[
