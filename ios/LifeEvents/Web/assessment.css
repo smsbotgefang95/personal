@@ -427,6 +427,5 @@
 .la-review .la-overview .la-score:nth-child(n+4) strong {color:light-dark(#926000,#efc367) !important}
 .la-review .la-overview .la-score:nth-child(n+8) strong {color:light-dark(#24765c,#73c4a4) !important}
 
-/* Results show ten numeric scores. N/A belongs to the selected area's editor. */
+/* Results show ten numeric scores. */
 #le-journal .la-list .la-row [role=radiogroup] {grid-template-columns:repeat(10,minmax(0,1fr))}
-#le-journal .la-editor .la-not-applicable {display:flex;align-items:center;gap:8px;min-height:44px}

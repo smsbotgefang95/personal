@@ -161,7 +161,7 @@ test('Full results follow applicable areas, drop hidden scores and never bypass 
   for (const [,row] of groups) {
     assert.deepEqual([...row.matchAll(/value="([^"]+)"/g)].map(m=>m[1]),Array.from({length:10},(_,i)=>String(i+1)))
   }
-  assert.match(results,/class="la-not-applicable".*value="na"/)
+  assert.doesNotMatch(results,/name="scores:[^"]+" value="na"|N\/A · Not applicable/)
   assert.doesNotMatch(results,/name="scores:financial" value="[^"]+" checked/)
   assert.equal(draft.scores.financial,null)
   assert.doesNotMatch(results,/Hidden note|Financial ·/)
