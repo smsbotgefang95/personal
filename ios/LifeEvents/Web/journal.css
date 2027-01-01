@@ -4480,11 +4480,13 @@ body {
 }
 #le-journal .td-tomorrow .td-next, #le-journal .td-correct summary {
   display:inline-flex; align-items:center; gap:5px; min-height:38px; margin:0;
-  cursor:pointer; background:none; color:inherit; font:inherit; font-size:13px; font-weight:500;
+  cursor:pointer; background:none; color:inherit; font:inherit;
   list-style:none; padding:0; border:0; white-space:nowrap;
 }
+#le-journal .td-slots .td-tomorrow :is(.td-next, .td-correct summary) {
+  font-size:13px !important; font-weight:400 !important;
+}
 #le-journal .td-tomorrow .td-next { color:var(--sub) }
-#le-journal .td-slots .td-correct summary { font-weight:400 !important }
 #le-journal .td-correct summary::-webkit-details-marker { display:none }
 #le-journal .td-next:hover, #le-journal .td-correct summary:hover { text-decoration:underline }
 #le-journal .td-slots .fw-slot .td-tomorrow:has(details[open]) {
