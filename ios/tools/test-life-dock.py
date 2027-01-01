@@ -15,6 +15,20 @@ pin = {'tile-data': {'bundle-identifier': installer['BUNDLE'],
 
 
 class DockTests(unittest.TestCase):
+    def test_full_coverage_follows_actual_relaunch(self):
+        check = installer['coverage']
+        check([i/2 for i in range(41)], [0, 1, 3, 18], 20, 15)
+        with self.assertRaisesRegex(RuntimeError, 'Insufficient'):
+            check([i/2 for i in range(35)], [0, 1, 3, 7], 7.42, 5)
+        with self.assertRaisesRegex(RuntimeError, 'Insufficient'):
+            check([i/2 for i in range(35)], [0, 1, 3, 17], 18, 13)
+
+    def test_capture_must_cover_both_streams(self):
+        for stamps,frames in [([0,1,2,5,6,7],[0,1]), ([0,1,2],[]),
+                              ([0,1,2,3,4,5,6,7],[3,4,5])]:
+            with self.subTest(stamps=stamps,frames=frames), self.assertRaises(RuntimeError):
+                installer['coverage'](stamps,frames,8,2)
+
     def test_pin(self):
         self.assertIsNone(pins([{}]))
         self.assertEqual(pins([{}, pin, {}]), 1)

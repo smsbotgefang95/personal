@@ -10,6 +10,8 @@ import sys
 import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+from threading import Event
 from pathlib import Path
 
 sys.dont_write_bytecode = True
@@ -146,9 +148,9 @@ def detect_region(folder):
         strip.unlink(missing_ok=True)
 
 
-def samples(region, folder, start):
+def samples(region, folder, start, stop):
     stamps = []
-    while time.monotonic() - start < 17:
+    while not stop.is_set() and time.monotonic() - start < 70:
         path = folder / f'still-{len(stamps):04}.png'
         shot(region, path)
         stamps.append(time.monotonic() - start)
@@ -156,44 +158,82 @@ def samples(region, folder, start):
     return stamps
 
 
+@contextmanager
+def recording(folder, region):
+    with sp.Popen(['swift', TOOLS / 'DockCapture.swift', region], cwd=folder) as video:
+        try:
+            deadline = time.monotonic() + 20
+            while not (folder / 'recording.started').exists():
+                require(video.poll() is None and time.monotonic() < deadline,
+                        'Dock video did not start. Check Screen Recording permission.')
+                time.sleep(.05)
+            yield video
+        finally:
+            (folder / 'recording.stop').touch()
+            try:
+                result = video.wait(timeout=15)
+            except sp.TimeoutExpired:
+                video.kill()
+                raise
+        require(result == 0 and (folder / 'recording.finished').is_file(),
+                'Dock recorder did not finish cleanly')
+
+
+def coverage(stamps, frames, duration, reopened):
+    require(len(stamps) >= 3 and len(frames) > 0, 'Missing Dock evidence')
+    points = sorted(stamps + frames)
+    gap = max(b - a for a, b in zip(points, points[1:]))
+    print(f'Video {duration:.2f}s, relaunch at {reopened:.2f}s, last still '
+          f'{stamps[-1]:.2f}s, largest combined sample gap {gap:.2f}s')
+    require(stamps[0] < 2 and frames[0] < 2 and gap < 1.5
+            and min(duration, stamps[-1]) >= reopened + 5, 'Insufficient recording coverage')
+
+
 def capture(folder, region, staged, original):
     shot(region, folder / 'before.png')
     require(visible(Image.open(folder / 'before.png')), 'Pink Bow not visible before quit')
-    start = time.monotonic()
-    with sp.Popen(['screencapture', '-x', '-v', '-V', '18', '-R' + region, 'dock.mov'],
-                  cwd=folder) as video, ThreadPoolExecutor(max_workers=1) as pool:
-        stills = pool.submit(samples, region, folder, start)
-        time.sleep(3)
-        require(video.poll() is None and not stills.done() and (folder / 'still-0000.png').exists(),
-                'Capture failed to start')
-        if staged:
-            require(running() and identity(APP) == original, 'Installation changed before quit')
-            run('osascript', '-e', f'tell application id "{BUNDLE}" to quit', timeout=10)
-            for _ in range(40):
-                if not running():
-                    break
-                time.sleep(.1)
-            require(not running(), 'Quit cancelled or timed out')
-            try:
-                time.sleep(.7)
-                require(identity(APP) == original and not running(), 'Concurrent installation')
-                exchange(staged)
-                run(LS, '-f', APP)
-            finally:
-                run('open', APP)
-        reopened = time.monotonic() - start
+    stop = Event()
+    with recording(folder, region) as video, ThreadPoolExecutor(max_workers=1) as pool:
+        start = time.monotonic()
+        stills = pool.submit(samples, region, folder, start, stop)
+        try:
+            time.sleep(2)
+            require(video.poll() is None and not stills.done() and (folder / 'still-0000.png').exists(),
+                    'Capture failed to start')
+            with Image.open(folder / 'still-0000.png') as first:
+                require(visible(first), 'Dock not visible during capture')
+            if staged:
+                require(running() and identity(APP) == original, 'Installation changed before quit')
+                require(video.poll() is None and not stills.done(), 'Recorder stopped before quit')
+                run('osascript', '-e', f'tell application id "{BUNDLE}" to quit', timeout=10)
+                for _ in range(40):
+                    if not running():
+                        break
+                    time.sleep(.1)
+                require(not running(), 'Quit cancelled or timed out')
+                try:
+                    time.sleep(.7)
+                    require(identity(APP) == original and not running(), 'Concurrent installation')
+                    exchange(staged)
+                    run(LS, '-f', APP)
+                finally:
+                    run('open', APP)
+                for _ in range(100):
+                    if running():
+                        break
+                    time.sleep(.1)
+                require(running(), 'Life Compass did not relaunch')
+            reopened = time.monotonic() - start
+            # Keep both streams active beyond five seconds from actual process startup.
+            time.sleep(6.5)
+            require(video.poll() is None and not stills.done(), 'Dock capture stopped early')
+        finally:
+            stop.set()
         stamps = stills.result()
-        require(video.wait(timeout=10) == 0, 'Dock recorder failed')
     shot(region, folder / 'after.png')
     frames = []
     duration = review(folder, sorted(folder.glob('still-*.png')), frames)
-    # macOS emits variable-rate video. Stills cover idle stretches, and video
-    # covers a slow supplemental screenshot while the Dock is animating.
-    points = sorted(stamps + frames)
-    gap = max(b - a for a, b in zip(points, points[1:]))
-    print(f'Video {duration:.2f}s, largest combined sample gap {gap:.2f}s')
-    require(stamps[0] < 2 and len(stamps) >= 3 and gap < 1.5
-            and min(duration, stamps[-1]) >= reopened + 5, 'Insufficient recording coverage')
+    coverage(stamps, frames, duration, reopened)
     require(running() and visible(Image.open(folder / 'after.png')), 'Final Dock check failed')
 
 
@@ -217,6 +257,8 @@ def main():
         args.install = args.install.resolve()
     os.chdir(ROOT)
     os.umask(0o077)
+    require(int(run('sw_vers', '-productVersion').split('.')[0]) >= 15,
+            'Dock recording requires macOS 15 or later')
     require(running(), 'Open the installed Life Compass before updating')
     original = identity(APP)
     folder = Path(tempfile.mkdtemp(prefix='life-dock-'))

@@ -4,7 +4,7 @@ Build the signed Release product from a clean checkout of GitHub main. Follow th
 device/version, icon and publication checks in AGENTS.md. The Mac installer only
 updates an existing installation. Website and iPhone releases remain separate.
 
-Use macOS with Xcode, Python 3.9+ with Pillow, the shared Codex queue and Screen
+Use macOS 15 or later with Xcode, Python 3.9+ with Pillow, the shared Codex queue and Screen
 Recording permission. Open Life Compass and keep the Dock visible. The verifier tracks movement and magnification. Keep the icon unobstructed when possible.
 Avoid hiding the Dock or switching displays mid-update. Run from the repository root outside a build job.
 
@@ -22,6 +22,13 @@ For another layout use `--region x,y,width,height` in
 screen points around the tile with room on both sides for movement and above for bounce. Keep only
 one Life Compass icon in this region. A missing or ambiguous pin blocks automatic
 replacement. Never create a pin for an unpinned app.
+
+DockCapture.swift records a cropped ScreenCaptureKit movie without audio. The
+installer waits for recorder startup and a matching supplemental screenshot
+before quitting. Capture continues for 6.5 seconds after the app process is
+observed running again. The movie and separate screenshots must each cover
+at least five seconds after relaunch. Keep the screen unlocked. A recorder
+failure or missing frame still blocks successful verification.
 
 The installer prints a private temporary directory for the preference backup, video,
 screenshots and first mismatch, and a separate exchange path for the rollback copy.
