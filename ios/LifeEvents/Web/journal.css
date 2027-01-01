@@ -2171,9 +2171,10 @@ body {
     display: flex;
     margin: 0;
     gap: 0;
-    font-size: 0;
   }
+  #le-journal .le-stats .le-year-label { display: none }
   #le-journal .le-stats .le-picker {
+    white-space: nowrap;
     width: 100%;
     border: 0;
     border-radius: 10px 10px 0 0;

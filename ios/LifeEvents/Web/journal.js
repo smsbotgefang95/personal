@@ -873,7 +873,7 @@
       <div class="le-stats"><strong>Life area</strong>
         ${choices.map(m => `<strong class="le-calendar-cell">${names[Number(m)-1].slice(0,3)}</strong>`).join('')}
         <label class="le-single-month">Month<span class="le-picker"><span>${names[Number(month) - 1]}</span>${I('down', 14)}${pick('areaMonth', choices, month, 'Month', m => names[Number(m) - 1], true)}</span></label>
-        <label>Year<span class="le-picker"><span>${esc(state.year)}</span>${I('down', 14)}${pick('year', years(), state.year, 'Year', undefined, true)}</span></label>
+        <label><span class="le-year-label">Year</span><span class="le-picker"><span>${esc(state.year)}</span>${I('down', 14)}${pick('year', years(), state.year, 'Year', undefined, true)}</span></label>
       ${rows.map(([i, name]) => {
         const list = allByYear().filter(x => x.tags.includes(i))
         const counts = new Map()
