@@ -3480,8 +3480,10 @@
     return stories.filter(x=>!meta.has(x.id)&&(x.journal||x.next)).map(x=>[x.id,displayDate(x)+' · '+x.title])
   }
   function reminderOrder(rows,now,all) {
+    const rank=r=>r.list==='Work'?0:r.list==='Life'?1:2
     return rows.filter(r=>all||(r.due&&r.due<=now)).sort((a,b)=>
-      (a.due||'9999').localeCompare(b.due||'9999')||a.title.localeCompare(b.title))
+      (a.due||'9999').localeCompare(b.due||'9999')||
+      rank(a)-rank(b)||a.title.localeCompare(b.title))
   }
   let reminderRequest=0
   async function refreshReminders(connect=false) {
