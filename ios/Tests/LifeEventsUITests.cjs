@@ -9098,7 +9098,7 @@ for (const phone of [false, true]) test('Timeline hashtag search saves the origi
 
 for (const phone of [false,true]) test('Timeline single click renames only the title phone='+phone, async t => {
   const {remote,click,select,data} = await journalScreen(t,phone)
-  await remote(d => d.events.push({id:'sample',entryType:'journal',entryTime:'14:47',entryTags:'Walk',title:'Example',notes:'Note',date:'2024-04-11',area:'Health'}))
+  await remote(d => d.events.push({id:'sample',entryType:'journal',entryTime:'14:47',entryTags:'Walk',title:'每日回顾 · December 31, 2026',notes:'Note',date:'2024-04-11',area:'Health'}))
   await click('timeline')
   const w = select('main').ownerDocument.defaultView
   w.lifeMacPicker = !phone
@@ -9109,7 +9109,9 @@ for (const phone of [false,true]) test('Timeline single click renames only the t
     hit(1)
     assert.equal(w.document.activeElement.getAttribute("aria-label"),"Rename entry title")
     const field = select('[aria-label="Rename entry title"]')
-    assert.equal(field.value,'Example')
+    assert.equal(field.tagName,'TEXTAREA')
+    assert.equal(field.selectionStart,0)
+    assert.equal(field.value,'每日回顾 · December 31, 2026')
     assert.equal(select('#le-editor'),null)
     field.value = '中文 New'
     if (phone) {
@@ -9117,7 +9119,7 @@ for (const phone of [false,true]) test('Timeline single click renames only the t
       select('.le-title-rename button:'+(key==='Escape'?'first-of-type':'last-of-type')).click()
     } else field.dispatchEvent(new w.KeyboardEvent('keydown',{key,bubbles:true}))
     await new Promise(resolve=>setTimeout(resolve,60))
-    const expected = key==='Escape' ? 'Example' : '中文 New'
+    const expected = key==='Escape' ? '每日回顾 · December 31, 2026' : '中文 New'
     assert.equal(title().textContent,expected)
     assert.deepEqual(copy(data().events.find(x=>x.id==='sample')),{...before,title:expected})
   }

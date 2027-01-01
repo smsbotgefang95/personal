@@ -8034,7 +8034,9 @@ ${esc(earlier)}</textarea></label>
   })
   let renameField
   function renameInPlace(button, item) {
-    const input = document.createElement('input')
+    const input = document.createElement('textarea')
+    input.rows = 1
+    input.className = 'le-rename-text'
     renameField = input
     input.setAttribute('aria-label', 'Rename entry title')
     input.value = item.raw.title || ''
@@ -8055,6 +8057,12 @@ ${esc(earlier)}</textarea></label>
       }
     }
     button.replaceWith(field)
+    function fitTitle() {
+      input.style.height = 'auto'
+      input.style.height = (input.scrollHeight + input.offsetHeight - input.clientHeight) + 'px'
+    }
+    fitTitle()
+    input.addEventListener('input', fitTitle)
     input.focus()
     input.select()
     function close() {
@@ -8076,7 +8084,7 @@ ${esc(earlier)}</textarea></label>
     }
     async function commit() {
       if (saving) return
-      const title = input.value.trim()
+      const title = input.value.replace(/[\r\n]+/g, ' ').trim()
       if (title === item.raw.title) return close()
       if (!title) return notify('Enter a title to save.')
       const offset = scroller.scrollTop

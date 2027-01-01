@@ -3997,14 +3997,24 @@ body {
 }
 
 #le-journal .le-story-heading .le-open { touch-action: manipulation; }
-#le-journal .le-story-heading h3:has(.le-title-rename) { flex: 1; }
+#le-journal .le-story-heading h3:has(.le-rename-text) { flex: 1; }
 #le-journal .le-title-rename {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 4px;
 }
-#le-journal .le-title-rename input { min-width: 0; flex: 0 0 100%; }
+#le-journal .le-rename-text {
+  display: block;
+  min-width: 0;
+  flex: 0 0 100%;
+  resize: none;
+  overflow-wrap: anywhere;
+  padding: 5px 8px;
+  border: 1px solid #8888;
+  border-radius: 6px;
+  background: transparent;
+}
 #le-journal .le-title-rename button { min-height: 44px; font-size: 16px; }
 
 #le-journal .le-tools [data-do=areas][aria-current=page] { background: var(--shade) }
@@ -4806,7 +4816,7 @@ body {
 #le-journal .le-datebar h1 label.le-picker { font-family:inherit !important }
 #le-journal :is(h1,h2,h3,.lc-copy strong,.lc-plan-heading),
 #le-journal h3 .le-open,
-#le-journal .le-title-rename input,
+#le-journal .le-rename-text,
 #le-journal #le-editor input[name=title] {
   letter-spacing:-.45px;
   font-weight:600 !important;
@@ -4826,7 +4836,7 @@ body {
   font-size:var(--entry-size) !important;
 }
 #le-journal h3 .le-open,
-#le-journal .le-title-rename input {
+#le-journal .le-rename-text {
   font-size:var(--entry-size);
   font-weight:600;
 }
@@ -4892,7 +4902,7 @@ body {
 #le-journal :is(textarea, [contenteditable="true"], [contenteditable="plaintext-only"],
   input:not([type]), input:is([type=text],[type=search],[type=email],[type=url],
     [type=tel],[type=number],[type=password])
-):not(#le-editor input[name=title], .le-title-rename input, h1 *, h2 *, h3 *, h4 *,
+):not(#le-editor input[name=title], .le-rename-text, h1 *, h2 *, h3 *, h4 *,
   .le-picker *, .le-date-only *, [data-page=date] *, #dr-year, [name=year]) {
   font-family:var(--sans) !important;
   font-size:var(--reading-size) !important;
@@ -4928,7 +4938,7 @@ body {
 #le-journal #le-directory .people-memory,
 #le-journal .le-story-heading h3 button.le-open,
 #le-journal .le-flash h3 button.le-open,
-#le-journal .le-title-rename input,
+#le-journal .le-rename-text,
 #le-journal #le-editor input[name=title] {
   font-family:'Life Song', var(--sans) !important;
 }
