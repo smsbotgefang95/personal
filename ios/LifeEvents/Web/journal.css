@@ -4164,16 +4164,23 @@ body {
   margin:4px 0 0; padding:0 var(--goal-inset) 4px;
   background:var(--paper); border:var(--goal-border) solid var(--edge);
 }
-#le-journal .tw-plan .le-look > h3,
+#le-journal .tw-plan .le-look > :is(h3,.tg-title),
 #le-journal .tw-plan .tg-head {
   font:var(--reading-font); font-weight:600; letter-spacing:normal; line-height:1.4;
   background:var(--shade); border-radius:var(--radius) var(--radius) 0 0;
   padding-block:14px;
 }
-#le-journal .tw-plan .le-look > h3 {
+#le-journal .tw-plan .le-look > :is(h3,.tg-title) {
   margin:0 calc(-1 * var(--goal-inset)); padding-inline:var(--goal-inset);
   white-space:pre-wrap;
 }
+#le-journal .tw-plan .le-look > .tg-title {
+  display:flex; align-items:center; gap:12px; padding-block:4px;
+}
+#le-journal .tw-plan .tg-title h3 {
+  flex:1; min-width:0; margin:0; font:inherit; overflow-wrap:anywhere;
+}
+#le-journal .tw-plan .tg-title .le-link { flex:none; min-width:44px; min-height:44px }
 #le-journal .tw-plan h4 { margin:16px 0 8px; font:650 12px var(--sans); letter-spacing:.1em; text-transform:uppercase; color:var(--body) }
 #le-journal .tw-plan .le-link { min-height:40px }
 #le-journal .tw-plan .le-look > .le-link { margin-top:2px; margin-inline-start:14px }
@@ -4954,7 +4961,7 @@ body {
 #le-journal .td-page .td-quarter-goal p,
 #le-journal .review-goals li > span:last-child,
 #le-journal .le-look > .le-mini:first-child + h3:has(~ [data-do="goalEdit"]),
-#le-journal .tw-goal .le-look > h3,
+#le-journal .tw-goal .le-look h3,
 #le-journal .dr-wish strong,
 #le-journal .ws-goal h3 {
   font-family:var(--goal-face) !important;

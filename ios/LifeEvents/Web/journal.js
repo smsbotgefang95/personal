@@ -3030,7 +3030,8 @@
       const list=mode==='List'?rows:g.tactics.filter(t=>t.weeks.includes(week)).map(t=>
         '<div class="tw-row">'+check(t,week,esc(t.title))+'<small>'+tacticSchedule(t)+'</small>'+
           action('twTactic','Edit',g.id+':'+t.id)+'</div>').join('')
-      return top+'<div class="le-look"><h3>'+esc(g.title)+'</h3>'+action('twGoal','Edit',g.id)+
+      return top+'<div class="le-look"><div class="tg-title"><h3>'+esc(g.title)+'</h3>'+
+        btn('twGoal','Edit','le-link',g.id,'aria-label="Edit '+esc(cycleGoalLabel(g))+'"')+'</div>'+
         '<h4>'+(mode==='List'?'Tactics':'Week '+week)+'</h4>'+(list||'No tactics scheduled.')+
         action('twTactic','+ Add tactic',g.id)+'</div></section>'
     }
