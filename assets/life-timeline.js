@@ -12173,7 +12173,8 @@ window.CompassFlow = (() => {
     const period = state.year + '-' + month
     const choices = Array.from({length: 12}, (_, i) => String(i + 1).padStart(2, '0'))
     cover(browser?'Life areas':'Life Areas', totals(allByYear()) + ' in ' + state.year)
-    return `<div class="le-stats"><strong>Life area</strong>
+    return `<div class="le-headrow" style="display:flex;justify-content:flex-end">${link('compare', 'Compare years')}</div>
+      <div class="le-stats"><strong>Life area</strong>
         ${choices.map(m => `<strong class="le-calendar-cell">${names[Number(m)-1].slice(0,3)}</strong>`).join('')}
         <label class="le-single-month">Month<span class="le-picker"><span>${names[Number(month) - 1]}</span>${I('down', 14)}${pick('areaMonth', choices, month, 'Month', m => names[Number(m) - 1], true)}</span></label>
         <label>Year<span class="le-picker"><span>${esc(state.year)}</span>${I('down', 14)}${pick('year', years(), state.year, 'Year', undefined, true)}</span></label>
@@ -12191,8 +12192,7 @@ window.CompassFlow = (() => {
           btn('monthArea', count, 'le-single-month', i, `aria-label="${esc(name)}, ${count} in ${period}"`) +
           btn('area', list.length, '', i, `aria-label="${esc(name)}, ${list.length} in ${state.year}"`)
       }).join('')}</div>
-      <p class="le-mini le-area-note">Each memory counts in every area you tagged.</p>
-      <div class="le-more">${link('compare', 'Compare years')}</div>`
+      <p class="le-mini le-area-note">Each memory counts in every area you tagged.</p>`
   }
   function filtered() {
     const { view, ref } = state
