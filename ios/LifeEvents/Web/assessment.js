@@ -503,7 +503,7 @@ window.LifeAssessment = (() => {
       onResults=r.step===resultsIndex
       const last=r.step===steps.length-1
       const status=full(r)&&r.step<2?step.name:'Step '+(r.step+1)+' of '+steps.length
-      return `<div class="la-bar">${tag(r.level+' · '+status)}${btn('pause','Save for later')}</div>
+      return `<div class="la-bar">${tag(r.level+' Assessment · '+status)}${btn('pause','Save for later')}</div>
         <progress aria-label="Assessment progress" max="${full(r)&&r.step<2?steps.length+areas.length-applicable(r).length:steps.length}" value="${r.step+1}"></progress>
         ${step.draw()}
         ${nav(r.step?btn('back','Previous step'):'',r.revising==='ratings'?btn('results','Return to results'):r.revising&&!last?btn('review','Return to review'):'',last?btn('save','Save assessment',true):btn('next',step.next||'Next',true))}`
@@ -577,7 +577,7 @@ window.LifeAssessment = (() => {
           r.step=2+applicable(r).length
           find('progress')?.setAttribute('max',pages(r).length)
           const bar=find('.la-bar .la-tag')
-          if(bar) bar.textContent=r.level+' · Step '+(r.step+1)+' of '+pages(r).length
+          if(bar) bar.textContent=r.level+' Assessment · Step '+(r.step+1)+' of '+pages(r).length
           const meter=find('progress')
           if(meter) meter.value=r.step+1
           if(areas[index].id===k && find('.la-editor')) find('.la-editor').innerHTML=areaEditor(r,index)
