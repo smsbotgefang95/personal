@@ -122,6 +122,7 @@ test('in-progress Deep step 15 shows ratings first and preserves previously type
   const before=JSON.stringify(draft)
   const results=openDraft(draft,[prior])
   assert.match(results,/Step 15 of 18/)
+  assert.match(results,/name="overall".*Area average.*Dimension average.*aria-label="Rating guide"/s)
   assert.match(results,/<h2>Assessment results<\/h2>/)
   assert.match(results,/Lowest satisfaction in Career/)
   assert.match(results,/High priority — Career/)
@@ -177,7 +178,7 @@ test('Life wheel selects a Life Area accent by score band for every wedge',t=>{
     for (const id of Object.keys(draft.scores)) draft.scores[id]=value
     const html=openDraft(draft)
     assert.equal(html.split(`value="${value}" checked`).length-1,12)
-    assert.ok(html.includes(`Area average</small><b style="color:${color}">${value}.0</b>`))
+    assert.ok(html.includes(`Area average</small><span>${value}.0</span>`))
     assert.ok(html.includes(`aria-label="Career, ${value}"`))
     assert.equal(html.split(`fill="${color}">${value} / 10</text>`).length-1,12)
     assert.equal(html.split(`data-accent="${accent}" fill="var(--area-accent, var(--body))"`).length-1,12)

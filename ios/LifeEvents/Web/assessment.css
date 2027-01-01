@@ -285,33 +285,33 @@
 #le-journal .la-review:has(.la-board) {gap:12px;--rating-orange:#EB650C;--tint:color-mix(in srgb,#EB650C 11%,var(--paper))}
 #le-journal .la-review:has(.la-board) progress {accent-color:#EB650C;height:4px}
 #le-journal .la-review:has(.la-board) progress::-webkit-progress-value {background:#EB650C}
-#le-journal .la-overview,.la-averages,.la-overview label,.la-editor label:not(.le-field),.la-tabs {display:flex;align-items:center;gap:12px}
-#le-journal .la-overview {flex-wrap:wrap;justify-content:space-between;font-size:14px}
-#le-journal .la-overview h2 {margin:0;flex-basis:100%}
+#le-journal .la-editor label:not(.le-field),.la-tabs {display:flex;align-items:center;gap:12px}
+#le-journal .la-overview {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding-top:10px;row-gap:22px}
+#le-journal .la-overview h2 {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#le-journal .la-averages {display:contents}
 #le-journal .la-overview label,#le-journal .la-averages>div {
-  display:grid;
-  grid-template-rows:auto 34px;
+  display:flex;
   align-items:center;
-  gap:2px;
-  font:500 13px/18px system-ui,sans-serif;
-  color:var(--sub);
+  justify-content:center;
+  gap:16px;
+  font:500 14px/18px system-ui,sans-serif;
+  color:var(--body);
 }
+#le-journal .la-averages>div {border-inline-start:1px solid var(--edge)}
 #le-journal .la-averages small {font:inherit}
+#le-journal .la-averages span {font:400 23px/36px system-ui,sans-serif;color:var(--ink)}
 #le-journal .la-review .la-overview label select {
   box-sizing:border-box;
   appearance:none;
-  height:34px;
+  height:36px;
   max-width:none;
-  padding:0 23px 0 8px;
-  font:400 20px/1 system-ui,sans-serif;
-  background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);
-  background-position:right 13px center,right 8px center;
-  background-size:5px 5px;
+  padding:0 32px 0 15px;
+  border:1px solid color-mix(in srgb,#EB650C 40%,transparent);
+  font:400 21px/1 system-ui,sans-serif;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23EB650C' stroke-width='2'/%3E%3C/svg%3E");
+  background-position:right 12px center;
   background-repeat:no-repeat;
 }
-#le-journal .la-overview .la-averages {margin-left:auto}
-#le-journal .la-averages b {font:400 20px/1 system-ui,sans-serif}
-#le-journal .la-overview .la-area-guide strong {font-weight:400}
 #le-journal .la-board {display:grid;grid-template-columns:minmax(0,1fr);gap:14px;font:500 14px/1.35 -apple-system,sans-serif}
 #le-journal .la-board :is(.la-list,.la-side) {border:1px solid var(--edge);background:var(--paper);border-radius:16px;padding:14px;min-width:0}
 #le-journal .la-board h3 {display:flex;align-items:center;gap:8px;margin:4px 0;font-size:21px}
@@ -375,28 +375,33 @@
 #le-journal .la-review:has(.la-board) progress::-webkit-progress-bar {background:var(--edge)}
 #le-journal .la-chart {container-type:inline-size}
 @container (max-width:490px) {
-  #le-journal .la-overview,.la-averages {gap:6px;font-size:13px}
   #le-journal .la-board :is(.la-list,.la-side) {padding:7px}
 }
 
+@container (max-width:720px) {
+  #le-journal .la-overview label,#le-journal .la-averages>div {
+    flex-direction:column;justify-content:flex-end;text-align:center;gap:4px;font-size:13px;
+  }
+}
 .la-review .la-overview > .la-area-guide {
-  flex:1 1 100%;
-  grid-template-columns:repeat(10,minmax(66px,1fr));
+  grid-column:1/-1;
+  grid-template-columns:repeat(10,minmax(84px,1fr));
+  gap:8px 0;
   overflow-x:auto;
   min-width:0;
 }
-@container (min-width:980px) {
-  .la-review .la-overview > .la-area-guide {flex:1 1 0;max-width:740px}
-  .la-review .la-overview .la-score span {font-size:11px;text-wrap:balance}
-  #le-journal .la-overview label {margin-left:auto}
-  #le-journal .la-overview .la-averages {margin-left:0}
+.la-review .la-overview .la-area-guide::before {
+  content:"";
+  grid-column:1/-1;
+  height:4px;
+  border-radius:4px;
+  background:linear-gradient(to right,#ed978c 0% 29%,#eec264 31% 69%,#69bc9c 71%);
 }
-.la-review .la-overview > .la-area-guide strong {
-  box-sizing:border-box;
-  width:28px;
-  margin-inline:auto;
-  border:1px solid currentColor;
-  border-radius:6px;
+.la-review .la-overview .la-score span {max-width:84px;margin:2px auto 0;line-height:16px;text-wrap:balance}
+.la-review .la-overview .la-score strong {
   background:transparent;
-  font:700 15px/26px -apple-system,sans-serif;
+  font:400 16px/22px system-ui,sans-serif;
+  color:light-dark(#b64339,#ff9990) !important;
 }
+.la-review .la-overview .la-score:nth-child(n+4) strong {color:light-dark(#926000,#efc367) !important}
+.la-review .la-overview .la-score:nth-child(n+8) strong {color:light-dark(#24765c,#73c4a4) !important}

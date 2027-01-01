@@ -393,8 +393,9 @@ window.LifeAssessment = (() => {
     </select></label>`
   }
   const symbol=a=>window.lifeAreaIcon?.(a.journal)||''
-  const averages=r=>metric('Area average',avg(Object.values(r.scores)))+
-    metric('Dimension avg.',avg(applicable(r).flatMap(a=>dimensionScores(r,a))))
+  const averageItem=(name,value)=>`<div><small>${name}</small><span>${esc(value)}</span></div>`
+  const averages=r=>averageItem('Area average',avg(Object.values(r.scores)))+
+    averageItem('Dimension average',avg(applicable(r).flatMap(a=>dimensionScores(r,a))))
   function areaEditor(r,index) {
     const a=areas[index], k=a.id, choices=[...marks,null]
     return `<small>AREA ${index+1} OF ${areas.length}</small><h3 tabindex="-1">${symbol(a)}${esc(a.name)}</h3>`+
@@ -409,8 +410,8 @@ window.LifeAssessment = (() => {
   }
   function dashboard(r,previous,index) {
     return `<div class="la-overview">${title('Assessment results')}
-      ${scaleGuide()}
-      ${dropdown('overall','Overall',r.overall,marks)}<div class="la-averages">${averages(r)}</div></div>
+      ${dropdown('overall','Overall',r.overall,marks)}<div class="la-averages">${averages(r)}</div>
+      ${scaleGuide()}</div>
       <div class="la-board">
       <div class="la-list">
       <div class="la-score-head"><span>Life area</span><span>Satisfaction score</span><span>Details</span></div>
