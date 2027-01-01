@@ -400,7 +400,7 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
 #le-journal .tm-popular button:hover span { text-decoration: underline }
 .tm-popular b {
   flex: none; padding: 1px 0;
-  color: light-dark(#885026,#ffc69a); font-size: 12px; font-variant-numeric: tabular-nums;
+  color: var(--tangerine); font-weight: 400; font-size: 12px; font-variant-numeric: tabular-nums;
 }
 @media (max-width: 759px) {
   .tm-popular > div { flex-wrap: nowrap; overflow-x: auto }
