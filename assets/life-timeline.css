@@ -26,6 +26,7 @@
   --reading-size: 17px;
   --line-body: 1.5;
   --space-field: 8px;
+  --space-heading: 8px;
   --space-group: 16px;
   --space-section: 20px;
   --row-min: 40px;
@@ -3021,10 +3022,22 @@ body {
   color:var(--body); background:light-dark(#ffedc6, #50381a);
 }
 #le-journal .tm-item[data-area=""] .tm-area { color:var(--sub); background:var(--soft) }
-#le-journal .tm-item strong, #le-journal .tm-heading span:last-child { text-align:right }
+#le-journal .tm-item strong, #le-journal .tm-heading > span:last-child { text-align:right }
 #le-journal .tm-item strong { font-size:14px; color:var(--sub); font-variant-numeric:tabular-nums }
+#le-journal .tm:has(> .tm-list) { container:tag-directory / inline-size }
+#le-journal #tm-sort { width:auto; max-width:100%; min-width:0; margin:0 }
+#le-journal .tm-heading .tm-sort-button {
+  display:none; background:transparent; color:inherit; font:inherit; text-align:inherit;
+  border:0; border-radius:4px; padding:0; margin:0; min-height:36px; width:100%; cursor:pointer;
+}
+#le-journal .tm-heading .tm-sort-button:hover { text-decoration:underline }
 #le-journal .tm-parent-heading { display:none }
 @media (min-width:960px) {
+  @container tag-directory (min-width:762px) {
+    #le-journal #tm-sort, #le-journal .tm-heading > span > span { display:none }
+    #le-journal .tm-heading .tm-sort-button { display:block }
+    #le-journal .tm-list .tm-heading { padding-block:2px }
+  }
   @container (min-width:760px) {
     #le-journal .tm-list .tm-heading, #le-journal .tm-list .tm-item:not([hidden]) {
       grid-template-columns:minmax(0,40fr) minmax(0,35fr) minmax(155px,17fr) minmax(52px,8fr);
@@ -3041,7 +3054,7 @@ body {
   #le-journal .tm-list .tm-heading, #le-journal .tm-list .tm-item:not([hidden]) {
     padding-inline:8px; gap:5px; grid-template-columns:minmax(0,1fr) 44px;
   }
-  #le-journal .tm-heading span:nth-child(3) { display:none }
+  #le-journal .tm-heading > span:nth-child(3) { display:none }
   #le-journal .tm-item strong { grid-column:2; grid-row:1 / 3; align-self:center }
   #le-journal .tm-item .tm-area { grid-column:1; padding-inline:6px }
   #le-journal label.tm-item .tm-area { margin-inline-start:26px }
@@ -4423,7 +4436,7 @@ body {
   #le-journal .lc-weeks span::before { content:attr(data-number) }
 }
 
-#le-journal .le-stream .tl-day { margin:var(--space-section) 0 16px; color:var(--pine); font-size:var(--section-size); line-height:1.35 }
+#le-journal .le-stream .tl-day { margin:var(--space-section) 0 var(--space-heading); color:var(--pine); font-size:var(--section-size); line-height:1.35 }
 #le-journal .le-stream .tl-day:first-child { margin-top:0 }
 #le-journal .tl-review { background:var(--soft); border-radius:var(--radius); padding:16px; margin:0 0 18px; overflow-wrap:anywhere }
 #le-journal .tl-review h3 { margin:0; font-size:18px; line-height:1.35 }
@@ -5228,6 +5241,35 @@ body {
 #le-journal .le-review-pair > section > p {
   font-size: var(--reading-size);
   font-weight: 400;
+}
+
+/* Measure from the full heading row (including actions) to its first content.
+   Only the immediate layout's row gap counts, never an ancestor's gap. */
+#le-journal #le-content {
+  & :where(.le-length, section, article, .le-form, .le-look, .lc-box, .le-history,
+           .le-overview > div, .le-quarter, .tc-menu, .la-editor, .lc-goal-links, .cp-review,
+           .cp-controls, .cp-summary, .annual-review > div, .pg-comparison, .lc-year-details,
+           .lc-highlights, .pv-list, .la-dimensions, .le-cue, .le-reflect) {
+    --heading-row-gap:0px;
+    &:is(.le-form) { --heading-row-gap:var(--space-group) }
+    &:is(.le-plan,.cp-view .cp-controls) { --heading-row-gap:12px }
+    &:is(.cp-view .cp-summary,.cp-view .cp-review:not(details)) { --heading-row-gap:6px }
+    &:is(.td-intentions .le-form) { --heading-row-gap:var(--space-field) }
+    &.lc-goal-links { --heading-row-gap:4px }
+    &:is(.la-review,.cp-view,.lc-page,.ws-page,.tw-plan,.lc-life-vision,.pv-page) {
+      --heading-row-gap:var(--space-section);
+    }
+    &:is(.pv-page .lc-box) { --heading-row-gap:10px }
+    &#year-writing { --heading-row-gap:14px }
+
+    & > :is(h2,h3,h4,.td-heading,.ws-goal-heading,.le-split:has(> h2, > h3),
+            .le-row:has(> h2),.cp-line:has(> h2, > h3),.pv-list > header):not(
+              .le-rich *, .le-prose *, .le-story *, [contenteditable] *, .le-detail *, [hidden]
+            ):has(+ :not([hidden])) {
+      margin-block-end:calc(var(--space-heading) - var(--heading-row-gap));
+      & + * { margin-block-start:0 }
+    }
+  }
 }
 
 #le-journal .lm-tools {

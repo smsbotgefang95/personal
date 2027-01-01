@@ -6973,7 +6973,7 @@ function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEn
   const key = s => s.toLowerCase()
   const visible = (data,includeOlder=false) => data.events.filter(e =>
     (includeOlder || e.entryType === 'journal') && !e.archived && !Journal.hidden(e, data))
-  let sourceRevision, source = '', target = '', search = '', alpha = false, preview, last, busy = false
+  let sourceRevision, source = '', target = '', search = '', preview, last, busy = false
   let converting = false, person = '', replacement = '', allowEmpty = false
   const tags = e => Journal.entryTags(e.entryTags)
   let adding = false, area = '', newParent = ''
@@ -6982,6 +6982,33 @@ function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEn
     ['once','Used once',n=>n===1],['few','2–5 entries',n=>n>=2 && n<=5],
     ['many','6–10 entries',n=>n>=6 && n<=10],['frequent','11+ entries',n=>n>10],
   ]
+  const columns = {name:'Tag', parents:'Parent Tag', area:'Life Area', count:'Uses'}
+  let sortBy = 'count', descending = true
+  function compareTags(a,b) {
+    const byName = a.name.localeCompare(b.name)
+    let result = byName
+    if (sortBy==='count') result = a.count-b.count
+    if (sortBy==='area') result = (a.area || 'Unassigned').localeCompare(b.area || 'Unassigned')
+    if (sortBy==='parents') {
+      const left = a.parents?.join(', ') || '', right = b.parents?.join(', ') || ''
+      if (Boolean(left) !== Boolean(right)) return left ? -1 : 1
+      result = left.localeCompare(right)
+    }
+    return (descending ? -result : result) || byName
+  }
+  function sortHeader([field,label]) {
+    const active = sortBy===field
+    const direction = active ? (descending ? 'descending' : 'ascending') : ''
+    const text = label + (active ? (descending ? ' ↓' : ' ↑') : '')
+    return `<span class="${field==='parents'?'tm-parent-heading':''}"><span>${label}</span>${btn('tmSort',text,'tm-sort-button',field,
+      'aria-label="Sort by '+label+(active?', currently '+direction:'')+'"')}</span>`
+  }
+  function sortMenu() {
+    const options = Object.entries(columns).flatMap(([field,label])=>
+      (field==='count' ? [true,false] : [false,true]).map(desc=>
+        `<option value="${field}-${desc?'desc':'asc'}" ${sortBy===field && descending===desc?'selected':''}>${label} ${desc?'↓':'↑'}</option>`))
+    return '<select id="tm-sort" aria-label="Sort tags">'+options.join('')+'</select>'
+  }
   let usage = usageOptions[0]
   let filterArea = '*', filterParent = '', filtered = false, group = null
   const matches = (name,assigned,parents=[],count,isParent) => usage[2](count) &&
@@ -7363,8 +7390,7 @@ function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEn
         <div class="tm-options">${[...list.values()].filter(t=>!t.managedRelationship && key(t.name)!==key(source))
           .sort((a,b)=>a.name.localeCompare(b.name)).map(t=>btn('tmPick',esc(t.name),'le-ghost',t.name)).join('')}</div>`)
     }
-    const sorted = [...list.values()].sort((a,b)=>
-      (!alpha && b.count-a.count) || a.name.localeCompare(b.name))
+    const sorted = [...list.values()].sort(compareTags)
     const options = value => window.orderLifeAreas([...new Set([...areas,...sorted.map(t=>t.area).filter(Boolean)])])
       .map(a=>'<option '+(a===value?'selected':'')+'>'+esc(a)+'</option>').join('')
     const names = sorted.map(t=>t.name).sort((a,b)=>a.localeCompare(b))
@@ -7416,12 +7442,12 @@ function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEn
         ${usageOptions.map(([value,title])=>'<option value="'+value+'" '+(usage[0]===value?'selected':'')+'>'+title+'</option>').join('')}</select></label>
       <p class="le-mini">Counts direct tags on visible journal entries across all years. An unused tag can still have children.</p>
       <input type="search" id="tm-search" aria-label="Search tags" placeholder="Search tags" value="${esc(search)}">
-      <div class="le-row"><span id="tm-shown">${shown.length} shown</span>${btn('tmSort',alpha?'Sort by usage':'Sort A–Z','le-ghost')}
+      <div class="le-row"><span id="tm-shown">${shown.length} shown</span>${sortMenu()}
         ${group ? btn('tmEnd','Done','le-go') : btn('tmBulk','Bulk Edit','le-go')}</div>
       ${controls}
       <p id="tm-empty" ${shown.length?'hidden':''}>No matching tags</p>
       <div class="tm-list">
-      <div class="tm-heading"><span>Tag</span><span class="tm-parent-heading">Parent Tag</span><span>Life Area</span><span>Uses</span></div>
+      <div class="tm-heading">${Object.entries(columns).map(sortHeader).join('')}</div>
       ${sorted.map(t=>{
         const attrs = 'data-is-parent="'+used.has(key(t.name))+'" data-count="'+t.count+'" data-parents="'+esc(JSON.stringify(t.parents || []))+'" data-area="'+esc(t.area || '')+'" '+(matches(t.name,t.area,t.parents,t.count,used.has(key(t.name)))?'':'hidden')
         const parents = t.parents?.length ? `<small>
@@ -7449,6 +7475,13 @@ function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEn
     if (submit) submit.disabled = !canPreview()
   }
   function input(el) {
+    if (el.id==='tm-sort') {
+      const [field,order] = el.value.split('-')
+      sortBy = field
+      descending = order==='desc'
+      render()
+      return main.querySelector('#tm-sort')?.focus({preventScroll:true})
+    }
     if (el.id==='tm-action') return act(el.value)
     if (el.id==='tm-query') { query = el.value; return filterBrowser() }
     if (el.id==='tm-jump') return act('tmArea',el.value)
@@ -7851,7 +7884,12 @@ function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEn
       replacement = ''
     }
     if (action==='tmConvertPreview') return plan(false)
-    if (action==='tmSort') alpha = !alpha
+    if (action==='tmSort') {
+      descending = sortBy===value ? !descending : value==='count'
+      sortBy = value
+      render()
+      return main.querySelector('.tm-sort-button[data-value="'+sortBy+'"]')?.focus({preventScroll:true})
+    }
     if (action==='tmPick') target = value
     if (action==='tmPreview' || action==='tmPick') return plan(false)
     if (action==='tmUndo' && last) return plan(true)
