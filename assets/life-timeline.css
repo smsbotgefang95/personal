@@ -4988,6 +4988,7 @@ body {
   & .tg-line .tg-name small { font-weight:500 }
   & .tg-line { min-height:44px; border-bottom:1px solid var(--edge); text-align:center; font-weight:600 }
   & .tg-line > :first-child { text-align:left; padding:6px 14px }
+  & .tg-line > strong:first-child { font-weight:inherit }
   & .tg-line > :is(:nth-child(2),:nth-child(6),:nth-child(10)) { box-shadow:-1px 0 var(--edge) }
   & .tg-weeks > [aria-current] { color:var(--orange); text-decoration:underline; text-underline-offset:5px }
   & .tg-name, & .tg-check { background:none; color:var(--ink); font:500 15px/1.4 var(--sans); border:none; display:flex; align-items:center; gap:10px; overflow-wrap:anywhere }
