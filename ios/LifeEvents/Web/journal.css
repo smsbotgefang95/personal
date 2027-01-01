@@ -4628,10 +4628,11 @@ body {
 #le-journal .yc-month strong {
   justify-self:end; text-align:right; width:94px; background:inherit; padding:2px 9px 0 0; line-height:20px
 }
-#le-journal .yc-weekend {
-  background:color-mix(in srgb, var(--tangerine) 12%, var(--paper));
-  font-weight:400
+#le-journal .yc-weeks .yc-head, #le-journal .yc-weekend {
+  background:color-mix(in srgb, var(--tangerine) 12%, var(--paper))
 }
+#le-journal .yc-weeks .yc-head { color:var(--ink) }
+#le-journal .yc-weekend { font-weight:400 }
 #le-journal .yc-day[aria-current] { background:color-mix(in srgb, var(--tangerine) 22%, var(--paper)); font-weight:normal; box-shadow:inset 0 0 0 1px var(--tangerine) }
 #le-journal .yc-day:hover:not([aria-current]) { background:var(--edge); color:var(--ink); font-weight:normal }
 #le-journal button.yc-block {
