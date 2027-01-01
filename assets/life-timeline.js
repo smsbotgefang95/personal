@@ -16206,8 +16206,8 @@ ${esc(earlier)}</textarea></label>
         (tagList ? ' aria-current="page"' : '')) : '') +
       iconBtn('people','people','People','',20) +
       iconBtn('sync', 'sync', navs.sync, '', 20, 'le-icon', v === 'sync' ? 'aria-current="page"' : '') +
-      iconBtn('compose','plus','New entry','',22,'le-add','title="New entry"') +
-      iconBtn('search', 'search', 'Search journal', '', 22)
+      iconBtn('search', 'search', 'Search journal', '', 22) +
+      iconBtn('compose','plus','New entry','',22,'le-add','title="New entry"')
     const nav = $('nav:not(.lp-body nav)')
     const header = $('.le-top')
     const tools = $('.le-tools')
