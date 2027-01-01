@@ -347,7 +347,7 @@ window.LifeAssessment = (() => {
        ${full(r)?metric('Dimension avg.',avg(values)):''}</div>`+
       note('Your own satisfaction ratings stand alone. Averages exclude N/A.')+
       (steps?`<div class="la-nav">${btn('edit:0','Edit overall score')}${btn('edit:1','Edit area scores')}</div>`:'')+
-      '<h3>Life wheel</h3>'+
+      '<h3 class="la-wheel-heading">Life wheel</h3>'+
       wheel(r,previous)+
       (ratingsOnly && insights.length?'<div class="la-insights">'+insights.map(note).join('')+'</div>':'')+
       (full(r)?dimensionDetails(r,steps):'')+
