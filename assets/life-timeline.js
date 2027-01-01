@@ -10296,8 +10296,8 @@ window.LifeAssessment = (() => {
   }
   function dashboard(r,previous,index) {
     return `<div class="la-overview">${title('Assessment results')}
-      ${dropdown('overall','Overall',r.overall,marks)}<div class="la-averages">${averages(r)}</div></div>
       ${scaleGuide()}
+      ${dropdown('overall','Overall',r.overall,marks)}<div class="la-averages">${averages(r)}</div></div>
       <div class="la-board">
       <div class="la-list">
       <div class="la-score-head"><span>Life area</span><span>Satisfaction score</span><span>Details</span></div>
