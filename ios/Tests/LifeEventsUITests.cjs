@@ -10996,3 +10996,38 @@ for(const phone of [true,false]) test('Six primary tabs '+phone,async t=>{
     if(tab==='reviews') assert.deepEqual(tools(),['fwOpen','weeklyReview','finalReview','year'])
   }
 })
+
+for(const phone of [true,false])test('Today recovers a blank saved title and keeps date controls usable '+phone,async t=>{
+  const {click,select,data,field,bridge}=await screen(t,phone)
+  const today=balanceDate(0),later=balanceDate(-4),key='day:'+today
+  await click('today')
+  field('title0','Review')
+  field('title1','Office')
+  const edit=(i,value)=>{
+    const el=select('[name=title'+i+']')
+    el.value=value
+    el.dispatchEvent(new el.ownerDocument.defaultView.Event('input',{bubbles:true}))
+  }
+  edit(1,'Office')
+  await click('fwSave')
+  const saved=copy(data().focus[key])
+  edit(1,'')
+  await new Promise(resolve=>setTimeout(resolve,50))
+  const restored=await screen(t,phone,copy(bridge.drafts))
+  await restored.remote(d=>{d.focus={[key]:copy(saved)}})
+  await restored.click('today')
+  await new Promise(resolve=>setTimeout(resolve,1100))
+  assert.equal(restored.select('[name=title1]').value,'Office')
+  assert.equal(restored.select('.td-slots').querySelectorAll('.fw-complete').length,2)
+  assert.equal(restored.select('.td-slots').querySelectorAll('.td-correct').length,2)
+  assert.deepEqual(copy(restored.data().focus[key]),saved)
+  assert.equal(select('[name=title1]').value,'Office')
+  edit(0,'Revised')
+  edit(1,'  ')
+  select('.td-correct').open=true
+  changeControl(select('#td-date-0'),later)
+  await click('fwCorrect',saved.items[0].id)
+  assert.deepEqual(copy(data().focus[key].items),[saved.items[1]])
+  assert.equal(data().focus['day:'+later].items[0].title,'Revised')
+  assert.equal(data().focus['day:'+later].items[0].id,saved.items[0].id)
+})
