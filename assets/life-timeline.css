@@ -4427,6 +4427,16 @@ body {
 }
 #le-journal .td-slots .fw-slot.td-target { background:var(--soft); outline:2px solid var(--pine) }
 #le-journal .td-slots .fw-slot > :not(.le-field,.td-grip,.fw-complete,.td-tomorrow) { grid-column:1 / 4 }
+#le-journal .td-slots .fw-slot > button.td-rescheduled {
+  grid-area:1 / 2 / 2 / 4; display:flex; align-items:center; justify-content:space-between;
+  flex-wrap:wrap; gap:2px 10px; min-width:0; min-height:44px; padding:4px 5px;
+  background:transparent; border:0; color:inherit; font:inherit; text-align:start;
+  white-space:normal; overflow-wrap:anywhere;
+}
+#le-journal .td-rescheduled small { color:var(--pine); font-size:14px; font-weight:600 }
+@container (max-width:480px) {
+  #le-journal .td-rescheduled small { flex-basis:100% }
+}
 #le-journal .td-slots .le-field { grid-area:1 / 2; display:grid; grid-template-columns:minmax(0,1fr); min-width:0; gap:0 }
 #le-journal .td-slots .le-field > span[aria-hidden] { display:none }
 #le-journal .td-slots .le-field .le-review-prompt { position:absolute; clip-path:inset(50%); pointer-events:none }
