@@ -2573,10 +2573,11 @@ body {
 }
 
 /* One centered page column. Keep narrower limits inside cards and dialogs. */
-#le-journal #le-content {
+#le-journal[data-view=today] #le-content { max-width: 1200px }
+#le-journal:where(:not([data-view=today])) #le-content {
   padding-inline: clamp(16px, 2vw, 24px);
 }
-#le-journal #le-content > :is(.le-length, .le-stream, .tc-menu, #le-merge) {
+#le-journal:where(:not([data-view=today])) #le-content > :is(.le-length, .le-stream, .tc-menu, #le-merge) {
   max-width: none;
   margin-inline: 0;
 }
