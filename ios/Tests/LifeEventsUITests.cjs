@@ -1155,6 +1155,11 @@ test('Life Areas sort filtered badges and imported names without rewriting the p
   assert.equal(data().events[0].area, 'Social')
 })
 
+for (const phone of [false, true]) test('New entry immediately follows Search phone='+phone, async t => {
+  const {select} = await screen(t, phone)
+  assert.ok(select('.le-tools [data-do=search] + [data-do=compose]:last-child'))
+})
+
 for (const phone of [false, true]) test('Life Areas navigation placement phone='+phone, async t => {
   const {select, click} = await screen(t, phone)
   assert.equal(select('nav').querySelector('[data-do=areas]'), null)
@@ -1168,7 +1173,7 @@ for (const phone of [false, true]) test('Life Areas navigation placement phone='
   assert.ok(select('[data-do=untagged]'))
   assert.equal(select('#le-journal').hasAttribute('data-child'), false)
   assert.deepEqual(Array.from(select('.le-tools').children, el => el.dataset.do),
-    ['areas','tagManager','people','sync','compose','search'])
+    ['areas','tagManager','people','sync','search','compose'])
   assert.ok(select('.le-tools [data-do=tagManager][aria-current=page]'))
   assert.equal(select('.le-top').querySelectorAll('[aria-current=page]').length, 1)
   await click('tagManager')
