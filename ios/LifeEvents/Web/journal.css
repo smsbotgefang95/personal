@@ -3680,7 +3680,7 @@ body {
   padding-inline-start: 1.65em;
   line-height: 1.35;
   font-style: italic;
-  color: var(--ink);
+  color: #EB650C;
   margin-block: .4em .32em;
 }
 #le-journal :is(.le-rich,.le-note) > [data-review-icon]:first-child { margin-top: .25em }
