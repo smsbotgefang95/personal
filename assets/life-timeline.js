@@ -16073,6 +16073,14 @@ ${esc(earlier)}</textarea></label>
   }
   let lastPaint = '',
     theme = matchMedia('(prefers-color-scheme: dark)')
+  function positionBackButton() {
+    const leading = $('.le-leading')
+    const back = leading.querySelector('[data-do=back]') || heading.querySelector(':scope > .le-header-link[data-do=back]')
+    if (!back || back.textContent.trim() === 'Cancel') return
+    // Some pages hide the cover at specific widths. Keep navigation accessible there.
+    const target = getComputedStyle($('#le-cover')).display === 'none' ? leading : heading
+    if (back.parentElement !== target) target.prepend(back)
+  }
   function landscape() {
     const banner = $('#le-cover canvas')
     const m = Number(state.period.slice(5, 7)),
@@ -16187,6 +16195,7 @@ ${esc(earlier)}</textarea></label>
       search: flagged ? 'Bookmarks' : 'Search',
     }
     $('.le-navtitle').textContent = v==='vision' && (visionSteps[state.ref]||goalLabels[state.ref]) ? visionSteps[state.ref]||goalLabels[state.ref] : title[v] || ''
+    heading.querySelector(':scope > .le-header-link[data-do=back]')?.remove()
     $('.le-leading').innerHTML = child
       ? btn('back', isJournalEditor() || state.direct || ['lesson','reflect'].includes(v) ? 'Back' : editor ? 'Cancel' : I('left', 22) + 'Back', 'le-header-link')
       : ''
@@ -18344,6 +18353,7 @@ ${esc(earlier)}</textarea></label>
       })
     banner()
     if (v === 'search') results()
+    positionBackButton()
     scroller.scrollTop = offset
     if (state.revealEntry) {
       const target = Array.from(main.querySelectorAll('.le-story-heading .le-open'))
@@ -19644,7 +19654,7 @@ ${esc(earlier)}</textarea></label>
     if (!editor && replica.ready) render(scroller.scrollTop)
   })
   theme.addEventListener('change', landscape)
-  new ResizeObserver(landscape).observe($('#le-cover'))
+  new ResizeObserver(() => { positionBackButton(); landscape() }).observe($('#le-cover'))
   window.addEventListener('offline', () => { if (state.view === 'sync') updated() })
   setInterval(() => {
     if (snapshot && state.view === 'sync' && !document.hidden &&
