@@ -2561,7 +2561,8 @@ body {
 
 /* Dashboard overview and section details */
 #le-journal[data-view='dashboard'] #le-cover { min-height: 110px; padding-block: 14px }
-#le-journal[data-view='dashboard'] #le-content { padding-block: 18px 30px }
+#le-journal:is([data-view='dashboard'], [data-view='reviews']) #le-content { padding-block-start: 18px }
+#le-journal[data-view='dashboard'] #le-content { padding-block-end: 30px }
 #le-journal .lc-directions {
   display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:16px; margin-bottom:12px;
 }
@@ -2635,7 +2636,8 @@ body {
 }
 @media(max-width:759px) {
   #le-journal[data-view='dashboard'] #le-cover { min-height:84px; padding-block:12px }
-  #le-journal[data-view='dashboard'] #le-content { padding-block:8px 24px }
+  #le-journal:is([data-view='dashboard'], [data-view='reviews']) #le-content { padding-block-start: 8px }
+  #le-journal[data-view='dashboard'] #le-content { padding-block-end: 24px }
   #le-journal .lc-board, #le-journal .lc-progress { grid-template-columns:minmax(0,1fr); gap:0 }
   #le-journal .lc-board { gap:10px }
   #le-journal .lc-board .lc-tile {
@@ -2978,6 +2980,7 @@ body {
 #le-journal .tm-caption svg { flex:none; align-self:flex-start; margin-top:2px }
 #le-journal .tm-sr { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden }
 #le-journal .tm-item .tm-area {
+  display:inline-flex; align-items:center; gap:5px; min-width:0;
   justify-self:start; padding:4px 11px; border-radius:8px; font-size:14px; font-weight:600;
   color:light-dark(#734000, #ffda92); background:light-dark(#ffedc6, #50381a);
 }
@@ -3278,7 +3281,7 @@ body {
 }
 #le-journal .tm :is([data-related],#tm-action,[data-do="tmClear"])[hidden] { display:none }
 
-#le-journal .tm select { display:block; width:100%; font-size:16px; padding:10px; margin:6px 0 12px }
+#le-journal .tm select { display:block; width:100%; min-height:44px; font-size:16px; padding:10px; margin:6px 0 12px }
 #le-journal .tm input[data-tag-choice] { width:21px; height:21px; flex:none; margin:0; accent-color:var(--pine) }
 
 #le-journal .le-tools .le-add {
