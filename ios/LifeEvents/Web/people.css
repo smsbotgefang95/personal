@@ -747,3 +747,12 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
   #le-journal .people-toolbar button,
   #le-journal .people-toolbar .people-filters select { font-size:14px }
 }
+
+/* Shared by the app, browser journal and table. Layered important rules
+   take priority over page-specific heading and selected-state weights. */
+@layer life-controls {
+  :is(button, [role="button"], input:is([type="button"], [type="submit"], [type="reset"])),
+  :is(button, [role="button"]) * {
+    font-weight: 400 !important;
+  }
+}
