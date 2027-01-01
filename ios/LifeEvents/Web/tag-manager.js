@@ -512,7 +512,7 @@ function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEn
             <path d="M2 5V4Q2 2 4 2H8L10 4H16Q18 4 18 6V14Q18 16 16 16H4Q2 16 2 14Z M2 7H18"/>
           </svg><span><span class="tm-sr">Parent tags: </span>${t.parents.map(esc).join(', ')}</span></small>` : ''
         const caption = `<span class="tm-caption"><b><span>#</span>${esc(t.name)}</b>${t.isParent?'<small>Parent tag</small>':''}${parents}</span>
-          <span class="tm-area"${window.lifeAreaAccent?.(t.area)||''}>${esc(t.area || 'Unassigned')}</span>`
+          <span class="tm-area"${window.lifeAreaAccent?.(t.area)||''}>${window.lifeAreaIcon?.(t.area) || ''}${esc(t.area || 'Unassigned')}</span>`
         if (!group || t.managedRelationship) return btn('tmSelect',caption+'<strong>'+t.count+' ›</strong>','tm-item',t.name,attrs)
         return `<label class="tm-item" data-value="${esc(t.name)}" ${attrs}><input type="checkbox" data-tag-choice ${group.ids.has(key(t.name))?'checked':''}>${caption}<strong>${t.count}</strong></label>`
       }).join('')}</div>`)
