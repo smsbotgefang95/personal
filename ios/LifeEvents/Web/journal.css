@@ -4625,6 +4625,10 @@ body {
 #le-journal .yc-month strong {
   justify-self:end; text-align:right; width:94px; background:inherit; padding:2px 9px 0 0; line-height:20px
 }
+#le-journal .yc-weeks .yc-scroll {
+  --tangerine: var(--ink);
+  --shade: color-mix(in srgb, var(--ink) 6%, var(--paper));
+}
 #le-journal .yc-weeks .yc-head, #le-journal .yc-weekend {
   background:color-mix(in srgb, var(--tangerine) 12%, var(--paper))
 }
@@ -4705,7 +4709,7 @@ body {
 #le-journal .yc-weeks .yc-planning .yc-day { padding-bottom:64px }
 #le-journal .yc-weeks .yc-month strong { color:var(--tangerine); width:78px; text-align:center; display:flex; align-items:center; justify-content:center; padding:0 }
 #le-journal .yc-weeks .yc-planning { border-top:2px solid var(--tangerine); background:var(--tangerine) }
-#le-journal .yc-weeks .yc-planning strong { color:white; font-size:12px; line-height:16px; padding:5px 4px }
+#le-journal .yc-weeks .yc-planning strong { color:var(--paper); font-size:12px; line-height:16px; padding:5px 4px }
 #le-journal .yc-weeks .yc-planning .yc-day:not(.yc-weekend):not(:hover):not([aria-current]) { background:var(--shade) }
 #le-journal .yc-weeks .yc-bar strong { font:600 14px var(--sans) }
 #le-journal .yc-weeks .yc-block { margin-inline:4px }
