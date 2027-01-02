@@ -744,8 +744,33 @@ dialog.lp-browser .lp-groups button:is(:hover,:focus-visible),
 }
 
 
-#le-journal .rc-member { gap:12px; padding:5px 0 5px 16px; flex-wrap:wrap }
-#le-journal .rc-member .le-link { overflow-wrap:anywhere; white-space:normal }
+#le-journal .rc-directory { border-block:1px solid var(--edge); min-width:0 }
+#le-journal .rc-directory > * + * { border-top:1px solid var(--edge) }
+#le-journal .rc-type > summary {
+  display:grid; grid-template-columns:12px minmax(0,1fr) auto; align-items:center;
+  gap:12px; padding:8px 12px; min-height:52px; cursor:pointer;
+  list-style:none; color:var(--body); font-weight:600; overflow-wrap:anywhere;
+}
+#le-journal .rc-type > summary::-webkit-details-marker { display:none }
+#le-journal .rc-type > summary::before {
+  content:""; width:7px; height:7px; border:solid currentColor;
+  border-width:0 2px 2px 0; transform:rotate(-45deg);
+}
+#le-journal .rc-type[open] > summary::before { transform:rotate(45deg) translate(-2px,-2px) }
+#le-journal .rc-type > summary:hover { background:var(--soft) }
+#le-journal .rc-type[open] > summary { background:var(--soft); color:var(--tangerine) }
+#le-journal .rc-count {
+  min-width:2em; padding:3px 8px; border-radius:20px; text-align:center;
+  font-size:14px; font-variant-numeric:tabular-nums; color:var(--sub); background:var(--soft);
+}
+#le-journal .rc-type[open] .rc-count { background:var(--tangerine); color:var(--on-tangerine) }
+#le-journal .rc-type .rc-actions { justify-content:flex-end; padding:8px 10px; flex-wrap:wrap }
+#le-journal .rc-actions .le-ghost { color:var(--body) }
+#le-journal .rc-type > .le-mini { margin:0 12px 12px }
+#le-journal .rc-member { gap:8px; padding:6px 10px 6px clamp(10px,4vw,36px); flex-wrap:wrap }
+#le-journal .rc-member + .rc-member { border-top:1px solid var(--edge) }
+#le-journal .rc-member .le-link { overflow-wrap:anywhere; white-space:normal; color:var(--ink); text-align:left }
+#le-journal .rc-member .le-ghost { margin-left:auto }
 #le-journal .rc-page .pg-fold > summary { cursor:pointer; padding-block:12px }
 
 .lp-browser .lp-frequent { margin-bottom: 10px; font-size: 14px }
