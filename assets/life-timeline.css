@@ -2128,6 +2128,14 @@ body {
 #le-journal .le-look .le-row { flex-wrap: wrap; gap: 8px }
 #le-journal .le-anniversary strong { color: var(--gold); font-size: 13px }
 #le-journal #le-content p.le-mini.le-area-note { margin-top: 12px; font-size: 14px }
+/* Leave space for all twelve months and the directory toolbars on desktop. */
+@media (min-width: 1000px) {
+  #le-journal[data-view]:is([data-view=areas], [data-view=people], :has(.tm-browse)) #le-content {
+    max-width: 1000px;
+    padding-inline: 36px;
+  }
+}
+
 #le-journal .le-stats {
   display: grid;
   grid-template-columns: minmax(0,1fr) minmax(116px,24%) minmax(74px,20%);
@@ -5984,7 +5992,7 @@ body {
   #le-journal .la-board .la-side {grid-column:2;grid-row:1/14;margin:0;position:sticky;top:8px}
 }
 #le-journal .la-editor select {font-weight:400}
-#le-journal #le-content:has(.la-board) {max-width:none;padding-inline:clamp(8px,2vw,24px)}
+#le-journal #le-content:has(.la-board) {max-width:1056px;padding-inline:clamp(8px,2vw,24px)}
 #le-journal .la-review:has(.la-board)>.la-nav .le-go {margin-left:auto}
 #le-journal .la-review:has(.la-board) progress {-webkit-appearance:none;appearance:none}
 #le-journal .la-review:has(.la-board) progress::-webkit-progress-bar {background:var(--edge)}
@@ -6049,6 +6057,17 @@ body {
   padding: 8px 16px;
   border-radius: 16px;
   background: radial-gradient(ellipse at 48% 60%, #fff8da, #fff1ea 55%, #fbe2dd);
+}
+#le-journal .la-bar .la-heading {
+  color-scheme: light;
+  font-family: var(--sans);
+  overflow-wrap: anywhere;
+}
+#le-journal .la-bar .la-heading h1 { --page-size: 34px; text-wrap: balance; }
+#le-journal .la-bar .la-heading .le-deck { font-size: 16px; margin-top: 5px; text-wrap: balance; }
+@container (max-width: 700px) {
+  #le-journal .la-bar .la-heading h1 { --page-size: clamp(21px, 6.5cqw, 25px); }
+  #le-journal .la-bar .la-heading .le-deck { font-size: 13px; line-height: 1.3; }
 }
 #le-journal .la-review:has(.la-board) > .la-bar > button {
   justify-self: end;
