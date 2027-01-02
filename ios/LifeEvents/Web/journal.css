@@ -2127,6 +2127,14 @@ body {
 #le-journal .le-look .le-row { flex-wrap: wrap; gap: 8px }
 #le-journal .le-anniversary strong { color: var(--gold); font-size: 13px }
 #le-journal #le-content p.le-mini.le-area-note { margin-top: 12px; font-size: 14px }
+/* Leave space for all twelve months and the directory toolbars on desktop. */
+@media (min-width: 1000px) {
+  #le-journal[data-view]:is([data-view=areas], [data-view=people], :has(.tm-browse)) #le-content {
+    max-width: 1000px;
+    padding-inline: 36px;
+  }
+}
+
 #le-journal .le-stats {
   display: grid;
   grid-template-columns: minmax(0,1fr) minmax(116px,24%) minmax(74px,20%);
