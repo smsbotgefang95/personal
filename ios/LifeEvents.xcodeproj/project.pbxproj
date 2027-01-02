@@ -147,7 +147,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CODE_SIGN_ENTITLEMENTS = LifeEvents/LifeEvents.entitlements;
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = LifeEvents/LifeEventsMac.entitlements;
-				CURRENT_PROJECT_VERSION = 1020;
+				CURRENT_PROJECT_VERSION = 1021;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
                 INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Prioritize nearby places when you search for a journal location.";
@@ -180,7 +180,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CODE_SIGN_ENTITLEMENTS = LifeEvents/LifeEvents.entitlements;
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = LifeEvents/LifeEventsMac.entitlements;
-				CURRENT_PROJECT_VERSION = 1020;
+				CURRENT_PROJECT_VERSION = 1021;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
                 INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Prioritize nearby places when you search for a journal location.";
