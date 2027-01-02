@@ -62,6 +62,15 @@
   }
 }
 
+#le-journal:is([data-view="reviews"], [data-view="year"]) #le-cover::after {
+  width: 62%;
+  height: var(--banner-height);
+  margin-block: -8px;
+  @container (max-width: 700px) {
+    width: 54%;
+  }
+}
+
 /* Keep the centered Mac entry column from taking up the illustration's space. */
 #le-journal[data-view="timeline"]:has(#le-content.le-mac-timeline) #le-cover #le-heading {
   width: auto;
