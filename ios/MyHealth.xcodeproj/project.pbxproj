@@ -384,7 +384,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 52;
+				CURRENT_PROJECT_VERSION = 53;
 				CODE_SIGN_ENTITLEMENTS = MyHealth/MyHealth.entitlements;
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "Show your weight, blood pressure, sleep, steps, exercise and resting heart rate. You can also review your birth date, sex and height before adding them to your profile.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Unlock your private profile and health readings.";
@@ -408,7 +408,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 52;
+				CURRENT_PROJECT_VERSION = 53;
 				CODE_SIGN_ENTITLEMENTS = MyHealth/MyHealth.entitlements;
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "Show your weight, blood pressure, sleep, steps, exercise and resting heart rate. You can also review your birth date, sex and height before adding them to your profile.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Unlock your private profile and health readings.";

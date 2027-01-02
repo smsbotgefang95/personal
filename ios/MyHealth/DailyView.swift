@@ -8,6 +8,8 @@ struct DailyView: View {
     @State private var discarding = false
     @State private var cancelRetry = false
     @State private var visible = false
+    private enum DayDestination { case day(String), calendar }
+    @State private var requestedDay: DayDestination?
     @State private var showCalendar = false
     @State private var link: CheckInLink?
     private struct TrendsDestination: Hashable {
@@ -132,7 +134,7 @@ struct DailyView: View {
             HStack(spacing: 8) {
                 dayButton("Today", today, date)
                 dayButton("Yesterday", yesterday, date)
-                Button { showCalendar = true } label: {
+                Button { requestDay(.calendar) } label: {
                     Label("Choose date", systemImage: "calendar").labelStyle(.iconOnly)
                         .frame(minWidth: 44, minHeight: 44)
                 }
@@ -150,14 +152,48 @@ struct DailyView: View {
                     }.presentationDetents([.medium, .large])
                 }
             }
-            .disabled(store.busy || store.dirty || store.pending != nil)
+            .disabled(store.busy || store.pending != nil)
+            .confirmationDialog("Unsaved check-in for " + date, isPresented: Binding(
+                get: { requestedDay != nil },
+                set: { if !$0 { requestedDay = nil } }
+            ), titleVisibility: .visible, presenting: requestedDay) { destination in
+                if store.canSave {
+                    Button("Save and continue") {
+                        Task {
+                            guard store.draft?.date == date, await store.save() else { return }
+                            openDay(destination)
+                        }
+                    }
+                }
+                Button("Discard changes and continue", role: .destructive) {
+                    guard store.draft?.date == date, !store.busy, store.pending == nil else { return }
+                    store.discard()
+                    openDay(destination)
+                }
+                Button("Keep editing", role: .cancel) {}
+            } message: { _ in
+                Text(store.canSave ? "Save your changes before switching dates?" :
+                    "Keep editing to resolve the outstanding changes before saving.")
+            }
             Text(selected.formatted(.dateTime.weekday(.wide).month(.wide).day().year()))
                 .font(.headline).accessibilityIdentifier("daily-date-" + date)
         }
     }
 
+    private func requestDay(_ destination: DayDestination) {
+        if store.dirty { requestedDay = destination }
+        else { openDay(destination) }
+    }
+
+    private func openDay(_ destination: DayDestination) {
+        switch destination {
+        case .calendar: showCalendar = true
+        case .day(let date): Task { await store.refresh(select: date) }
+        }
+    }
+
     private func dayButton(_ label: String, _ day: String, _ selected: String) -> some View {
-        Button { Task { await store.refresh(select: day) } } label: {
+        Button { if day != selected { requestDay(.day(day)) } } label: {
             Text(label).font(.subheadline.bold()).frame(maxWidth: .infinity, minHeight: 44)
                 .foregroundStyle(day == selected ? Color.white : Color.primary)
                 .background(day == selected ? Color.lagoon : Color(uiColor: .secondarySystemGroupedBackground), in: Capsule())
