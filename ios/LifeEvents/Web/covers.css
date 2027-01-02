@@ -85,6 +85,17 @@
 #le-journal:is([data-view="people"], [data-relationship-options]) #le-cover {
   --cover-art: url("life-banners/people-ranking.png");
   background: radial-gradient(ellipse at 48% 60%, #fff8da, #fff1ea 55%, #fbe2dd);
+  /* Show the bottom 530px of the 1300 × 660 artwork, below its caption. */
+  &::after {
+    width: min(62%, 360px);
+    height: auto;
+    aspect-ratio: 1300 / 530;
+    background-position: center bottom;
+    background-size: 100% auto;
+    @container (max-width: 700px) {
+      width: min(54%, var(--art-height) * 2.45);
+    }
+  }
 }
 #le-journal[data-view="areas"] #le-cover {
   --cover-art: url("life-banners/areas-balance.png");
