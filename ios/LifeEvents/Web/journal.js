@@ -3032,7 +3032,7 @@
           action('twTactic','Edit',g.id+':'+t.id)+'</div>').join('')
       return top+'<div class="le-look"><div class="tg-title"><h3>'+esc(g.title)+'</h3>'+
         btn('twGoal','Edit','le-link',g.id,'aria-label="Edit '+esc(cycleGoalLabel(g))+'"')+'</div>'+
-        '<h4>'+(mode==='List'?'Tactics':'Week '+week)+'</h4>'+(list||'No tactics scheduled.')+
+        (mode==='List'?'<h4>Tactics</h4>':'<h4 class="tw-week-title">Week '+week+'</h4>')+(list||'No tactics scheduled.')+
         action('twTactic','+ Add tactic',g.id)+'</div></section>'
     }
     function check(t,n,label=''){

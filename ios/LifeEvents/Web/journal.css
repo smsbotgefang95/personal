@@ -4242,6 +4242,7 @@ body {
 }
 #le-journal .tw-plan .tg-title .le-link { flex:none; min-width:44px; min-height:44px }
 #le-journal .tw-plan h4 { margin:16px 0 8px; font:650 12px var(--sans); letter-spacing:.1em; text-transform:uppercase; color:var(--body) }
+#le-journal .tw-plan h4.tw-week-title { text-transform:none }
 #le-journal .tw-plan .le-link { min-height:40px }
 #le-journal .tw-plan .le-look > .le-link { margin-top:2px; margin-inline-start:14px }
 #le-journal .tw-plan .le-link:is(:hover,:focus-visible) { text-decoration:underline; text-underline-offset:3px }
