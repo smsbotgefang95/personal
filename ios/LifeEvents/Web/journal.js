@@ -6,6 +6,16 @@
     main = $('#le-content'),
     info = $('#le-status')
   const scroller = $('#le-scroll')
+  // Native time segments ignore ::selection. Mask blue pixels only so the
+  // platform keeps its own keyboard, locale and picker behavior.
+  app.insertAdjacentHTML('beforeend', `<svg width="0" height="0" aria-hidden="true" style="position:absolute">
+    <defs><filter id="le-time-selection" color-interpolation-filters="sRGB">
+      <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -5 0 5 0 -0.5" result="blue"/>
+      <feFlood style="flood-color:var(--tangerine)"/>
+      <feComposite in2="blue" operator="in"/>
+      <feComposite in2="SourceGraphic" operator="over"/>
+    </filter></defs>
+  </svg>`)
   let toast
   function notify(text) {
     clearTimeout(toast)
