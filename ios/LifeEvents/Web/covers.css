@@ -108,12 +108,14 @@
 #le-journal[data-view="sync"] #le-cover {
   /* The caption and dancers share one static image, with no runtime masks or filters. */
   --cover-art: url("life-banners/sync-pair.png");
-  background: linear-gradient(90deg, transparent, #fff 44%),
-              radial-gradient(ellipse at 48% 60%, #fff8da, #fff1ea 55%, #fbe2dd);
+  background: radial-gradient(ellipse at 48% 60%, #fff8da, #fff1ea 55%, #fbe2dd);
+  isolation: isolate;
   display: grid;
   overflow: hidden;
   grid-template-columns: minmax(0, 1fr) var(--art-width);
   &::after {
+    /* Let the gradient show through the white image background. */
+    mix-blend-mode: multiply;
     grid-area: 1 / 2;
     place-self: center;
     width: min(126%, var(--art-height) * 2.38);
