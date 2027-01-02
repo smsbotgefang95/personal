@@ -347,6 +347,15 @@ body:has(#le-journal[hidden]) #web-save-text { display:none }
   }
 }
 
+#le-journal:is([data-view="reviews"], [data-view="year"]) #le-cover::after {
+  width: 62%;
+  height: var(--banner-height);
+  margin-block: -8px;
+  @container (max-width: 700px) {
+    width: 54%;
+  }
+}
+
 #le-journal:is([data-view="people"], [data-relationship-options]) #le-cover {
   --cover-art: url("life-banners/people-ranking.png");
   background: radial-gradient(ellipse at 48% 60%, #fff8da, #fff1ea 55%, #fbe2dd);
