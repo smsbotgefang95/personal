@@ -3904,6 +3904,15 @@ body {
   outline-offset:1px;
 }
 #le-journal .le-date-only input { accent-color:var(--pine); font-size:16px; min-height:44px; width:100%; min-width:0; box-sizing:border-box }
+#le-journal input[type=time][name=entryTime]:focus {
+  outline: 2px solid var(--tangerine);
+  outline-offset: 1px;
+}
+@media (forced-colors: none) {
+  #le-journal input[type=time][name=entryTime]:focus {
+    filter: url(#le-time-selection);
+  }
+}
 #le-journal .le-date-only [role=alert] { grid-column:1/-1 }
 #le-journal dialog.le-place-only[open] {
   max-width: 640px;
