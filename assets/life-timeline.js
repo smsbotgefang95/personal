@@ -5016,8 +5016,7 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
   const note=t=>'<p class="le-mini">'+esc(t)+'</p>'
   const row=h=>'<div class="le-row">'+h+'</div>'
   const box=(title,h)=>'<article class="lc-box"><h3>'+esc(title)+'</h3>'+h+'</article>'
-  const fold=(t,h,option='')=>'<details class="pg-fold"><summary'+
-    (option?' data-rename-option="'+esc(option)+'" title="Double-click to rename"':'')+'>'+esc(t)+'</summary>'+h+'</details>'
+  const fold=(t,h)=>'<details class="pg-fold"><summary>'+esc(t)+'</summary>'+h+'</details>'
   const button=(a,t,v='')=>btn(a,esc(t),'le-ghost',v)
   const option=(v,t,current)=>'<option value="'+esc(v)+'" '+(current===v?'selected':'')+'>'+esc(t)+'</option>'
   const picker=(id,current,empty)=>'<select class="le-select" '+id+' aria-label="Person">'+option('',empty,current)+
@@ -5153,7 +5152,7 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
           groups.get(group).push(n)
         }
       }
-      return '<h2>Relationship types</h2>'+[...groups].sort(([a],[b])=>alphabetical(a,b)).map(([group,members])=>{
+      return '<h2>Relationship types</h2><div class="rc-directory">'+[...groups].sort(([a],[b])=>alphabetical(a,b)).map(([group,members])=>{
         const editable=byName.has(optionId(group))
         if(editable && state.renameOption===group){
           return '<div class="rc-add" data-editing-option="'+esc(group)+'">'+
@@ -5168,8 +5167,11 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
           return '<div class="le-split rc-member">'+link('person',n,n)+
             (profile?button('rcEdit','Edit profile',profile.id):button('person','View person',n))+'</div>'
         }).join('')
-        return fold(group+' · '+members.length,actions+people,editable?group:'')
-      }).join('')
+        const rename=editable?' data-rename-option="'+esc(group)+'" title="Double-click to rename"':''
+        return '<details class="rc-type"><summary'+rename+'><span>'+esc(group)+'</span>'+
+          '<span class="rc-count">'+members.length+'</span></summary>'+
+          actions+(people||note('No people yet'))+'</details>'
+      }).join('')+'</div>'
   }
   function page(){
     const wrap=h=>'<div class="le-length pg pv-page rc-page le-form">'+h+'</div>'
@@ -16156,6 +16158,7 @@ ${esc(earlier)}</textarea></label>
     const assessmentRoot = v==='lifeAssessment' && state.tab==='assessment' && !history.length
     const child = (!tagList && !assessmentRoot && !Object.hasOwn(navs, v)) || (v==='people' && history.at(-1)?.view==='dashboard')
     app.dataset.view = v
+    app.toggleAttribute("data-relationship-options", v === "rcSection" && state.ref === "options")
     if (v === 'areas' && !app.style.getPropertyValue('--wheel-icons'))
       app.style.setProperty('--wheel-icons', wheelIcons())
     app.toggleAttribute('data-child', child)
