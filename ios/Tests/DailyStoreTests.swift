@@ -101,7 +101,28 @@ private final class FakeTracker: DailyAPI {
 
 @main @MainActor
 enum DailyStoreTests {
+    static func automaticCheckIn() async throws {
+        let api = FakeTracker()
+        let store = DailyStore(storage: FakeDisk(), client: { api })
+        await store.open(demo: false)
+        await store.log(DailyKind.urine.event(150, at: .now))
+        precondition(!store.dirty && !store.canSave && api.posts.isEmpty && api.adds.count == 1)
+        store.edit("sleepScore", "8")
+        store.edit("sleepScore", "87")
+        try await Task.sleep(for: .milliseconds(700))
+        precondition(!store.dirty && api.posts == [["sleepScore": "87"]])
+        store.edit("sleepScore", "101")
+        try await Task.sleep(for: .milliseconds(600))
+        precondition(store.dirty && api.posts.count == 1)
+        store.edit("sleepScore", "95")
+        store.suspend()
+        await store.open(demo: false)
+        try await Task.sleep(for: .milliseconds(700))
+        precondition(!store.dirty && api.posts.last == ["sleepScore": "95"])
+    }
+
     static func main() async throws {
+        try await automaticCheckIn()
         calendarAndTotals()
         validation()
         await rollover()
@@ -309,12 +330,7 @@ enum DailyStoreTests {
         precondition(store.canSave && store.draft?["workout"] == "No")
         let confirmed = await store.save()
         precondition(confirmed)
-        var expectedPost = ["minutesAwake": "0", "sleepScore": "89",
-                            "sleepOnTime": "Yes", "wakeOnTime": "Yes", "sleepTracked": "Yes"]
-        if (2...6).contains(DailyDate.calendar.component(.weekday, from: DailyDate.date(yesterday)!)) {
-            for key in ["stretch", "footbath", "massage"] { expectedPost[key] = "Yes" }
-        }
-        precondition(api.posts.last == expectedPost)
+        precondition(api.posts.last == ["minutesAwake": "0", "sleepScore": "89"])
         precondition(api.fields["water"] == "500" && api.fields["nightUrination"] == "0")
         precondition(!store.dirty && disk.saved.draft == nil && store.scores[yesterday]?.value == 89)
         store.edit("sleepScore", "90")
@@ -370,10 +386,8 @@ enum DailyStoreTests {
         await store.open(demo: false)
         precondition(store.pending == nil && disk.saved.pending == nil && store.events.count == 2)
         precondition(api.adds == [drink, drink, visit] && store.canSave)
-        let expectedCheckIn = store.draft!.checkIn.changes
-        precondition(expectedCheckIn["badMood"] == "No")
         await store.save()
-        precondition(api.posts == [expectedCheckIn] && disk.saved.draft == nil)
+        precondition(api.posts == [["badMood": "No"]] && disk.saved.draft == nil)
     }
 
     static func corrections() async {
@@ -445,10 +459,8 @@ enum DailyStoreTests {
         let stale = await store.update(original, to: moved)
         precondition(!stale && store.events == [moved])
         store.resolve("water", keepMine: false)
-        let expectedCheckIn = store.draft!.checkIn.changes
-        precondition(expectedCheckIn["stretch"] == "Yes")
         await store.save()
-        precondition(api.posts == [expectedCheckIn] && disk.saved.draft == nil)
+        precondition(api.posts == [["stretch": "Yes"]] && disk.saved.draft == nil)
     }
 
     static func sampleDateChanges() async {

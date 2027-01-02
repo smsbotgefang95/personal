@@ -25,7 +25,7 @@ struct DailyCheckIn: View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Daily check-in").font(.title2.bold())
-                Text("Tap again to clear an answer. Save your changes before switching dates.")
+                Text("Tap again to clear an answer. Changes save automatically.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
             // Preserve the full editor and bring the section that was tapped to the top.

@@ -281,9 +281,8 @@ final class MyHealthUITests: XCTestCase {
         }
         yes.tap()
         XCTAssertTrue(yes.isSelected)
-        XCTAssertTrue(save.waitForExistence(timeout: 10))
-        save.tap()
-        XCTAssertTrue(save.waitForNonExistence(timeout: 75))
+        XCTAssertTrue(app.staticTexts["daily-notice"].waitForExistence(timeout: 75))
+        XCTAssertFalse(save.exists)
         if expectDaily { XCTAssertTrue(app.staticTexts["daily-date-" + day].exists) }
     }
 
@@ -432,10 +431,10 @@ final class MyHealthUITests: XCTestCase {
                 no.tap()
                 XCTAssertEqual(no.isSelected, !restore)
                 let save = app.buttons["daily-save"]
-                XCTAssertTrue(save.waitForExistence(timeout: 10))
-                save.tap()
-                XCTAssertTrue(save.waitForNonExistence(timeout: 75))
+                XCTAssertTrue(app.staticTexts["daily-notice"].waitForExistence(timeout: 75))
+                XCTAssertFalse(save.exists)
             } else { continue }
+            app.buttons["daily-trends"].tap()
             XCTAssertTrue(cell.waitForExistence(timeout: 75))
             XCTAssertTrue(cell.isSelected)
             print("Saved calendar check-in and returned to " + day)
@@ -510,10 +509,8 @@ final class MyHealthUITests: XCTestCase {
         if !workout.isHittable { app.swipeUp() }
         workout.tap()
         let save = app.buttons["daily-save"]
-        XCTAssertTrue(save.waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["daily-Today"].isEnabled)
-        save.tap()
-        XCTAssertTrue(save.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(save.exists)
+        XCTAssertTrue(app.staticTexts["daily-notice"].waitForExistence(timeout: 5))
         XCTAssertTrue(workout.isSelected)
         app.swipeDown()
         app.buttons["daily-Today"].tap()

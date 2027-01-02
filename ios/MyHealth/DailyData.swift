@@ -46,34 +46,12 @@ struct DailyDraft: Codable {
         changes[name] ?? fields[name] ?? ""
     }
 
-    // Suggestions belong only to the editor until the user saves.
-    private var clearedDefaults: Set<String>?
-
-    var checkIn: DailyDraft {
-        guard let stamp = DailyDate.date(date) else { return self }
-        let weekday = DailyDate.calendar.component(.weekday, from: stamp)
-        let weekend = weekday == 1 || weekday == 7
-        var result = self
-        var keys = ["sleepOnTime", "wakeOnTime", "sleepTracked", "workout"]
-        if !weekend { keys += ["stretch", "footbath", "massage"] }
-        for key in keys {
-            guard fields[key] == "", changes[key] == nil, clearedDefaults?.contains(key) != true else { continue }
-            result.edit(key, weekend && key == "workout" ? "NA" : "Yes")
-        }
-        return result
-    }
-
     var conflicts: [String] {
         changes.keys.filter { base[$0] != fields[$0] }.sorted()
     }
 
     mutating func edit(_ key: String, _ value: String) {
         guard let remote = fields[key] else { return }
-        if value.isEmpty {
-            clearedDefaults = (clearedDefaults ?? []).union([key])
-        } else {
-            clearedDefaults?.remove(key)
-        }
         if value == remote {
             changes[key] = nil
             base[key] = nil

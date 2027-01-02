@@ -108,9 +108,23 @@ final class DailyStore {
     private(set) var notice: String?
     private(set) var storageIssue = false
     var dirty: Bool { draft?.changes.isEmpty == false }
-    var hasCheckInAnswersToSave: Bool { draft?.checkIn.changes.isEmpty == false }
+    @ObservationIgnored private var autosave: Task<Void, Never>?
+
+    private func scheduleSave() {
+        autosave?.cancel()
+        autosave = nil
+        guard canSave else { return }
+        autosave = Task { [weak self] in
+            do { try await Task.sleep(for: .milliseconds(400)) }
+            catch { return }
+            guard let self, !Task.isCancelled else { return }
+            self.autosave = nil
+            await self.save()
+        }
+    }
+
     var canSave: Bool {
-        hasCheckInAnswersToSave && !busy && draft?.validation == nil && draft?.conflicts.isEmpty == true && pending == nil
+        dirty && !busy && draft?.validation == nil && draft?.conflicts.isEmpty == true && pending == nil
     }
 
     convenience init(storage: DailyDisk, today: @escaping () -> String = { DailyDate.day() }) {
@@ -211,6 +225,7 @@ final class DailyStore {
         draft?.edit(key, value)
         notice = nil
         persist()
+        scheduleSave()
     }
 
     func resolve(_ key: String, keepMine: Bool) {
@@ -218,6 +233,7 @@ final class DailyStore {
         draft?.resolve(key, keepMine: keepMine)
         if draft?.conflicts.isEmpty == true { error = nil }
         persist()
+        scheduleSave()
     }
 
     func discard() {
@@ -234,7 +250,9 @@ final class DailyStore {
         for key in ["sleepScore", "minutesAwake", "nightUrination", "water"] {
             if let raw = draft.changes[key], let number = Int(raw) { edit(key, String(number)) }
         }
-        guard let update = self.draft?.checkIn, !update.changes.isEmpty else { return false }
+        autosave?.cancel()
+        autosave = nil
+        guard let update = self.draft, !update.changes.isEmpty else { return !dirty }
         let token = begin()
         defer { finish(token) }
         do {
@@ -285,6 +303,7 @@ final class DailyStore {
         pending = nil
         error = nil
         persist()
+        scheduleSave()
     }
 
     @discardableResult
@@ -395,7 +414,9 @@ final class DailyStore {
     }
 
     private func finish(_ token: Int) {
-        if generation == token { busy = false }
+        guard generation == token else { return }
+        busy = false
+        if error == nil && dirty { scheduleSave() }
     }
 
     private func handle(_ issue: Error, _ token: Int) {
@@ -405,6 +426,8 @@ final class DailyStore {
     }
 
     func suspend() {
+        autosave?.cancel()
+        autosave = nil
         local?.suspend()
         generation += 1
         busy = false

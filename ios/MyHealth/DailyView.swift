@@ -24,7 +24,10 @@ struct DailyView: View {
                     VStack(alignment: .leading, spacing: 16) {
                         if store.connected {
                             Button {
-                                trends = TrendsDestination(calendarDate: nil)
+                                Task {
+                                    if store.canSave { await store.save() }
+                                    trends = TrendsDestination(calendarDate: link?.source == .calendar ? link?.date : nil)
+                                }
                             } label: {
                                 HStack {
                                     Label("Trends", systemImage: "chart.xyaxis.line").font(.headline)
@@ -40,7 +43,7 @@ struct DailyView: View {
                                 if !day.conflicts.isEmpty { conflicts(day) }
                                 let source = link?.date == day.date ? link?.source : nil
                                 if source == nil { DailyHydration(store: store, day: day) }
-                                DailyCheckIn(store: store, day: day.checkIn, first: source ?? .calendar)
+                                DailyCheckIn(store: store, day: day, first: source ?? .calendar)
                                     .disabled(store.busy)
                                 if source != nil { DailyHydration(store: store, day: day) }
                             } else {
@@ -110,7 +113,9 @@ struct DailyView: View {
                     }
                 }
             }
-            .safeAreaInset(edge: .bottom) { if store.hasCheckInAnswersToSave { saveBar } }
+            .safeAreaInset(edge: .bottom) { if store.dirty && !store.busy && (store.error != nil || store.draft?.validation != nil || store.draft?.conflicts.isEmpty == false) {
+                saveBar
+            } }
             .onChange(of: store.draft?.date) { _, date in
                 if link?.date != date { link = nil }
             }
@@ -118,6 +123,7 @@ struct DailyView: View {
             .onDisappear { visible = false }
             .task { await store.open(demo: model.demo) }
             .onChange(of: phase) { _, new in
+                if new == .inactive && store.canSave { Task { await store.save() } }
                 if visible && new == .active && !model.locked { Task { await store.open(demo: model.demo) } }
             }
             .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
@@ -181,7 +187,11 @@ struct DailyView: View {
     }
 
     private func requestDay(_ destination: DayDestination) {
-        if store.dirty { requestedDay = destination }
+        if store.canSave {
+            Task {
+                if await store.save() { openDay(destination) }
+            }
+        } else if store.dirty { requestedDay = destination }
         else { openDay(destination) }
     }
 
@@ -263,13 +273,8 @@ struct DailyView: View {
                         Button("Discard", role: .destructive) { store.discard() }
                     } message: { Text("Water and urine entries already logged will stay saved.") }
                 Spacer()
-                Button("Save check-in") {
-                    Task {
-                        guard await store.save(), let link, link.source == .calendar,
-                              link.date == store.draft?.date, trends == nil else { return }
-                        self.link = nil
-                        trends = TrendsDestination(calendarDate: link.date)
-                    }
+                Button("Retry save") {
+                    Task { await store.save() }
                 }
                 .buttonStyle(.borderedProminent).disabled(!store.canSave)
                 .accessibilityIdentifier("daily-save")
