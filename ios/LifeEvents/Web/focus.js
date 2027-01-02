@@ -90,7 +90,14 @@ window.LifeFocus = function lifeFocus({
   const featuredPrompt=0
   const retiredPrompts=[2,3,4,6,7,8,9,10] // Preserve saved answer numbers and existing drafts.
   const canMoveTomorrow=x=>inline&&date===now&&tomorrow&&x.id&&!x.to&&['Unfinished','Partially completed'].includes(x.status)
-  const canToggle=x=>!x.to&&['Unfinished','Completed'].includes(x.status)
+  const nextStatus={Unfinished:'Partially completed','Partially completed':'Completed',Completed:'Unfinished'}
+  const statusName={Unfinished:'Not Started','Partially completed':'In Progress',Completed:'Completed'}
+  const statusAttrs=x=>{
+    const checked=x.status==='Partially completed'?'mixed':String(x.status==='Completed')
+    const label=statusName[x.status]+'. Mark as '+statusName[nextStatus[x.status]]
+    return 'role="checkbox" aria-checked="'+checked+'" aria-label="'+esc(x.title)+': '+label+'" title="'+label+'"'
+  }
+  const canToggle=x=>!x.to&&Object.hasOwn(nextStatus,x.status)
   function today() {
     state.asOf=now
     state.focusBase=day||null
@@ -100,7 +107,7 @@ window.LifeFocus = function lifeFocus({
       if(!canToggle(x))return describe(x)
       const done=x.status==='Completed'
       return btn('fwToggle',`<span class="fw-today-mark">${done?I('check',12):''}</span><span>${esc(x.title)}</span>`,
-        'fw-today-check',i,`aria-pressed="${done}" aria-label="${esc(x.title)}"`)+trace(x)
+        'fw-today-check',i,statusAttrs(x))+trace(x)
     }).join('')
     // Intentions already include the links of their weekly priority.
     const represented=new Set(intentions.map(x=>x.priority))
@@ -236,7 +243,8 @@ window.LifeFocus = function lifeFocus({
     state.focusBase=draft?draft.base:store[key]||null
     const planned=(state.focusBase?.items||[])
     const done=planned.filter(x=>x.status==='Completed').length
-    const progress=date<=now&&planned.length?`<span class="td-count">${done} of ${planned.length} complete${planned.map((_,i)=>'<i class="'+(i<done?'filled':'')+'"></i>').join('')}</span>`:''
+    const started=planned.filter(x=>x.status==='Partially completed').length
+    const progress=date<=now&&planned.length?`<span class="td-count">${started?started+' in progress · ':''}${done} of ${planned.length} complete${planned.map((_,i)=>'<i class="'+(i<done?'filled':i<done+started?'started':'')+'"></i>').join('')}</span>`:''
     const title=date===tomorrow?'Tomorrow’s Intentions':date===now?'Today’s Intentions':esc(longdate(date))+' · Intentions'
     const arrow=(dir,icon)=>{
       const target=adjacentReview({start:date,end:date},dir)
@@ -317,7 +325,7 @@ window.LifeFocus = function lifeFocus({
         ${isWeek?'':pick('tacticLink'+i,'Source',options.map(o=>[o.key,o.label]),x.tacticLink,'Independent',inline)}
         ${inline&&date<=now&&x.id&&canToggle(x)&&!draft?btn('fwToggle',
           '<span class="fw-today-mark" aria-hidden="true">'+(x.status==='Completed'?I('check',12):'')+'</span>',
-          'fw-complete',order[i],'role="checkbox" aria-checked="'+(x.status==='Completed')+'" aria-label="Complete '+esc(x.title||name)+'"'):''}
+          'fw-complete',order[i],statusAttrs(x)):''}
         ${canMoveTomorrow(x)&&!draft?'<div class="td-tomorrow">'+btn('fwTomorrow','Move to Tomorrow','td-next',x.id,
           'aria-label="Move to Tomorrow: '+esc(x.title)+'"')+
           (x.status==='Unfinished'?`<details class="td-correct"><summary>${I('calendar',15)}Change date</summary>
@@ -870,7 +878,7 @@ window.LifeFocus = function lifeFocus({
         const toggle=action==='fwToggle'
         if(toggle&&(!inline||state.asOf!==now||!canToggle(x)))return
         const group=quick||toggle?null:document.getElementById('fw-item-'+i)
-        const status=quick?'Rescheduled':toggle?(x.status==='Completed'?'Unfinished':'Completed'):group.querySelector('[name=status]').value
+        const status=quick?'Rescheduled':toggle?nextStatus[x.status]:group.querySelector('[name=status]').value
         if(!statuses.includes(status)||status===x.status) return
         if(date>now && ['Completed','Partially completed'].includes(status)) return notify('Record progress on or after the planned date.')
         const update={...x,status}

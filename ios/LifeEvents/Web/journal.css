@@ -3416,8 +3416,8 @@ body {
   flex:none; display:grid; place-items:center; width:16px; height:16px;
   border:1.25px solid #909090; border-radius:50%;
 }
-#le-journal .fw-today-check[aria-pressed=true] .fw-today-mark { background:#707070; border-color:#707070; color:white }
-#le-journal .fw-today-check[aria-pressed=true] > span + span { color:var(--sub); text-decoration:line-through }
+#le-journal .fw-today-check[aria-checked=true] .fw-today-mark { background:#707070; border-color:#707070; color:white }
+#le-journal .fw-today-check[aria-checked=true] > span + span { color:var(--sub); text-decoration:line-through }
 #le-journal .fw-page .pg-fold > summary { min-height:44px; cursor:pointer; padding-block:11px }
 #le-journal .fw-page .pg-fold .fw-slot + .fw-slot { margin-top:10px }
 /* One row per action. Secondary choices open in place and survive Back. */
@@ -4506,6 +4506,11 @@ body {
 #le-journal .td-count { gap:4px }
 #le-journal .td-count i { width:24px; height:5px; background:var(--edge); border-radius:4px }
 #le-journal .td-count i:first-child { margin-left:6px }
+#le-journal .td-count i.started { background:linear-gradient(to right,var(--tangerine) 50%,var(--edge) 50%) }
+#le-journal :is(.fw-complete,.fw-today-check)[aria-checked=mixed] .fw-today-mark {
+  border-color:var(--tangerine);
+  background:linear-gradient(to right,var(--tangerine) 50%,transparent 50%);
+}
 #le-journal .td-count i.filled { background:var(--pine) }
 #le-journal .td-footer { margin-top:8px }
 #le-journal .td-footer #fw-draft { font-size:14px; color:var(--sub) }
