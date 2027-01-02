@@ -10393,7 +10393,8 @@ window.LifeAssessment = (() => {
       onResults=r.step===resultsIndex
       const last=r.step===steps.length-1
       const status=full(r)&&r.step<2?step.name:'Step '+(r.step+1)+' of '+steps.length
-      return `<div class="la-bar">${tag(r.level+' Assessment · '+status)}${btn('pause','Save for later')}</div>
+      const scene=onResults?'<span class="la-seesaw" aria-hidden="true"><i></i></span>':''
+      return `<div class="la-bar">${scene}${tag(r.level+' Assessment · '+status)}${btn('pause','Save for later')}</div>
         <progress aria-label="Assessment progress" max="${full(r)&&r.step<2?steps.length+areas.length-applicable(r).length:steps.length}" value="${r.step+1}"></progress>
         ${step.draw()}
         ${nav(r.step?btn('back','Previous step'):'',r.revising==='ratings'?btn('results','Return to results'):r.revising&&!last?btn('review','Return to review'):'',last?btn('save','Save assessment',true):btn('next',step.next||'Next',true))}`

@@ -6049,13 +6049,34 @@ body {
   justify-self: end;
   background: var(--paper);
 }
-#le-journal .la-review:has(.la-board) > .la-bar::before {
+#le-journal .la-review:has(.la-board) > .la-bar > .la-seesaw {
   content: "";
   grid-area: 1 / 2;
   height: var(--scene);
   width: min(100cqw - 24px, var(--scene) * 2.5);
-  background: url("life-banners/assessment.webp") center / contain no-repeat;
+  position: relative;
   pointer-events: none;
+}
+/* Separate the riders from the two platform edges in the 1000 × 400 artwork.
+   Only the seesaw is reflected. Each rider moves by one platform rise. */
+.la-seesaw > i, .la-seesaw::before, .la-seesaw::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("life-banners/assessment.webp") center / 100% 100% no-repeat;
+}
+.la-seesaw > i {
+  clip-path: polygon(0 77.5%, 37% 77.5%, 40% 60%, 62% 60%, 62% 52.5%, 100% 52.5%, 100% 100%, 0 100%);
+  transform: scaleX(-1);
+}
+.la-seesaw::before {
+  clip-path: inset(0 70% 22.75% 0);
+  transform: translateY(-24.5%);
+}
+.la-seesaw::after {
+  clip-path: polygon(55% 0, 100% 0, 100% 50%, 92% 50%, 92% 52%, 68% 52%, 68% 40%, 55% 35%);
+  transform-origin: 78% 52.25%;
+  transform: translateY(26%) scale(1.5);
 }
 @container (max-width: 630px) {
   #le-journal .la-review:has(.la-board) > .la-bar {
@@ -6063,7 +6084,7 @@ body {
     padding: 6px 10px;
     gap: 4px;
   }
-  #le-journal .la-review:has(.la-board) > .la-bar::before {
+  #le-journal .la-review:has(.la-board) > .la-bar > .la-seesaw {
     grid-column: 1 / -1;
     justify-self: center;
   }
