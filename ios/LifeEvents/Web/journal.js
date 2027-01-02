@@ -4840,6 +4840,7 @@ ${esc(earlier)}</textarea></label>
     const assessmentRoot = v==='lifeAssessment' && state.tab==='assessment' && !history.length
     const child = (!tagList && !assessmentRoot && !Object.hasOwn(navs, v)) || (v==='people' && history.at(-1)?.view==='dashboard')
     app.dataset.view = v
+    app.toggleAttribute("data-relationship-options", v === "rcSection" && state.ref === "options")
     if (v === 'areas' && !app.style.getPropertyValue('--wheel-icons'))
       app.style.setProperty('--wheel-icons', wheelIcons())
     app.toggleAttribute('data-child', child)
