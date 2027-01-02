@@ -347,7 +347,7 @@ body:has(#le-journal[hidden]) #web-save-text { display:none }
   }
 }
 
-#le-journal[data-view="people"] #le-cover {
+#le-journal:is([data-view="people"], [data-relationship-options]) #le-cover {
   --cover-art: url("life-banners/people-ranking.png");
   background: radial-gradient(ellipse at 48% 60%, #fff8da, #fff1ea 55%, #fbe2dd);
 }
@@ -377,7 +377,7 @@ body:has(#le-journal[hidden]) #web-save-text { display:none }
     background-position: center 64%;
   }
 }
-#le-journal:is([data-view="people"], [data-view="areas"], [data-view="tagManager"], [data-view="sync"]) #le-cover {
+#le-journal:is([data-view="people"], [data-relationship-options], [data-view="areas"], [data-view="tagManager"], [data-view="sync"]) #le-cover {
   --cover-edge: #e7e7e7;
   & #le-heading::before {
     content: "Settings";
