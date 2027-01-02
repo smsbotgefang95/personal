@@ -11997,7 +11997,7 @@ window.CompassFlow = (() => {
     </div>` : ''
     const frequent = query || state.favoritesOnly ? [] : list.filter(name => byPerson(name).length).slice(0,10)
     const popular = frequent.length ? `<details class="tm-popular" ${state.peopleCollapsed ? '' : 'open'}>
-      <summary>Most Mentioned</summary><div>${frequent.map(name => {
+      <summary>Most Used</summary><div>${frequent.map(name => {
         const entries = byPerson(name)
         return btn('person','<span>'+esc(name)+'</span><b>'+entries.length+'</b>','',name,
           'title="'+esc(memoryPreview(entries))+'" aria-label="'+esc(name+', '+memories(entries.length))+'"')
