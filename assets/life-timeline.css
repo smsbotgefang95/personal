@@ -3139,7 +3139,7 @@ body {
 #le-journal #rh-choice { max-width:100%; min-width:0 }
 #le-journal[data-view="drHome"] { font-weight:400 }
 #le-journal .dr-wishes { list-style:none; padding:0; margin:0 }
-#le-journal .dr-wish { display:grid; grid-template-columns:18px minmax(0,1fr) auto; align-items:center; gap:8px; padding:5px 0; border-bottom:1px solid var(--edge) }
+#le-journal .dr-wish { display:grid; grid-template-columns:18px minmax(0,1fr) auto; align-items:center; gap:8px; padding:2px 0; border-bottom:1px solid var(--edge) }
 #le-journal .dr-wish-heading { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:baseline; gap:8px; overflow-wrap:anywhere }
 #le-journal .dr-wish p { margin:4px 0 0; white-space:pre-wrap }
 #le-journal .dr-check { max-width:none; margin-inline-start:-14px; position:relative; display:grid; place-items:center; width:44px; height:44px; padding:0; color:#909090; font-size:12px; background:transparent }
@@ -4704,7 +4704,7 @@ body {
     border-radius: 15px 15px 0 0;
   }
   & section > p { margin: 0; padding: 16px 20px; color: var(--sub); font-size: var(--reading-size) }
-  & .dr-wish { margin: 0 14px; padding: 5px 0; overflow-wrap: anywhere }
+  & .dr-wish { margin: 0 14px; padding: 2px 0; overflow-wrap: anywhere }
   & .dr-wish:last-child { border-bottom: none }
   & .dr-wish-heading { align-items: center }
   & .dr-wish-heading span {
