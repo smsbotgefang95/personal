@@ -819,6 +819,6 @@ dialog.lp-browser nav button[aria-pressed=false] { color: var(--body,light-dark(
 dialog.lp-browser nav .le-area-symbol { color: var(--area,currentColor) }
 dialog.lp-browser .tm-children { align-items: flex-start }
 dialog.lp-browser .lp-groups button[aria-pressed=true] {
-  background: var(--solid-accent,#EB650C);
+  background: var(--tag-area,var(--solid-accent,#EB650C));
   color: var(--on-tangerine,#fff);
 }
